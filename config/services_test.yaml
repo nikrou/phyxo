@@ -11,8 +11,13 @@ services:
       $sqlInitFile: '%kernel.project_dir%/features/sql/db_init.sql'
       $sqlConfigFile: '%kernel.project_dir%/install/config.sql'
       $sqlCleanupFile: '%kernel.project_dir%/features/sql/db_cleanup.sql'
-      $phyxoVersion: '%core_version%'
       $apiBaseUrl: '%api_base_url%'
+      $uploadDir: '%upload_dir%'
+
+      $rememberMeCookie: '%remember_cookie%'
+      $rootProjectDir: '%root_project_dir%'
+      $mediaCacheDir: '%media_cache_dir%'
+      $phyxoVersion: '%core_version%'
       $prefix: '%env(DATABASE_PREFIX)%'
 
   App\Tests\Behat\:

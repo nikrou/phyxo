@@ -1,8 +1,12 @@
 parameters:
-    env(DATABASE_URL): ''
-    env(DATABASE_PREFIX): 'phyxo_'
+  env(DATABASE_URL): ''
+  env(DATABASE_PREFIX): 'phyxo_'
 
-    upload_dir: '%kernel.project_dir%/tests/upload'
-    media_cache_dir: '%kernel.project_dir%/tests/media'
-    default_date_type: 'created'
-    api_base_url: '%env(string:API_BASE_URL)%'
+  upload_dir: '%kernel.project_dir%/tests/upload'
+  media_cache_dir: '%kernel.project_dir%/tests/media'
+  default_date_type: 'created'
+  api_base_url: '%env(string:API_BASE_URL)%'
+
+  # cookies
+  main_cookie: phyxo_id
+  remember_cookie: phyxo_remember_me

@@ -22,7 +22,8 @@ use Symfony\Component\Routing\RouterInterface;
 
 class FeatureContext extends BaseContext
 {
-    public function __construct(private readonly ContainerInterface $driverContainer, private readonly Storage $storage, private readonly RouterInterface $router)
+    public function __construct(private readonly ContainerInterface $driverContainer, private readonly Storage $storage,
+        private readonly RouterInterface $router, private readonly string $rememberMeCookie)
     {
     }
 
@@ -31,24 +32,32 @@ class FeatureContext extends BaseContext
         return $this->driverContainer;
     }
 
+    /**
+     * @param array<string, string> $params
+     */
+    protected function generateRoute(string $route, array $params = []): string
+    {
+        return $this->router->generate($route, $params);
+    }
+
     #[Given('I am on route :routeName')]
     #[Given('I go to route :routeName')]
     public function iAmOnRoute(string $routeName): void
     {
-        $this->getSession()->visit($this->router->generate($routeName));
+        $this->getSession()->visit($this->generateRoute($routeName));
     }
 
     #[Given('I am logged in as :username with password :password')]
     public function iAmLoggedInAsWithPassword(string $username, string $password, bool $remember = false): void
     {
-        $this->visit('/identification');
-        $this->fillField('Username', $username);
-        $this->fillField('Password', $password);
+        $this->getSession()->visit($this->generateRoute('login'));
+        $this->getSession()->getPage()->fillField('Username', $username);
+        $this->getSession()->getPage()->fillField('Password', $password);
         if ($remember) {
-            $this->checkField('Auto login');
+            $this->getSession()->getPage()->checkField('Auto login');
         }
 
-        $this->pressButton('Submit');
+        $this->getSession()->getPage()->pressButton('Submit');
     }
 
     #[Given('I am logged in as :username with password :password and auto login')]
@@ -61,27 +70,27 @@ class FeatureContext extends BaseContext
     #[Then('I should be allowed to go to a protected page')]
     public function iShouldBeAllowedToGoToAProtectedPage(): void
     {
-        $this->visit($this->getContainer()->get('router')->generate('profile'));
+        $this->getSession()->visit($this->generateRoute('profile'));
     }
 
     #[Then('I should not be allowed to go to a protected page')]
     public function iShouldNotBeAllowedToGoToAProtectedPage(): void
     {
-        $this->visit($this->getContainer()->get('router')->generate('profile'));
+        $this->getSession()->visit($this->generateRoute('profile'));
         $this->getMink()->assertSession()->statusCodeEquals(403);
     }
 
     #[Then('I should not be allowed to go to album :album_name')]
     public function iShouldNotBeAllowedToGoToAlbum(string $album_name): void
     {
-        $this->visit($this->getContainer()->get('router')->generate('album', ['album_id' => $this->storage->get('album_' . $album_name)->getId()]));
+        $this->getSession()->visit($this->generateRoute('album', ['album_id' => $this->storage->get('album_' . $album_name)->getId()]));
         $this->getMink()->assertSession()->statusCodeEquals(403);
         // $this->getMink()->assertSession()->pageTextContains('The server returned a "403 Forbidden".');
     }
 
     protected function isPhotoInPage(int $image_id): bool
     {
-        return $this->getPage()->find('css', '[data-photo-id="' . $image_id . '"]') !== null;
+        return $this->getSession()->getPage()->find('css', '[data-photo-id="' . $image_id . '"]') !== null;
     }
 
     #[Then('I should see photo :photo_name')]
@@ -104,7 +113,7 @@ class FeatureContext extends BaseContext
 
     protected function beAbleToEditTags(): bool
     {
-        return $this->getPage()->find('css', '.edit-tags') !== null;
+        return $this->getSession()->getPage()->find('css', '.edit-tags') !== null;
     }
 
     #[Then('I should not be able to edit tags')]
@@ -126,7 +135,7 @@ class FeatureContext extends BaseContext
     #[Then('I should see tag :tag')]
     public function iShouldSeeTag(string $tag_name): void
     {
-        $tags = $this->getPage()->find('css', '#Tags');
+        $tags = $this->getSession()->getPage()->find('css', '#Tags');
         if ($tags === null) {
             throw new Exception('No tags found on the page');
         }
@@ -140,7 +149,7 @@ class FeatureContext extends BaseContext
     #[Then('I should not see tag :tag')]
     public function iShouldNotSeeTag(string $tag_name): void
     {
-        $tags = $this->getPage()->find('css', '#Tags');
+        $tags = $this->getSession()->getPage()->find('css', '#Tags');
         if ($tags !== null) {
             $tag_link = $tags->find('xpath', '//*[contains(text(), "' . $tag_name . '")]');
             if ($tag_link !== null) {
@@ -164,7 +173,7 @@ class FeatureContext extends BaseContext
     #[When('I should not see link :link_label')]
     public function iShouldNotSeeLink(string $link_label): void
     {
-        $link = $this->findLink($link_label);
+        $link = $this->getSession()->getPage()->findLink($link_label);
 
         if ($link !== null) {
             throw new Exception(sprintf('Link "%s" found on the page but should not be', $link_label));
@@ -174,7 +183,7 @@ class FeatureContext extends BaseContext
     #[Then('I should see :description for :album_name description')]
     public function iShouldSeeDescriptionForAlbum(string $description, string $album_name): void
     {
-        $album = $this->getPage()->find('css', sprintf('*[data-id="%d"]', $this->storage->get('album_' . $album_name)->getId()));
+        $album = $this->getSession()->getPage()->find('css', sprintf('*[data-id="%d"]', $this->storage->get('album_' . $album_name)->getId()));
         if ($description !== $this->findByDataTestid('album-description', $album)->getText()) {
             throw new Exception(sprintf('Description "%s" for album "%s" not found but should be', $description, $album_name));
         }
@@ -183,7 +192,7 @@ class FeatureContext extends BaseContext
     #[Then('I should see :nb_images for :album_name number of images')]
     public function iShouldSeeNumberOfImagesForAlbum(string $nb_images, string $album_name): void
     {
-        $album = $this->getPage()->find('css', sprintf('*[data-id="%d"]', $this->storage->get('album_' . $album_name)->getId()));
+        $album = $this->getSession()->getPage()->find('css', sprintf('*[data-id="%d"]', $this->storage->get('album_' . $album_name)->getId()));
         $element = $this->findByDataTestid('album-nb-images', $album);
 
         // @FIX:  Element visibility check is not supported by Behat\Symfony2Extension\Driver\KernelDriver
@@ -202,7 +211,7 @@ class FeatureContext extends BaseContext
     #[Then('I should see text :nb_images for album :album_name')]
     public function iShouldSeeTextNumberOfImagesForAlbum(string $nb_images, string $album_name): void
     {
-        $div_album = $this->getPage()->find('css', sprintf('#album-%d', $this->storage->get('album_' . $album_name)->getId()));
+        $div_album = $this->getSession()->getPage()->find('css', sprintf('#album-%d', $this->storage->get('album_' . $album_name)->getId()));
         $element = $div_album->find('css', '*[data-testid="number_of_photos"]');
 
         if ($nb_images !== $element->getText()) {
@@ -213,13 +222,13 @@ class FeatureContext extends BaseContext
     #[Then('I select :image_name in thumbnails')]
     public function iSelectPhotoInThumbnails(string $image_name): void
     {
-        $this->getPage()->find('css', sprintf('*[data-testid="image-%d"] input[type="checkbox"]', $this->storage->get('image_' . $image_name)->getId()))->check();
+        $this->getSession()->getPage()->find('css', sprintf('*[data-testid="image-%d"] input[type="checkbox"]', $this->storage->get('image_' . $image_name)->getId()))->check();
     }
 
     #[Given('I follow image of type :type_map')]
     public function iFollowImageOfType(string $type_map): void
     {
-        $picture_derivatives = $this->getPage()->find('css', '*[data-testid="picture.derivatives"]');
+        $picture_derivatives = $this->getSession()->getPage()->find('css', '*[data-testid="picture.derivatives"]');
         if (is_null($picture_derivatives)) {
             throw new Exception('Cannot find picture derivatives');
         }
@@ -231,20 +240,20 @@ class FeatureContext extends BaseContext
             throw new Exception('Cannot find image of size ' . $type_map);
         }
 
-        $this->visit($derivative->getAttribute('data-url'));
+        $this->getSession()->visit($derivative->getAttribute('data-url'));
     }
 
     #[When('I add a comment :')]
     public function iAddAComment(PyStringNode $comment): void
     {
-        $this->fillField('Comment', $comment);
-        $this->pressButton('Submit');
+        $this->getSession()->getPage()->fillField('Comment', $comment);
+        $this->getSession()->getPage()->pressButton('Submit');
     }
 
     #[Then('the option :option from :from" is selected')]
     public function theOptionFromSelectIsSelected(string $option, string $from): void
     {
-        $selectField = $this->findField($from);
+        $selectField = $this->getSession()->getPage()->findField($from);
 
         if ($selectField === null) {
             throw new Exception(sprintf('The select "%s" was not found in the page', $from));
@@ -277,7 +286,7 @@ class FeatureContext extends BaseContext
     #[Then('I should not see link to :href')]
     public function iShouldNotSeeLinkTo(string $href): void
     {
-        $link = $this->findLink($href);
+        $link = $this->getSession()->getPage()->findLink($href);
         if (!is_null($link)) {
             throw new Exception(sprintf('Link with href "%s" was found but shoud not', $link->getAttribute('href')));
         }
@@ -286,7 +295,7 @@ class FeatureContext extends BaseContext
     #[Then('the select :element should contain:')]
     public function theSelectShouldContain(string $element, PyStringNode $expectedString): void
     {
-        $select = $this->findField($element);
+        $select = $this->getSession()->getPage()->findField($element);
         if (is_null($select)) {
             throw new Exception(sprintf('Select "%s" not found but should be', $element));
         }
@@ -311,7 +320,7 @@ class FeatureContext extends BaseContext
     #[Then('the group :group should have members :users')]
     public function theGroupShouldHaveMembers(string $group, string $users): void
     {
-        $rowGroup = $this->getPage()->find('css', sprintf('table tr:contains("%s")', $group));
+        $rowGroup = $this->getSession()->getPage()->find('css', sprintf('table tr:contains("%s")', $group));
         if (is_null($rowGroup)) {
             throw new Exception(sprintf('Cannot find a group "%s" on the page', $group));
         }
@@ -331,7 +340,7 @@ class FeatureContext extends BaseContext
     #[Given('I follow group :group permissions')]
     public function iFollowGroupPermissions(string $group): void
     {
-        $rowGroup = $this->getPage()->find('css', sprintf('table tr:contains("%s")', $group));
+        $rowGroup = $this->getSession()->getPage()->find('css', sprintf('table tr:contains("%s")', $group));
         if (is_null($rowGroup)) {
             throw new Exception(sprintf('Cannot find a group "%s" on the page', $group));
         }
@@ -343,7 +352,7 @@ class FeatureContext extends BaseContext
     public function iFollowAlbumEdit(string $album_name): void
     {
         $album = $this->storage->get('album_' . $album_name);
-        $divAlbum = $this->getPage()->find('css', sprintf('#album-%d', $album->getId()));
+        $divAlbum = $this->getSession()->getPage()->find('css', sprintf('#album-%d', $album->getId()));
         if (is_null($divAlbum)) {
             throw new Exception(sprintf('Cannot find an album "%s" on the page', $album_name));
         }
@@ -355,13 +364,13 @@ class FeatureContext extends BaseContext
     public function iWantToEdit(string $image_name): void
     {
         $image = $this->storage->get('image_' . $image_name);
-        $this->visit($this->getContainer()->get('router')->generate('admin_photo', ['image_id' => $image->getId()]));
+        $this->getSession()->visit($this->generateRoute('admin_photo', ['image_id' => $image->getId()]));
     }
 
     #[Then('linked albums :element should be album :album_name')]
     public function linkedAlbumsShouldBeAlbum(string $element, string $album_name): void
     {
-        $select = $this->findField($element);
+        $select = $this->getSession()->getPage()->findField($element);
         if (is_null($select)) {
             throw new Exception(sprintf('Select "%s" not found but should be', $element));
         }
@@ -384,7 +393,7 @@ class FeatureContext extends BaseContext
     #[Then('tags :element should be :list_tags')]
     public function tagsShouldBeAlbum(string $element, string $list_tags): void
     {
-        $select = $this->findField($element);
+        $select = $this->getSession()->getPage()->findField($element);
         if (is_null($select)) {
             throw new Exception(sprintf('Select "%s" not found but should be', $element));
         }
@@ -410,7 +419,7 @@ class FeatureContext extends BaseContext
     #[Then('the :field_name field date should contain :date')]
     public function theFieldDateShouldContain(string $field_name, string $date): void
     {
-        $field = $this->findField($field_name);
+        $field = $this->getSession()->getPage()->findField($field_name);
         if (is_null($field)) {
             throw new Exception(sprintf('Field "%s" not found but should be', $field_name));
         }
@@ -431,7 +440,7 @@ class FeatureContext extends BaseContext
     public function iFollowLinkForAlbum(string $link_label, string $album_name): void
     {
         $album = $this->storage->get('album_' . $album_name);
-        $divAlbum = $this->getPage()->find('css', sprintf('#album-%d', $album->getId()));
+        $divAlbum = $this->getSession()->getPage()->find('css', sprintf('#album-%d', $album->getId()));
         if (is_null($divAlbum)) {
             throw new Exception(sprintf('Cannot find an album "%s" on the page', $album_name));
         }
@@ -443,7 +452,7 @@ class FeatureContext extends BaseContext
     #[Then('I should see :nb_thumbnails calendar thumbnails')]
     public function iShouldSeeCalendarThumbnail(int $nb_thumbnails): void
     {
-        $divThumbnails = $this->getPage()->findAll('css', '.thumbnail');
+        $divThumbnails = $this->getSession()->getPage()->findAll('css', '.thumbnail');
         if (count($divThumbnails) !== $nb_thumbnails) {
             throw new Exception(sprintf('Number of thumbnails should be "%s" but "%s" found', $nb_thumbnails, count($divThumbnails)));
         }
@@ -453,7 +462,7 @@ class FeatureContext extends BaseContext
     #[Then('the calendar thumbnail :datePart should contains :nb_images images')]
     public function calendarThumbnailShouldContainsNImages(string $datePart, string $nb_images): void
     {
-        $divThumbnail = $this->getPage()->find('css', sprintf('[data-testid="%s"] .number-of-images', $datePart));
+        $divThumbnail = $this->getSession()->getPage()->find('css', sprintf('[data-testid="%s"] .number-of-images', $datePart));
         if (is_null($divThumbnail)) {
             throw new Exception(sprintf('Cannot find thumbnail with date part "%s" on the page', $datePart));
         }
@@ -467,7 +476,7 @@ class FeatureContext extends BaseContext
     #[Then("there's :nb_images images for day :day")]
     public function theresImageForDay(int $nb_images, int $day): void
     {
-        $td = $this->getPage()->find('css', sprintf('[data-testid="day-%d"] .number-of-images', $day));
+        $td = $this->getSession()->getPage()->find('css', sprintf('[data-testid="day-%d"] .number-of-images', $day));
         if (is_null($td)) {
             throw new Exception(sprintf('Cannot find calendar cell with day "%d" on the page', $day));
         }
@@ -480,7 +489,7 @@ class FeatureContext extends BaseContext
     #[When('I click calendar thumbnail :day')]
     public function iClickCalendarThumbnail(string $day): void
     {
-        $a_in_td = $this->getPage()->find('css', sprintf('[data-testid="day-%d"] a', $day));
+        $a_in_td = $this->getSession()->getPage()->find('css', sprintf('[data-testid="day-%d"] a', $day));
         if (is_null($a_in_td)) {
             throw new Exception(sprintf('Cannot find calendar cell with day "%d" on the page', $day));
         }
@@ -499,6 +508,6 @@ class FeatureContext extends BaseContext
 
     private function getCookieName(): string
     {
-        return $this->getContainer()->getParameter('remember_cookie');
+        return $this->rememberMeCookie;
     }
 }

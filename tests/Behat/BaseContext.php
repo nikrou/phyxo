@@ -15,9 +15,7 @@ use Behat\Behat\Context\Context;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\MinkExtension\Context\RawMinkContext;
-use Closure;
 use Exception;
-use RuntimeException;
 
 /**
  * @method getPage()
@@ -30,44 +28,6 @@ use RuntimeException;
  */
 abstract class BaseContext extends RawMinkContext implements Context
 {
-    public function __call(string $method, mixed $parameters): mixed
-    {
-        $page = $this->getSession()->getPage();
-        if (method_exists($page, $method)) {
-            return call_user_func_array([$page, $method], $parameters);
-        }
-
-        $session = $this->getSession();
-        if (method_exists($session, $method)) {
-            return call_user_func_array([$session, $method], $parameters);
-        }
-
-        throw new RuntimeException(sprintf('The "%s()" method does not exist in DocumentElement(page) nor Mink(session).', $method));
-    }
-
-    /**
-     * example:
-     *     $this->spins(function() use ($text) {
-     *         $this->assertSession()->pageTextContains($text);
-     *     });
-     */
-    public function spins(Closure $closure, int $tries = 3): void
-    {
-        for ($i = 0; $i <= $tries; $i++) {
-            try {
-                $closure();
-
-                return;
-            } catch (Exception $e) {
-                if ($i === $tries) {
-                    throw $e;
-                }
-            }
-
-            sleep(1);
-        }
-    }
-
     public function findByDataTestid(string $data_id, ?NodeElement $parent = null): NodeElement
     {
         if (!$parent instanceof NodeElement) {

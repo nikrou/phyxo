@@ -74,10 +74,10 @@ class AdminPluginsController extends AbstractController
             if (isset($plugins->getDbPlugins()[$plugin_id])) {
                 $tpl_plugin['state'] = $plugins->getDbPlugins()[$plugin_id]->getState()->value;
             } else {
-                $tpl_plugin['state'] = ExtensionStateType::INACTIVE;
+                $tpl_plugin['state'] = ExtensionStateType::INACTIVE->value;
             }
 
-            $tpl_params['plugins_by_state'][$tpl_plugin['state']->value]++;
+            $tpl_params['plugins_by_state'][$tpl_plugin['state']]++;
 
             $tpl_plugins[] = $tpl_plugin;
         }

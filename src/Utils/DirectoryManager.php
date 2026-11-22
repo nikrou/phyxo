@@ -54,7 +54,11 @@ class DirectoryManager
     {
         if ($relative) {
             $this->fs->mkdir(dirname($targetDir));
-            $originDir = $this->fs->makePathRelative($originDir, realpath(dirname($targetDir)));
+            $realPath = realpath(dirname($targetDir));
+            if ($realPath === false) {
+                throw new IOException(sprintf('Cannot make symbolic link "%s" was created but appears to be broken.', $targetDir));
+            }
+            $originDir = $this->fs->makePathRelative($originDir, $realPath);
         }
 
         $this->fs->symlink($originDir, $targetDir);

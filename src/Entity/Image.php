@@ -28,8 +28,8 @@ class Image
     #[ORM\Column(type: Types::INTEGER)]
     private int $id;
 
-    #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
-    private ?string $file = null;
+    #[ORM\Column(type: Types::STRING, length: 255, nullable: false)]
+    private string $file = '';
 
     #[ORM\Column(type: Types::DATETIME_MUTABLE)]
     private DateTimeInterface $date_available;
@@ -134,7 +134,7 @@ class Image
         return $this->id;
     }
 
-    public function getFile(): ?string
+    public function getFile(): string
     {
         return $this->file;
     }

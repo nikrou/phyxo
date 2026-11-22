@@ -37,6 +37,7 @@
 		<h3>{{'Obsolete Plugins'|trans}}</h3>
 	    {% endif %}
 	    <div>
+
 		{% for plugin in plugins %}
 		    {% if plugin.state == plugin_state %}
 			<div class="row extension plugin" id="plugin-{{plugin.ID}}">

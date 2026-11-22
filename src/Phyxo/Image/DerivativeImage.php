@@ -21,7 +21,7 @@ use App\Enum\ImageSizeType;
  */
 class DerivativeImage
 {
-    public function __construct(private readonly Image $image, private DerivativeParams $params, private readonly ImageStandardParams $image_std_params)
+    public function __construct(private readonly Image $image, private ?DerivativeParams $params, private readonly ImageStandardParams $image_std_params)
     {
     }
 

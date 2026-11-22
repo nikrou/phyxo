@@ -29,7 +29,7 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
     private array $runtimeResources = [];
 
     /**
-     * @param TranslatorBagInterface|TranslatorInterface|LocaleAwareInterface $translator
+     * @param TranslatorBagInterface&TranslatorInterface&LocaleAwareInterface $translator
      */
     public function __construct(private $translator, private readonly CacheInterface $cache, private readonly MessageFormatterInterface $formatter)
     {
@@ -94,10 +94,10 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
         $this->runtimeResources[] = [$format, $resource, $locale, $domain];
     }
 
-    private function getRuntimeCatalogue(string $locale): MessageCatalogueInterface
+    private function getRuntimeCatalogue(string $catalogueLocale): MessageCatalogueInterface
     {
-        $catalogue = new MessageCatalogue($locale);
-        $runtimeResources = array_filter($this->runtimeResources, fn ($item): bool => $item[2] === $locale);
+        $catalogue = new MessageCatalogue($catalogueLocale);
+        $runtimeResources = array_filter($this->runtimeResources, fn ($item): bool => $item[2] === $catalogueLocale);
 
         foreach ($runtimeResources as [$format, $resource, $locale, $domain]) {
             $cacheKey = str_replace('/', '_', implode('', [$resource, $locale, $domain]));

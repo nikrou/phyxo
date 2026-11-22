@@ -19,6 +19,7 @@ use DateTime;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\ResultSetMappingBuilder;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
 
@@ -275,7 +276,7 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
         }
 
-        $nb_images = $qb->getQuery()->getSingleScalarResult();
+        $nb_images = (int) $qb->getQuery()->getSingleScalarResult();
 
         if ($nb_images > 0) {
             $qb = $this->createQueryBuilder('i');
@@ -321,18 +322,21 @@ class ImageRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    protected function countOnly(QueryBuilder $qb): int
+    {
+        $qb->select('COUNT(1)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
     /**
      * @param int[] $forbidden_albums
      *
      * @return Image[]|int
      */
-    public function getNewElements(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getNewElements(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
     {
         $qb = $this->createQueryBuilder('i');
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-        }
-
         $qb->leftJoin('i.imageAlbums', 'ia');
 
         if (!is_null($start)) {
@@ -350,7 +354,7 @@ class ImageRepository extends ServiceEntityRepository
         }
 
         if ($count_only) {
-            return $qb->getQuery()->getSingleScalarResult();
+            return $this->countOnly($qb);
         }
 
         return $qb->getQuery()->getResult();
@@ -359,7 +363,7 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * @param int[] $forbidden_albums
      *
-     * @return Album[]|int
+     * @return Image[]|int
      */
     public function getUpdatedAlbums(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
     {
@@ -1068,7 +1072,7 @@ class ImageRepository extends ServiceEntityRepository
 
         $clauses = [];
         foreach (['file', 'name', 'comment', 'author'] as $field) {
-            if (isset($rules['fields'][$field])) {
+            if (isset($rules['fields'][$field]) && is_array($rules['fields'][$field]['words'])) {
                 foreach ($rules['fields'][$field]['words'] as $i => $word) {
                     if ($field === 'author') {
                         $clauses[] = $qb->expr()->eq('i.' . $field, ':value' . $i);
@@ -1092,19 +1096,21 @@ class ImageRepository extends ServiceEntityRepository
         if (isset($rules['fields']['allwords'])) {
             $fields = ['file', 'name', 'comment'];
 
-            if (isset($rules['fields']['allwords']['fields']) && (is_countable($rules['fields']['allwords']['fields']) ? count($rules['fields']['allwords']['fields']) : 0) > 0) {
+            if (isset($rules['fields']['allwords']['fields']) && is_array($rules['fields']['allwords']['fields'])) {
                 $fields = array_intersect($fields, $rules['fields']['allwords']['fields']);
             }
 
             $clauses = [];
-            foreach ($rules['fields']['allwords']['words'] as $i => $word) {
-                $orClauses = [];
-                foreach ($fields as $field) {
-                    $orClauses[] = $qb->expr()->like('i.' . $field, ':word' . $i);
-                    $qb->setParameter('word' . $i, '%' . $word . '%');
-                }
+            if (isset($rules['fields']['allwords']['words']) && is_array($rules['fields']['allwords']['words'])) {
+                foreach ($rules['fields']['allwords']['words'] as $i => $word) {
+                    $orClauses = [];
+                    foreach ($fields as $field) {
+                        $orClauses[] = $qb->expr()->like('i.' . $field, ':word' . $i);
+                        $qb->setParameter('word' . $i, '%' . $word . '%');
+                    }
 
-                $clauses[] = $qb->expr()->orX(...$orClauses);
+                    $clauses[] = $qb->expr()->orX(...$orClauses);
+                }
             }
 
             $qb->$whereMethod(...$clauses);
@@ -1148,7 +1154,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('i');
         $qb->select('MIN(i.date_available)');
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /**

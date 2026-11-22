@@ -39,8 +39,8 @@ use DateTime;
 use Doctrine\DBAL\Connection;
 use Exception;
 use Phyxo\Conf;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class DBContext implements Context
 {
@@ -49,7 +49,6 @@ class DBContext implements Context
         private readonly string $sqlConfigFile,
         private readonly string $sqlCleanupFile,
         private readonly Storage $storage,
-        private readonly ContainerInterface $driverContainer,
         private readonly AppUserService $appUserService,
         private readonly AlbumMapper $albumMapper,
         private readonly Conf $conf,
@@ -61,12 +60,11 @@ class DBContext implements Context
         private readonly UserMapper $userMapper,
         private readonly string $prefix,
         private readonly Connection $connection,
+        private readonly string $uploadDir,
+        private readonly string $mediaCacheDir,
+        private readonly string $rootProjectDir,
+        private UserPasswordHasherInterface $passwordHasher,
     ) {
-    }
-
-    protected function getContainer(): ContainerInterface
-    {
-        return $this->driverContainer;
     }
 
     #[Given('a user:')]
@@ -76,7 +74,7 @@ class DBContext implements Context
         foreach ($table->getHash() as $userRow) {
             $user = new User();
             $user->setUsername($userRow['username']);
-            $user->setPassword($this->getContainer()->get('security.password_hasher')->hashPassword($user, $userRow['password']));
+            $user->setPassword($this->passwordHasher->hashPassword($user, $userRow['password']));
             $user->addRole(User::getRoleFromStatus(empty($userRow['status']) ? UserStatusType::NORMAL : UserStatusType::from($userRow['status'])));
             if (!empty($userRow['mail_address'])) {
                 $user->setMailAddress($userRow['mail_address']);
@@ -125,7 +123,7 @@ class DBContext implements Context
     #[Given('some albums:')]
     public function givenAlbums(TableNode $table): void
     {
-        /** @var array{commentable?: bool, visible?: bool, status?: string, name?: string, comment?: string, inherit?: bool} $albumRow */
+        /** @var array{commentable?: bool, visible?: bool, status?: string, name: string, comment?: string, inherit?: bool} $albumRow */
         foreach ($table->getHash() as $albumRow) {
             $parent = null;
             if (isset($albumRow['parent']) && $albumRow['parent'] != '') {
@@ -296,8 +294,8 @@ class DBContext implements Context
     protected function cleanUploadAndMediaDirectories(): void
     {
         $fs = new Filesystem();
-        $fs->remove($this->getContainer()->getParameter('upload_dir') . '/*');
-        $fs->remove($this->getContainer()->getParameter('media_cache_dir') . '/*');
+        $fs->remove($this->uploadDir . '/*');
+        $fs->remove($this->mediaCacheDir . '/*');
     }
 
     /**
@@ -309,20 +307,24 @@ class DBContext implements Context
         $image->setName($image_infos['name']);
         $image->setAddedBy(0);
         if (empty($image_infos['file'])) {
-            $image->setFile(sprintf('%s/features/media/sample.jpg', $this->getContainer()->getParameter('root_project_dir')));
+            $image->setFile(sprintf('%s/features/media/sample.jpg', $this->rootProjectDir));
         } else {
             $image->setFile($image_infos['file']);
         }
 
         $image_dimensions = getimagesize($image->getFile());
-        $image->setWidth($image_dimensions[0]);
-        $image->setHeight($image_dimensions[1]);
+        if ($image_dimensions !== false) {
+            $image->setWidth($image_dimensions[0]);
+            $image->setHeight($image_dimensions[1]);
+        }
 
-        $image->setMd5sum(md5_file($image->getFile()));
+        $md5sum = md5_file($image->getFile());
+        if ($md5sum !== false) {
+            $image->setMd5sum($md5sum);
+        }
 
         $now = new DateTime('now');
-        $upload_dir = sprintf('%s/%s', $this->getContainer()->getParameter('upload_dir'), $now->format('Y/m/d'));
-
+        $upload_dir = sprintf('%s/%s', $this->uploadDir, $now->format('Y/m/d'));
         $image_path = sprintf('%s/%s-%s.jpg', $upload_dir, $now->format('YmdHis'), substr((string) $image->getMd5sum(), 0, 8));
         $image->setDateAvailable($now);
         if (!is_dir($upload_dir)) {
@@ -340,7 +342,7 @@ class DBContext implements Context
         }
 
         $image->setFile(basename((string) $image->getFile()));
-        $image->setPath(substr($image_path, strlen($this->getContainer()->getParameter('root_project_dir')) + 1));
+        $image->setPath(substr($image_path, strlen($this->rootProjectDir) + 1));
 
         $this->imageMapper->getRepository()->addOrUpdateImage($image);
 
@@ -431,6 +433,10 @@ class DBContext implements Context
     protected function executeSqlFile(string $filepath, string $replaced, string $replacing): void
     {
         $sql_lines = file($filepath);
+        if ($sql_lines === false) {
+            return;
+        }
+
         $query = '';
         foreach ($sql_lines as $sql_line) {
             $sql_line = trim($sql_line);

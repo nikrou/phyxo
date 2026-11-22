@@ -76,7 +76,7 @@ class DerivativeService
 
         $dot = strrpos($relative_path, '.');
         $pattern = $type === 'all' ? '-.*' : '-' . DerivativeParams::derivativeToUrl($type) . '.*';
-        $pattern = '#' . substr_replace($relative_path, $pattern, $dot, 0) . '#';
+        $pattern = '#' . substr_replace($relative_path, $pattern, $dot === false ? 0 : $dot, 0) . '#';
 
         $finder = new Finder();
         $finder->files()->in($this->mediaCacheDir)->path($pattern);
