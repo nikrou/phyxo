@@ -22,7 +22,7 @@ class UserMailNotification
 {
     #[ORM\Id]
     #[ORM\OneToOne(targetEntity: User::class, cascade: ['persist', 'remove'])]
-    #[ORM\JoinColumn(name: 'user_id', nullable: false)]
+    #[ORM\JoinColumn(name: 'user_id')]
     private User $user;
 
     #[ORM\Column(type: Types::STRING, length: 16, nullable: true, unique: true)]

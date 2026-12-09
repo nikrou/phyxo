@@ -63,7 +63,6 @@ class UserInfosRepository extends ServiceEntityRepository
             $qb->where($qb->expr()->in('u.user', $user_ids));
         }
 
-        /* @phpstan-ignore-next-line */
         $qb->getQuery()->getResult();
     }
 

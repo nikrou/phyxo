@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../schema.json
 # see https://symfony.com/doc/current/reference/configuration/framework.html
 framework:
   secret: '%env(APP_SECRET)%'
@@ -16,6 +17,7 @@ framework:
 
   # Enables session support. Note that the session will ONLY be started if you read or write from it.
   session:
+    isolate_attributes: true
     handler_id: Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler
     cookie_secure: auto
     cookie_samesite: lax
@@ -32,10 +34,3 @@ framework:
 when@test:
   framework:
     test: true
-    session:
-      storage_factory_id: session.storage.factory.mock_file
-
-when@dev:
-  framework:
-    session:
-      cookie_secure: false

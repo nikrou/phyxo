@@ -412,7 +412,12 @@ class Image
 
     public function getPathBasename(): string
     {
-        return (($pos = strrpos((string) $this->getPath(), '.')) === false) ? $this->getPath() : substr((string) $this->getPath(), 0, $pos);
+        $path = (string) $this->getPath();
+        while (str_starts_with($path, './')) {
+            $path = substr($path, 2);
+        }
+
+        return (($pos = strrpos($path, '.')) === false) ? $path : substr($path, 0, $pos);
     }
 
     public function getExtension(): string
