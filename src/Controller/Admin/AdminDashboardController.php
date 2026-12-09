@@ -58,11 +58,15 @@ class AdminDashboardController extends AbstractController
     ): Response {
         $tpl_params = [];
 
-        $tpl_params['DEV'] = preg_match('/.*-dev$/', $params->get('core_version'));
+        $core_version = $params->get('core_version');
+        assert(is_string($core_version));
+        $tpl_params['DEV'] = preg_match('/.*-dev$/', $core_version);
 
         if ($check_upgrade) {
             try {
-                $response = $client->request('GET', $params->get('update_url'));
+                $update_url = $params->get('update_url');
+                assert(is_string($update_url));
+                $response = $client->request('GET', $update_url);
                 if ($response->getStatusCode() == 200 && $response->getContent()) {
                     $versions = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
                     $latest_version = $versions[0]['version'];
@@ -73,7 +77,7 @@ class AdminDashboardController extends AbstractController
                 if ($tpl_params['DEV']) {
                     $tpl_params['infos'][] = $translator->trans('You are running on development sources, no check possible.', [], 'admin');
                     $tpl_params['DEV'] = true;
-                } elseif (version_compare($params->get('core_version'), $latest_version) < 0) {
+                } elseif (version_compare($core_version, $latest_version) < 0) {
                     $tpl_params['infos'][] = '<a href="' . $this->generateUrl('admin_update') . '">' . $translator->trans('A new version of Phyxo is available.', [], 'admin') . '</a>';
                 } else {
                     $tpl_params['infos'][] = $translator->trans('You are running the latest version of Phyxo.', [], 'admin');

@@ -46,7 +46,7 @@ class UserCreateCommand extends Command
 
     protected function configure(): void
     {
-        $this->setHelp(file_get_contents(__DIR__ . '/../Resources/help/UserCreateCommand.txt'))
+        $this->setHelp((string) file_get_contents(__DIR__ . '/../Resources/help/UserCreateCommand.txt'))
             ->addOption('username', null, InputOption::VALUE_REQUIRED, 'Username')
             ->addOption('password', null, InputOption::VALUE_OPTIONAL, 'Password')
             ->addOption('mail_address', null, InputOption::VALUE_OPTIONAL, 'Mail address')

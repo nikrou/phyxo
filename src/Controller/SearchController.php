@@ -129,7 +129,7 @@ class SearchController extends AbstractController
 
         $rules = [];
         if ($request->isMethod('POST')) {
-            if ($request->request->has('search_allwords') && !preg_match('/^\s*$/', $request->request->get('search_allwords'))) {
+            if ($request->request->has('search_allwords') && !preg_match('/^\s*$/', $request->request->getString('search_allwords'))) {
                 $fields = array_intersect($request->request->all('fields'), ['name', 'comment', 'file']);
 
                 $drop_char_match = [
@@ -149,9 +149,9 @@ class SearchController extends AbstractController
                             str_replace(
                                 $drop_char_match,
                                 $drop_char_replace,
-                                $request->request->get('search_allwords')
+                                $request->request->getString('search_allwords')
                             )
-                        )
+                        ) ?: []
                     ),
                     'mode' => $request->request->get('mode'),
                     'fields' => $fields,

@@ -98,7 +98,7 @@ class UserInfosRepository extends ServiceEntityRepository
         $qb->select('count(1)');
         $this->addBetweenDateCondition($qb, $start, $end);
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     private function addBetweenDateCondition(QueryBuilder $qb, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): QueryBuilder

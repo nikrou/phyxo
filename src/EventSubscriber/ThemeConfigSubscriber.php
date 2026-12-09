@@ -39,6 +39,7 @@ class ThemeConfigSubscriber implements EventSubscriberInterface
         $className = AbstractTheme::getClassName($theme);
         if (class_exists($className)) {
             $theme_instance = new $className($this->conf);
+            assert($theme_instance instanceof AbstractTheme);
             $this->twig->addGlobal('theme_config', $theme_instance->getConfig());
         }
     }

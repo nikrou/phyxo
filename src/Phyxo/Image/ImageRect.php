@@ -51,11 +51,11 @@ class ImageRect
             return;
         }
 
-        $tlcrop = floor($pixels / 2);
+        $tlcrop = (int) floor($pixels / 2);
 
         if ($coi !== '') {
-            $coil = floor($this->r * DerivativeParams::charToFraction($coi[0]));
-            $coir = ceil($this->r * DerivativeParams::charToFraction($coi[2]));
+            $coil = (int) floor($this->r * DerivativeParams::charToFraction($coi[0]));
+            $coir = (int) ceil($this->r * DerivativeParams::charToFraction($coi[2]));
             $availableL = $coil > $this->l ? $coil - $this->l : 0;
             $availableR = $coir < $this->r ? $this->r - $coir : 0;
             if ($availableL + $availableR >= $pixels) {
@@ -83,11 +83,11 @@ class ImageRect
             return;
         }
 
-        $tlcrop = floor($pixels / 2);
+        $tlcrop = (int) floor($pixels / 2);
 
         if ($coi !== '') {
-            $coit = floor($this->b * DerivativeParams::charToFraction($coi[1]));
-            $coib = ceil($this->b * DerivativeParams::charToFraction($coi[3]));
+            $coit = (int) floor($this->b * DerivativeParams::charToFraction($coi[1]));
+            $coib = (int) ceil($this->b * DerivativeParams::charToFraction($coi[3]));
             $availableT = $coit > $this->t ? $coit - $this->t : 0;
             $availableB = $coib < $this->b ? $this->b - $coib : 0;
             if ($availableT + $availableB >= $pixels) {

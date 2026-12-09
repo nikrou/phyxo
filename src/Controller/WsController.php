@@ -74,7 +74,9 @@ class WsController extends AbstractController
         ImageLibraryGuesser $imageLibraryGuesser,
         UserProvider $userProvider,
     ): Response {
-        $this->service = new Server($params->get('upload_dir'));
+        $upload_dir = $params->get('upload_dir');
+        assert(is_string($upload_dir));
+        $this->service = new Server($upload_dir);
         $this->service->setRequest($request);
         $this->service->addAppUserService($appUserService);
         $this->service->addUserMapper($userMapper);

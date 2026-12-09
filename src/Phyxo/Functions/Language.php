@@ -25,7 +25,7 @@ class Language
         }
 
         if (is_readable($filename)) {
-            $content = file_get_contents($filename);
+            $content = (string) file_get_contents($filename);
         }
 
         return $content;

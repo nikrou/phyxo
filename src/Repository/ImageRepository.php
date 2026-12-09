@@ -11,7 +11,6 @@
 
 namespace App\Repository;
 
-use App\Entity\Album;
 use App\Entity\Image;
 use App\Enum\UserPrivacyLevelType;
 use DateInterval;
@@ -1017,9 +1016,9 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * @param int[] $album_ids
      *
-     * @return Image[]
+     * @return list<array{album_id: int|string, ref_date: string}>
      */
-    public function getReferenceDateForAlbums(string $field, string $minmax, array $album_ids)
+    public function getReferenceDateForAlbums(string $field, string $minmax, array $album_ids): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');

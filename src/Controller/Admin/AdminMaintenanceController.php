@@ -170,7 +170,9 @@ class AdminMaintenanceController extends AbstractController
                     $current_release = '2.0.0';
                 }
 
-                $upgrade_file = $params->get('kernel.project_dir') . '/install/upgrade_' . $current_release . '.php';
+                $project_dir = $params->get('kernel.project_dir');
+                assert(is_string($project_dir));
+                $upgrade_file = $project_dir . '/install/upgrade_' . $current_release . '.php';
                 if (is_readable($upgrade_file)) {
                     // ob_start();
                     include $upgrade_file;
@@ -183,7 +185,10 @@ class AdminMaintenanceController extends AbstractController
 
                 return $this->redirectToRoute('admin_maintenance');
             case 'obsolete':
-                $obsolete_file = $params->get('install_dir') . '/obsolete.list';
+                $install_dir = $params->get('install_dir');
+                $root_project_dir = $params->get('root_project_dir');
+                assert(is_string($install_dir) && is_string($root_project_dir));
+                $obsolete_file = $install_dir . '/obsolete.list';
                 if (!is_readable($obsolete_file)) {
                     return $this->redirectToRoute('admin_maintenance');
                 }
@@ -193,8 +198,8 @@ class AdminMaintenanceController extends AbstractController
                 $count_files = 0;
                 $not_writable_files = 0;
                 try {
-                    foreach ($old_files as $old_file) {
-                        $path = $params->get('root_project_dir') . '/' . $old_file;
+                    foreach ($old_files ?: [] as $old_file) {
+                        $path = $root_project_dir . '/' . $old_file;
                         if (is_readable($path)) {
                             if (is_writable($path)) {
                                 $fs->remove($path);
@@ -269,13 +274,11 @@ class AdminMaintenanceController extends AbstractController
 
     private function virtualizeAlbums(): void
     {
-        $baseDirectory = dirname(__DIR__, 2);
-
         foreach ($this->imageRepository->findImagesInPhysicalAlbums() as $image) {
-            $currentPath = $baseDirectory . '/' . $image->getPath();
+            $currentPath = $this->rootProjectDir . '/' . $image->getPath();
 
             if (file_exists($currentPath)) {
-                $image->setMd5sum(md5_file($image->getPath()));
+                $image->setMd5sum((string) md5_file($currentPath));
                 $filenameDirectory = sprintf(
                     '%s/%s/%s/%s',
                     $this->uploadDir,

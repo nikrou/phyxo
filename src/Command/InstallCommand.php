@@ -48,7 +48,7 @@ class InstallCommand extends Command
 
     protected function configure(): void
     {
-        $this->setHelp(file_get_contents(__DIR__ . '/../Resources/help/InstallCommand.txt'))
+        $this->setHelp((string) file_get_contents(__DIR__ . '/../Resources/help/InstallCommand.txt'))
 
             ->addOption('db_layer', null, InputOption::VALUE_REQUIRED, 'Database type')
             ->addOption('db_host', null, InputOption::VALUE_OPTIONAL, 'Database hostname')

@@ -50,7 +50,7 @@ class UserListCommand extends Command
 
     protected function configure(): void
     {
-        $this->setHelp(file_get_contents(__DIR__ . '/../Resources/help/UserListCommand.txt'));
+        $this->setHelp((string) file_get_contents(__DIR__ . '/../Resources/help/UserListCommand.txt'));
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

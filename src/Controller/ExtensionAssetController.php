@@ -51,7 +51,13 @@ class ExtensionAssetController extends AbstractController
 
     protected function isAssetInRightDirectory(string $path, string $assetDirectory): bool
     {
-        return str_starts_with(realpath($path), realpath($assetDirectory));
+        $realPath = realpath($path);
+        $realAssetDirectory = realpath($assetDirectory);
+        if ($realPath === false || $realAssetDirectory === false) {
+            return false;
+        }
+
+        return str_starts_with($realPath, $realAssetDirectory);
     }
 
     protected function sendFile(string $path): Response
@@ -64,8 +70,8 @@ class ExtensionAssetController extends AbstractController
         $response->setCallback(function () use ($path): void {
             readfile($path);
         });
-        $response->setEtag(md5_file($path));
-        $response->setLastModified(new DateTime()->setTimestamp(filemtime($path)));
+        $response->setEtag((string) md5_file($path));
+        $response->setLastModified(new DateTime()->setTimestamp((int) filemtime($path)));
         $response->setMaxAge(3600); // @TODO : read from conf
         $response->setPublic();
 

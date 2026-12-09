@@ -13,6 +13,7 @@ namespace App\DataMapper;
 
 use App\Entity\User;
 use App\Repository\AlbumRepository;
+use InvalidArgumentException;
 
 class SearchMapper
 {
@@ -24,7 +25,10 @@ class SearchMapper
      * Returns an array of 'items' corresponding to the search id.
      * It can be either a quick search or a regular search.
      *
-     * @param array<string, string>|array<string, array<string, array<string, string|string[]>>> $rules
+     * Rules contain either a quick search query ('q') or a regular search
+     * (a 'mode' string and 'fields' criteria, some of them being dates or booleans).
+     *
+     * @param array<string, mixed> $rules
      *
      * @return int[]
      */
@@ -34,11 +38,15 @@ class SearchMapper
             return $this->getRegularSearchResults($rules, $user);
         }
 
+        if (!is_string($rules['q'])) {
+            throw new InvalidArgumentException('Quick search query must be a string.');
+        }
+
         return $this->getQuickSearchResults($rules['q'], $user);
     }
 
     /**
-     * @param array<string, array<string, array<string, string|string[]>>> $rules
+     * @param array<string, mixed> $rules 'mode' string and 'fields' criteria
      *
      * @return int[]
      */
@@ -48,19 +56,30 @@ class SearchMapper
         $tag_items = [];
 
         if (isset($rules['fields']['tags'])) {
+            $tag_words = $rules['fields']['tags']['words'];
+            $tag_mode = $rules['fields']['tags']['mode'];
+            if (!is_array($tag_words) || !is_string($tag_mode)) {
+                throw new InvalidArgumentException('Search rules for tags must contain a list of words and a mode.');
+            }
+
             foreach ($this->imageMapper->getRepository()->getImageIdsForTags(
                 $user->getUserInfos()->getForbiddenAlbums(),
-                $rules['fields']['tags']['words'],
-                $rules['fields']['tags']['mode']
+                $tag_words,
+                $tag_mode
             ) as $image) {
                 $tag_items[] = $image->getId();
             }
         }
 
         if (isset($rules['fields']['cat']) && $rules['fields']['cat']['sub_inc']) {
+            $cat_words = $rules['fields']['cat']['words'];
+            if (!is_array($cat_words)) {
+                throw new InvalidArgumentException('Search rules for albums must contain a list of words.');
+            }
+
             $rules['fields']['cat']['words'] = array_merge(
-                array_values($rules['fields']['cat']['words']),
-                $this->albumRepository->getSubcatIds(array_map(intval(...), $rules['fields']['cat']['words']))
+                array_values($cat_words),
+                $this->albumRepository->getSubcatIds(array_map(intval(...), $cat_words))
             );
         }
 

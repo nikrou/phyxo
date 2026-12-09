@@ -19,7 +19,7 @@ use Doctrine\ORM\Query\TokenType;
 
 class Day extends FunctionNode
 {
-    public Node $date;
+    public Node|string $date;
 
     public function getSql(SqlWalker $sqlWalker): string
     {

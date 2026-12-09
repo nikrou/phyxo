@@ -149,7 +149,10 @@ class AdminConfigurationController extends AbstractController
                 break;
 
             case 'watermark':
-                $tpl_params = array_merge($tpl_params, $this->watermarkConfiguration($params->get('themes_dir'), $params->get('local_dir'), $image_std_params));
+                $themesDir = $params->get('themes_dir');
+                $localDir = $params->get('local_dir');
+                assert(is_string($themesDir) && is_string($localDir));
+                $tpl_params = array_merge($tpl_params, $this->watermarkConfiguration($themesDir, $localDir, $image_std_params));
                 break;
 
             default:
@@ -317,7 +320,7 @@ class AdminConfigurationController extends AbstractController
 
         $watermark_files = [];
 
-        foreach (glob($themesDir . '/*/watermarks/*.png') as $file) {
+        foreach (glob($themesDir . '/*/watermarks/*.png') ?: [] as $file) {
             $watermark_files[] = 'themes' . substr($file, strlen($themesDir));
         }
 
@@ -409,7 +412,6 @@ class AdminConfigurationController extends AbstractController
         ImageStandardParams $image_std_params,
         DerivativeService $derivativeService,
     ): Response {
-        $watermarke = [];
         $conf_updated = false;
         $error = false;
 
@@ -419,7 +421,7 @@ class AdminConfigurationController extends AbstractController
                     $conf_updated = true;
                     $conf->addOrUpdateParam(
                         'gallery_title',
-                        $conf['allow_html_descriptions'] ? $request->request->get('gallery_title') : strip_tags($request->request->get('gallery_title')),
+                        $conf['allow_html_descriptions'] ? $request->request->get('gallery_title') : strip_tags($request->request->getString('gallery_title')),
                         ConfEnum::STRING
                     );
                 }
@@ -475,7 +477,7 @@ class AdminConfigurationController extends AbstractController
                     }
                 }
 
-                if (($mail_theme = $request->request->get('mail_theme')) && isset($this->mail_themes[$mail_theme]) && $conf['mail_theme'] !== $mail_theme) {
+                if (($mail_theme = $request->request->getString('mail_theme')) && isset($this->mail_themes[$mail_theme]) && $conf['mail_theme'] !== $mail_theme) {
                     $conf_updated = true;
                     $conf->addOrUpdateParam('mail_theme', $mail_theme, ConfEnum::STRING);
                 }
@@ -508,12 +510,12 @@ class AdminConfigurationController extends AbstractController
                     }
                 }
             } elseif ($section === 'watermark') {
-                $watermark = ['file' => '', 'xpos' => '', 'ypos' => '', 'xrepeat' => '', 'opacity' => '', 'minh' => '', 'minw' => ''];
+                $watermark = ['file' => '', 'xpos' => 0, 'ypos' => 0, 'xrepeat' => 0, 'opacity' => 0, 'minh' => 0, 'minw' => 0];
                 if ($request->files->get('watermarkImage')) {
                     $watermarkImage = $request->files->get('watermarkImage');
 
-                    [, , $type] = getimagesize($watermarkImage->getPathName());
-                    if ($type !== IMAGETYPE_PNG) {
+                    $imageSize = getimagesize($watermarkImage->getPathName());
+                    if ($imageSize === false || $imageSize[2] !== IMAGETYPE_PNG) {
                         $this->addFlash('error', $this->translator->trans('Allowed file types: {type}.', ['type' => 'PNG'], 'admin'));
                         $error = true;
                     } else {
@@ -523,8 +525,9 @@ class AdminConfigurationController extends AbstractController
                             $fs = new Filesystem();
                             $fs->mkdir($upload_dir);
 
-                            $watermarke['file'] = Utils::getFilenameWithoutExtension($watermarkImage->getClientOriginalName()) . '.png';
-                            $watermarkImage->move($upload_dir, $watermarke['file']);
+                            $watermark_filename = Utils::getFilenameWithoutExtension($watermarkImage->getClientOriginalName()) . '.png';
+                            $watermarkImage->move($upload_dir, $watermark_filename);
+                            $watermark['file'] = 'local/watermarks/' . $watermark_filename;
                         } catch (Exception) {
                             $this->addFlash('error', $this->translator->trans('Add write access to the "{directory}" directory', ['directory' => $upload_dir], 'admin'));
                             $error = true;

@@ -24,6 +24,7 @@ use App\Repository\RateRepository;
 use App\Services\DerivativeService;
 use DateTimeInterface;
 use Exception;
+use InvalidArgumentException;
 use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
@@ -78,7 +79,7 @@ class ImageMapper
         foreach ($this->imageRepository->findBy(['id' => $selection]) as $image) {
             $image_infos = $image->toArray();
             $image_infos['image'] = $image;
-            $image_infos['rank'] = $rank_of[$image->getId()];
+            $image_infos['rank'] = $rank_of[(int) $image->getId()];
             $pictures[] = $image_infos;
         }
 
@@ -112,6 +113,10 @@ class ImageMapper
                     ]
                 );
             } elseif ($section === PictureSectionType::FROM_CALENDAR) {
+                if (!isset($extra['date_type'], $extra['year'], $extra['month'], $extra['day'])) {
+                    throw new InvalidArgumentException('date_type, year, month and day are required for pictures from calendar.');
+                }
+
                 $url = $this->router->generate(
                     'picture_from_calendar',
                     [
@@ -136,8 +141,8 @@ class ImageMapper
                 $picture['nb_comments'] = $nb_comments_of[$picture['image']->getId()];
             }
 
-            $name = Utils::renderElementName($picture);
-            $desc = Utils::renderElementDescription($picture, 'main_page_element_description');
+            $name = Utils::renderElementName(['name' => (string) $picture['image']->getName(), 'file' => $picture['image']->getFile()]);
+            $desc = Utils::renderElementDescription(['comment' => (string) $picture['image']->getComment()], 'main_page_element_description');
 
             $tpl_var = array_merge($picture, [
                 'TN_ALT' => htmlspecialchars(strip_tags($name)),
@@ -191,10 +196,12 @@ class ImageMapper
         }
 
         if ($physical_deletion) {
-            $ids = $this->deleteElementFiles($ids);
-            if ((is_countable($ids) ? count($ids) : 0) == 0) {
+            $deleted_ids = $this->deleteElementFiles($ids);
+            if (!is_array($deleted_ids) || count($deleted_ids) === 0) {
                 return 0;
             }
+
+            $ids = $deleted_ids;
         }
 
         // destruction of the comments on the image
@@ -231,7 +238,7 @@ class ImageMapper
             $this->albumMapper->updateAlbums($album_ids);
         }
 
-        return is_countable($ids) ? count($ids) : 0;
+        return count($ids);
     }
 
     /**

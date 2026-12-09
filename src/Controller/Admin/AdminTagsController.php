@@ -121,8 +121,8 @@ class AdminTagsController extends AbstractController
             }
 
             // we must not rename tag with an already existing name
-            foreach (explode(',', $request->request->get('edit_list')) as $tag_id) {
-                $tag_name = $request->request->get('tag_name-' . $tag_id);
+            foreach (explode(',', $request->request->getString('edit_list')) as $tag_id) {
+                $tag_name = $request->request->getString('tag_name-' . $tag_id);
 
                 if ($tag_name !== $current_name_of[(int) $tag_id]->getName()) {
                     if (in_array($tag_name, $existing_names)) {
@@ -148,7 +148,7 @@ class AdminTagsController extends AbstractController
 
             // we must not rename tag with an already existing name
             foreach ($request->request->all('tags') as $tag_id) {
-                $tag_name = $request->request->get('tag_name-' . $tag_id);
+                $tag_name = $request->request->getString('tag_name-' . $tag_id);
 
                 if ($tag_name != $current_name_of[$tag_id]->getName()) {
                     if (in_array($tag_name, $existing_names)) {
@@ -233,8 +233,8 @@ class AdminTagsController extends AbstractController
                 $this->addFlash('error', 'Tag already exists');
             } else {
                 $tag = new Tag();
-                $tag->setName($request->request->get('add_tag'));
-                $tag->setUrlName($request->request->get('add_tag'));
+                $tag->setName($request->request->getString('add_tag'));
+                $tag->setUrlName($request->request->getString('add_tag'));
                 $tag->setLastModified(new DateTime());
                 $tagMapper->getRepository()->addOrUpdateTag($tag);
 

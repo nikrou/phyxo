@@ -30,6 +30,7 @@ use Phyxo\Conf;
 use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -282,7 +283,8 @@ class AdminUsersController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $user = $form->getData();
-            if ($form->getClickedButton()->getName() === 'resetToDefault') {
+            $clickedButton = $form->getClickedButton();
+            if ($clickedButton instanceof FormInterface && $clickedButton->getName() === 'resetToDefault') {
                 $guestUser = $appUserService->getDefaultUser();
                 $user->getUserInfos()->fromArray($guestUser->getUserInfos()->toArray());
                 $userRepository->updateUser($user);

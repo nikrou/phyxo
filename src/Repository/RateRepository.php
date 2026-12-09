@@ -56,7 +56,7 @@ class RateRepository extends ServiceEntityRepository
             $qb->setParameter('user_id', $user_id);
         }
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     public function getRatePerImage(int $user_id, string $order, int $limit, ?string $operator = null, int $offset = 0): mixed
@@ -124,7 +124,7 @@ class RateRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array{array{image: int, avg: numeric-string}}
+     * @return list<array{image: int, avg: numeric-string}>
      */
     public function calculateAverageByImage()
     {

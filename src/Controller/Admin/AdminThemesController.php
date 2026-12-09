@@ -17,6 +17,7 @@ use App\Repository\UserInfosRepository;
 use App\Utils\DirectoryManager;
 use DateTime;
 use Exception;
+use LogicException;
 use Phyxo\Conf;
 use Phyxo\TabSheet\TabSheet;
 use Phyxo\Theme\Themes;
@@ -57,7 +58,7 @@ class AdminThemesController extends AbstractController
         $this->translator = $translator;
 
         $themes = new Themes($themeRepository, $userMapper);
-        $themes->setRootPath($params->get('themes_dir'));
+        $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
 
         $db_themes = $themes->getDbThemes();
         $db_theme_ids = [];
@@ -135,7 +136,7 @@ class AdminThemesController extends AbstractController
             $tpl_themes[] = $tpl_theme;
         }
 
-        usort($tpl_themes, function ($a, $b): int|bool {
+        usort($tpl_themes, function ($a, $b): int {
             if (!empty($a['IS_DEFAULT'])) {
                 return -1;
             }
@@ -149,7 +150,7 @@ class AdminThemesController extends AbstractController
                 return strcasecmp((string) $a['NAME'], (string) $b['NAME']);
             }
 
-            return $s[$a['state']] >= $s[$b['state']];
+            return $s[$a['state']] <=> $s[$b['state']];
         });
 
         $tpl_params['ws'] = $this->generateUrl('ws');
@@ -180,8 +181,8 @@ class AdminThemesController extends AbstractController
         $this->translator = $translator;
 
         $themes = new Themes($themeRepository, $userMapper);
-        $themes->setRootPath($params->get('themes_dir'));
-        $themes->setExtensionsURL($params->get('pem_url'));
+        $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
+        $themes->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
         $tpl_params['SHOW_RESET'] = 0;
         if (!empty($conf['updates_ignored'])) {
@@ -190,7 +191,7 @@ class AdminThemesController extends AbstractController
             $updates_ignored = ['plugins' => [], 'themes' => [], 'languages' => []];
         }
 
-        $server_themes = $themes->getServerThemes($conf['pem_themes_category'], $params->get('core_version'), $new = false);
+        $server_themes = $themes->getServerThemes($conf['pem_themes_category'], $this->getStringParameter($params, 'core_version'), $new = false);
         $tpl_params['update_themes'] = [];
 
         if ($server_themes !== []) {
@@ -206,7 +207,7 @@ class AdminThemesController extends AbstractController
                         'REVISION_ID' => $ext_info['revision_id'],
                         'EXT_ID' => $extension_id,
                         'EXT_NAME' => $fs_extension['name'],
-                        'EXT_URL' => $params->get('pem_url') . '/extension_view.php?eid=' . $ext_info['extension_id'],
+                        'EXT_URL' => $this->getStringParameter($params, 'pem_url') . '/extension_view.php?eid=' . $ext_info['extension_id'],
                         'EXT_DESC' => trim((string) $ext_info['extension_description'], " \n\r"),
                         'REV_DESC' => trim((string) $ext_info['revision_description'], " \n\r"),
                         'CURRENT_VERSION' => $fs_extension['version'],
@@ -251,7 +252,7 @@ class AdminThemesController extends AbstractController
         Filesystem $fs,
     ): Response {
         $themes = new Themes($themeRepository, $userMapper);
-        $themes->setRootPath($params->get('themes_dir'));
+        $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
 
         if ($action === 'set_default') {
             // first we need to know which users are using the current default theme
@@ -291,8 +292,8 @@ class AdminThemesController extends AbstractController
         }
 
         $themes = new Themes($themeRepository, $userMapper);
-        $themes->setRootPath($params->get('themes_dir'));
-        $themes->setExtensionsURL($params->get('pem_url'));
+        $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
+        $themes->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
         try {
             $themes->extractThemeFiles('install', $revision);
@@ -313,17 +314,17 @@ class AdminThemesController extends AbstractController
         $this->translator = $translator;
 
         $themes = new Themes($themeRepository, $userMapper);
-        $themes->setRootPath($params->get('themes_dir'));
-        $themes->setExtensionsURL($params->get('pem_url'));
+        $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
+        $themes->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
         $tpl_params['themes'] = [];
 
-        foreach ($themes->getServerThemes($conf['pem_themes_category'], $params->get('core_version'), $new = true) as $theme) {
+        foreach ($themes->getServerThemes($conf['pem_themes_category'], $this->getStringParameter($params, 'core_version'), $new = true) as $theme) {
             $tpl_params['themes'][] = [
                 'id' => $theme['extension_id'],
                 'name' => $theme['extension_name'],
-                'thumbnail' => $params->get('pem_url') . '/upload/extension-' . $theme['extension_id'] . '/thumbnail.jpg',
-                'screenshot' => $params->get('pem_url') . '/upload/extension-' . $theme['extension_id'] . '/screenshot.jpg',
+                'thumbnail' => $this->getStringParameter($params, 'pem_url') . '/upload/extension-' . $theme['extension_id'] . '/thumbnail.jpg',
+                'screenshot' => $this->getStringParameter($params, 'pem_url') . '/upload/extension-' . $theme['extension_id'] . '/screenshot.jpg',
                 'install' => $this->generateUrl('admin_themes_install', ['revision' => $theme['revision_id']]),
             ];
         }
@@ -348,13 +349,30 @@ class AdminThemesController extends AbstractController
         }
 
         $response = new BinaryFileResponse($path);
-        $response->setEtag(md5_file($path));
-        $response->setLastModified(new DateTime()->setTimestamp(filemtime($path)));
+        $etag = md5_file($path);
+        if ($etag !== false) {
+            $response->setEtag($etag);
+        }
+
+        $mtime = filemtime($path);
+        if ($mtime !== false) {
+            $response->setLastModified(new DateTime()->setTimestamp($mtime));
+        }
         $response->setMaxAge(3600);
         $response->setPublic();
 
         $response->headers->set('Content-Type', $mimeTypeGuesser->guessMimeType($path));
 
         return $response;
+    }
+
+    private function getStringParameter(ParameterBagInterface $params, string $name): string
+    {
+        $value = $params->get($name);
+        if (!is_string($value)) {
+            throw new LogicException(sprintf('Parameter "%s" must be a string.', $name));
+        }
+
+        return $value;
     }
 }

@@ -87,18 +87,18 @@ class AdminPhotoController extends AbstractController
         $image = $imageMapper->getRepository()->find($image_id);
 
         if ($request->isMethod('POST')) {
-            $image->setName($request->request->get('name'));
-            $image->setAuthor($request->request->get('author'));
-            $image->setLevel(UserPrivacyLevelType::from($request->request->get('level')));
+            $image->setName($request->request->getString('name'));
+            $image->setAuthor($request->request->getString('author'));
+            $image->setLevel(UserPrivacyLevelType::from($request->request->getInt('level')));
 
             if ($conf['allow_html_descriptions']) {
-                $image->setComment($request->request->get('description'));
+                $image->setComment($request->request->getString('description'));
             } else {
-                $image->setComment(htmlentities($request->request->get('description'), ENT_QUOTES, 'utf-8'));
+                $image->setComment(htmlentities($request->request->getString('description'), ENT_QUOTES, 'utf-8'));
             }
 
             if ($request->request->get('date_creation')) {
-                $image->setDateCreation(new DateTime($request->request->get('date_creation')));
+                $image->setDateCreation(new DateTime($request->request->getString('date_creation')));
             }
 
             $imageMapper->getRepository()->addOrUpdateImage($image);
@@ -156,7 +156,7 @@ class AdminPhotoController extends AbstractController
         $tpl_params['TN_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_thumb->getUrlType(), 'image_extension' => $image->getExtension()]);
         $tpl_params['FILE_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_large->getUrlType(), 'image_extension' => $image->getExtension()]);
         $tpl_params['NAME'] = $image->getName();
-        $tpl_params['TITLE'] = Utils::renderElementName($image->toArray());
+        $tpl_params['TITLE'] = Utils::renderElementName(['name' => (string) $image->getName(), 'file' => $image->getFile()]);
         $tpl_params['DIMENSIONS'] = $image->getWidth() . ' * ' . $image->getHeight();
         $tpl_params['FILESIZE'] = $image->getFilesize() . ' KB';
         $tpl_params['REGISTRATION_DATE'] = $image->getDateAvailable()->format('c');
@@ -320,10 +320,10 @@ class AdminPhotoController extends AbstractController
                 $image->setCoi('');
             } else {
                 $image->setCoi(
-                    DerivativeParams::fractionToChar($request->request->get('l'))
-                            . DerivativeParams::fractionToChar($request->request->get('t'))
-                            . DerivativeParams::fractionToChar($request->request->get('r'))
-                            . DerivativeParams::fractionToChar($request->request->get('b'))
+                    DerivativeParams::fractionToChar((float) $request->request->get('l'))
+                            . DerivativeParams::fractionToChar((float) $request->request->get('t'))
+                            . DerivativeParams::fractionToChar((float) $request->request->get('r'))
+                            . DerivativeParams::fractionToChar((float) $request->request->get('b'))
                 );
             }
 
@@ -340,7 +340,7 @@ class AdminPhotoController extends AbstractController
             return $this->redirectToRoute('admin_photo_coi', ['image_id' => $image_id, 'category_id' => $category_id]);
         }
 
-        $tpl_params['TITLE'] = Utils::renderElementName($image->toArray());
+        $tpl_params['TITLE'] = Utils::renderElementName(['name' => (string) $image->getName(), 'file' => $image->getFile()]);
         $tpl_params['ALT'] = $image->getFile();
 
         $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
@@ -396,7 +396,7 @@ class AdminPhotoController extends AbstractController
         $image_src = sprintf('%s/%s', $rootProjectDir, $image->getPath());
 
         if ($request->isMethod('POST')) {
-            $rotation_code = $request->request->get('rotation');
+            $rotation_code = $request->request->getInt('rotation');
             $imageOptimizer = new ImageOptimizer($image_src, $imageLibraryGuesser->getLibrary());
             $image->setRotation($rotation_code);
             $imageOptimizer->rotate(ImageOptimizer::getRotationAngleFromCode($rotation_code));

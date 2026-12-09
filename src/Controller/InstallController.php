@@ -77,9 +77,9 @@ class InstallController extends AbstractController
         }
 
         if ($request->query->get('language')) {
-            $language = $request->query->get('language');
+            $language = $request->query->getString('language');
         } elseif ($request->isMethod('POST') && $request->request->get('language')) {
-            $language = $request->request->get('language');
+            $language = $request->request->getString('language');
         } else {
             $language = $this->defaultLanguage;
         }
@@ -213,7 +213,7 @@ class InstallController extends AbstractController
     }
 
     /**
-     * @return array<string, array<string, string>|string>
+     * @return array<string, array<array-key, string>|string>
      */
     protected function databaseStep(Request $request): array
     {
@@ -234,33 +234,33 @@ class InstallController extends AbstractController
 
         if ($request->isMethod('POST')) {
             if ($request->request->get('db_layer')) {
-                $db_params['db_layer'] = $request->request->get('db_layer');
+                $db_params['db_layer'] = $request->request->getString('db_layer');
             }
 
             if ($request->request->get('db_host')) {
-                $db_params['db_host'] = $request->request->get('db_host');
+                $db_params['db_host'] = $request->request->getString('db_host');
             }
 
             if ($request->request->get('db_user')) {
-                $db_params['db_user'] = $request->request->get('db_user');
+                $db_params['db_user'] = $request->request->getString('db_user');
             } elseif ($db_params['db_layer'] !== 'sqlite') {
                 $errors[] = $this->translator->trans('Database user is mandatory', [], 'install');
             }
 
             if ($request->request->get('db_password')) {
-                $db_params['db_password'] = $request->request->get('db_password');
+                $db_params['db_password'] = $request->request->getString('db_password');
             } elseif ($db_params['db_layer'] !== 'sqlite') {
                 $errors[] = $this->translator->trans('Database password is mandatory', [], 'install');
             }
 
             if ($request->request->get('db_name')) {
-                $db_params['db_name'] = $request->request->get('db_name');
+                $db_params['db_name'] = $request->request->getString('db_name');
             } elseif ($db_params['db_layer'] !== 'sqlite') {
                 $errors[] = $this->translator->trans('Database name is mandatory', [], 'install');
             }
 
             if ($request->request->get('db_prefix')) {
-                $db_params['db_prefix'] = $request->request->get('db_prefix');
+                $db_params['db_prefix'] = $request->request->getString('db_prefix');
             }
 
             if ($errors === []) {
@@ -304,8 +304,8 @@ class InstallController extends AbstractController
             if (!$request->request->get('_username')) {
                 $errors[] = $this->translator->trans('Username is missing. Please enter the username.', [], 'install');
             } else {
-                $db_params['username'] = $request->request->get('_username');
-                $tpl_params['_username'] = $request->request->get('_username');
+                $db_params['username'] = $request->request->getString('_username');
+                $tpl_params['_username'] = $request->request->getString('_username');
             }
 
             if (!$request->request->get('_password')) {
@@ -315,7 +315,7 @@ class InstallController extends AbstractController
             } elseif ($request->request->get('_password') !== $request->request->get('_password_confirm')) {
                 $errors[] = $this->translator->trans('The passwords do not match', [], 'install');
             } else {
-                $db_params['password'] = $request->request->get('_password');
+                $db_params['password'] = $request->request->getString('_password');
             }
 
             if (!$request->request->get('_mail_address')) {
@@ -323,20 +323,30 @@ class InstallController extends AbstractController
             } elseif (filter_var($request->request->get('_mail_address'), FILTER_VALIDATE_EMAIL) === false) {
                 $errors[] = $this->translator->trans('mail address must be like xxx@yyy.eee (example : jack@altern.org)', [], 'install');
             } else {
-                $db_params['mail_address'] = $request->request->get('_mail_address');
-                $tpl_params['_mail_address'] = $request->request->get('_mail_address');
+                $db_params['mail_address'] = $request->request->getString('_mail_address');
+                $tpl_params['_mail_address'] = $request->request->getString('_mail_address');
             }
 
             if ($errors === []) {
-                $envParams = new Dotenv()->parse(file_get_contents($this->localEnvFile . '.tmp'));
+                $envParams = new Dotenv()->parse((string) file_get_contents($this->localEnvFile . '.tmp'));
                 $_params = parse_url((string) $envParams['DATABASE_URL']);
+                if ($_params === false) {
+                    throw new Exception('Unable to parse DATABASE_URL');
+                }
+
+                $driver = match ($_params['scheme'] ?? '') {
+                    'mysql' => 'pdo_mysql',
+                    'pgsql' => 'pdo_pgsql',
+                    'sqlite' => 'pdo_sqlite',
+                    default => throw new Exception(sprintf('Unsupported database layer "%s"', $_params['scheme'] ?? '')),
+                };
                 $connectionParams = [
                     'dsn' => $envParams['DATABASE_URL'],
-                    'dbname' => substr($_params['path'], 1),
-                    'user' => $_params['user'],
-                    'password' => $_params['pass'],
-                    'host' => $_params['host'],
-                    'driver' => 'pdo_' . $_params['scheme'],
+                    'dbname' => substr($_params['path'] ?? '', 1),
+                    'user' => $_params['user'] ?? '',
+                    'password' => $_params['pass'] ?? '',
+                    'host' => $_params['host'] ?? '',
+                    'driver' => $driver,
                     'path' => '',
                 ];
                 unset($_params);

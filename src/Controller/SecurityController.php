@@ -28,6 +28,7 @@ use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -137,7 +138,7 @@ class SecurityController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $clickedButton = $form->getClickedButton();
-            if ($clickedButton->getName() === 'resetToDefault') {
+            if ($clickedButton instanceof FormInterface && $clickedButton->getName() === 'resetToDefault') {
                 $guestUser = $appUserService->getDefaultUser();
                 $appUserService->getUser()->getUserInfos()->fromArray($guestUser->getUserInfos()->toArray());
                 $userRepository->updateUser($appUserService->getUser());

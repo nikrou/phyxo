@@ -45,7 +45,7 @@ class AdminGroupsController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
-            if ($groupname = $request->request->get('groupname')) {
+            if ($groupname = $request->request->getString('groupname')) {
                 if ($groupRepository->isGroupNameExists($groupname)) {
                     $this->addFlash('error', $translator->trans('This name is already used by another group.', [], 'admin'));
                 } else {
@@ -183,7 +183,7 @@ class AdminGroupsController extends AbstractController
             foreach ($group_selection as $group_id) {
                 if (in_array($request->request->get('rename_' . $group_id), $group_names)) {
                     $this->addFlash('error', $request->request->get('rename_' . $group_id) . ' | ' . $translator->trans('This name is already used by another group.', [], 'admin'));
-                } elseif ($rename_group = $request->request->get('rename_' . $group_id)) {
+                } elseif ($rename_group = $request->request->getString('rename_' . $group_id)) {
                     $group = $groups[$group_id];
                     $group->setName($rename_group);
                     $groupRepository->addOrUpdateGroup($group);
@@ -198,14 +198,14 @@ class AdminGroupsController extends AbstractController
 
             return $this->redirectToRoute('admin_groups');
         } elseif ($action === 'merge' && count($group_selection) > 1) {
-            if ($groupRepository->isGroupNameExists($request->request->get('merge'))) {
+            if ($groupRepository->isGroupNameExists($request->request->getString('merge'))) {
                 $this->addFlash('error', $translator->trans('This name is already used by another group.', [], 'admin'));
 
                 $this->redirectToRoute('admin_groups');
             }
 
             $group = new Group();
-            $group->setName($request->request->get('merge'));
+            $group->setName($request->request->getString('merge'));
 
             foreach ($groupRepository->findBy(['id' => $group_selection]) as $group_to_merge) {
                 if ($group_to_merge->getUsers()->count() > 0) {
@@ -224,24 +224,24 @@ class AdminGroupsController extends AbstractController
             $group_id = $groupRepository->addOrUpdateGroup($group);
             $groupRepository->deleteByGroupIds($group_selection);
 
-            $this->addFlash('success', $translator->trans('group "{group}" added', ['group' => $request->request->get('merge')], 'admin'));
+            $this->addFlash('success', $translator->trans('group "{group}" added', ['group' => $request->request->getString('merge')], 'admin'));
 
             return $this->redirectToRoute('admin_groups');
         } elseif ($action === 'duplicate') {
             // @TODO: avoid query in loop
             foreach ($group_selection as $group) {
-                if (!$request->request->get('duplicate_' . $group)) {
+                if (!$request->request->getString('duplicate_' . $group)) {
                     break;
                 }
 
-                if ($groupRepository->isGroupNameExists($request->request->get('duplicate_' . $group))) {
+                if ($groupRepository->isGroupNameExists($request->request->getString('duplicate_' . $group))) {
                     $this->addFlash('error', $translator->trans('This name is already used by another group.', [], 'admin'));
                     break;
                 }
 
                 $group_to_duplicate = $groupRepository->find($group);
                 $new_group = new Group();
-                $new_group->setName($request->request->get('duplicate_' . $group));
+                $new_group->setName($request->request->getString('duplicate_' . $group));
                 $new_group->setIsDefault($group_to_duplicate->isDefault());
                 foreach ($group_to_duplicate->getUsers() as $user) {
                     $new_group->addUser($user);

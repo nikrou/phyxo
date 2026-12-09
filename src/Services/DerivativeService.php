@@ -25,30 +25,29 @@ class DerivativeService
     /**
      * Delete all derivative files for one or several types.
      *
-     * @param ImageSizeType[] $types
-     * @param ImageSizeType[] $all_types
+     * @param array<ImageSizeType|string> $types     enum types or custom derivative names
+     * @param ImageSizeType[]             $all_types
      */
     public function clearCache(array $types, array $all_types): void
     {
-        $counter = count($types);
-        for ($i = 0; $i < $counter; $i++) {
-            $type = $types[$i];
+        $patterns = [];
+        foreach ($types as $type) {
             if ($type === ImageSizeType::CUSTOM) {
                 $pattern = DerivativeParams::derivativeToUrl($type->value) . '[a-zA-Z0-9]+';
-            } elseif (in_array($type, $all_types)) {
+            } elseif ($type instanceof ImageSizeType && in_array($type, $all_types)) {
                 $pattern = DerivativeParams::derivativeToUrl($type->value);
             } else { // assume a custom type
-                $pattern = DerivativeParams::derivativeToUrl(ImageSizeType::CUSTOM->value) . '_' . $type;
+                $pattern = DerivativeParams::derivativeToUrl(ImageSizeType::CUSTOM->value) . '_' . ($type instanceof ImageSizeType ? $type->value : $type);
             }
 
-            $types[$i] = $pattern;
+            $patterns[] = $pattern;
         }
 
         $pattern = '#.*-';
-        if (count($types) > 1) {
-            $pattern .= '(' . implode('|', $types) . ')';
+        if (count($patterns) > 1) {
+            $pattern .= '(' . implode('|', $patterns) . ')';
         } else {
-            $pattern .= $types[0];
+            $pattern .= $patterns[0];
         }
 
         $pattern .= '\.[a-zA-Z0-9]{3,4}$#';

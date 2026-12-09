@@ -138,7 +138,7 @@ class UserProvider implements UserProviderInterface
                 foreach ($user_cache_albums as $album_infos) {
                     if ($album_infos['count_images'] === 0) {
                         $forbidden_ids[] = $album_infos['album_id'];
-                        $this->albumMapper->removeComputedAlbum($user_cache_albums, $album_infos);
+                        $user_cache_albums = $this->albumMapper->removeComputedAlbum($user_cache_albums, $album_infos);
                     }
                 }
 
@@ -151,21 +151,22 @@ class UserProvider implements UserProviderInterface
             $this->userCacheAlbumRepository->deleteForUser($user->getId());
 
             foreach ($this->albumMapper->getRepository()->findBy(['id' => array_keys($user_cache_albums)]) as $album) {
+                $album_infos = $user_cache_albums[(int) $album->getId()];
                 $userCacheAlbum = new UserCacheAlbum();
                 $userCacheAlbum->setUser($user);
                 $userCacheAlbum->setAlbum($album);
-                if ($user_cache_albums[$album->getId()]['date_last']) {
-                    $userCacheAlbum->setDateLast(new DateTime($user_cache_albums[$album->getId()]['date_last']));
+                if ($album_infos['date_last']) {
+                    $userCacheAlbum->setDateLast(new DateTime($album_infos['date_last']));
                 }
 
-                if ($user_cache_albums[$album->getId()]['max_date_last']) {
-                    $userCacheAlbum->setMaxDateLast(new DateTime($user_cache_albums[$album->getId()]['max_date_last']));
+                if ($album_infos['max_date_last']) {
+                    $userCacheAlbum->setMaxDateLast(new DateTime($album_infos['max_date_last']));
                 }
 
-                $userCacheAlbum->setNbImages($user_cache_albums[$album->getId()]['nb_images']);
-                $userCacheAlbum->setCountImages($user_cache_albums[$album->getId()]['count_images']);
-                $userCacheAlbum->setNbAlbums($user_cache_albums[$album->getId()]['nb_categories']);
-                $userCacheAlbum->setCountAlbums($user_cache_albums[$album->getId()]['count_categories']);
+                $userCacheAlbum->setNbImages($album_infos['nb_images']);
+                $userCacheAlbum->setCountImages($album_infos['count_images']);
+                $userCacheAlbum->setNbAlbums($album_infos['nb_categories']);
+                $userCacheAlbum->setCountAlbums($album_infos['count_categories']);
                 $this->userCacheAlbumRepository->addOrUpdateUserCacheAlbum($userCacheAlbum);
             }
 

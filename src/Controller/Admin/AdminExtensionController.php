@@ -56,7 +56,7 @@ class AdminExtensionController extends AbstractController
 
         $className = AbstractTheme::getClassName($theme);
 
-        if (!class_exists($className)) {
+        if (!class_exists($className) || !is_subclass_of($className, AbstractTheme::class)) {
             throw $this->createNotFoundException(sprintf('%s extending AbstractTheme cannot be found for theme %s', $className, $theme));
         }
 
@@ -102,7 +102,9 @@ class AdminExtensionController extends AbstractController
                 }
 
                 if (!defined('PHPWG_PLUGINS_PATH')) {
-                    define('PHPWG_PLUGINS_PATH', $this->params->get('plugins_dir') . '/');
+                    $plugins_dir = $this->params->get('plugins_dir');
+                    assert(is_string($plugins_dir));
+                    define('PHPWG_PLUGINS_PATH', $plugins_dir . '/');
                 }
 
                 $template_filename = '';

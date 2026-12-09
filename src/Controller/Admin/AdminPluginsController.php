@@ -15,6 +15,7 @@ use App\DataMapper\UserMapper;
 use App\Enum\ExtensionStateType;
 use App\Repository\PluginRepository;
 use Exception;
+use LogicException;
 use Phyxo\Conf;
 use Phyxo\Plugin\Plugins;
 use Phyxo\TabSheet\TabSheet;
@@ -53,8 +54,8 @@ class AdminPluginsController extends AbstractController
         $this->translator = $translator;
 
         $plugins = new Plugins($pluginRepository, $userMapper);
-        $plugins->setRootPath($params->get('plugins_dir'));
-        $plugins->setExtensionsURL($params->get('pem_url'));
+        $plugins->setRootPath($this->getStringParameter($params, 'plugins_dir'));
+        $plugins->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
         foreach (ExtensionStateType::cases() as $state) {
             $tpl_params['plugins_by_state'][$state->value] = 0;
         }
@@ -100,7 +101,7 @@ class AdminPluginsController extends AbstractController
         }
 
         try {
-            $tpl_params['incompatible_plugins'] = $plugins->getIncompatiblePlugins($conf['pem_plugins_category'], $params->get('core_version'));
+            $tpl_params['incompatible_plugins'] = $plugins->getIncompatiblePlugins($conf['pem_plugins_category'], $this->getStringParameter($params, 'core_version'));
         } catch (Exception) {
             // @TODO : do something usefull
         }
@@ -128,8 +129,8 @@ class AdminPluginsController extends AbstractController
         }
 
         $plugins = new Plugins($pluginRepository, $userMapper);
-        $plugins->setRootPath($params->get('plugins_dir'));
-        $plugins->setExtensionsURL($params->get('pem_url'));
+        $plugins->setRootPath($this->getStringParameter($params, 'plugins_dir'));
+        $plugins->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
         try {
             $plugins->extractPluginFiles('install', $revision);
@@ -156,17 +157,17 @@ class AdminPluginsController extends AbstractController
         $this->translator = $translator;
 
         $plugins = new Plugins($pluginRepository, $userMapper);
-        $plugins->setRootPath($params->get('plugins_dir'));
-        $plugins->setExtensionsURL($params->get('pem_url'));
+        $plugins->setRootPath($this->getStringParameter($params, 'plugins_dir'));
+        $plugins->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
-        foreach ($plugins->getServerPlugins($conf['pem_plugins_category'], $params->get('core_version'), $new = true) as $plugin) {
+        foreach ($plugins->getServerPlugins($conf['pem_plugins_category'], $this->getStringParameter($params, 'core_version'), $new = true) as $plugin) {
             $ext_desc = trim((string) $plugin['extension_description'], " \n\r");
             [$small_desc] = explode("\n", wordwrap($ext_desc, 200));
 
             $tpl_params['plugins'][] = [
                 'ID' => $plugin['extension_id'],
                 'EXT_NAME' => $plugin['extension_name'],
-                'EXT_URL' => $params->get('pem_url') . '/extension_view.php?eid=' . $plugin['extension_id'],
+                'EXT_URL' => $this->getStringParameter($params, 'pem_url') . '/extension_view.php?eid=' . $plugin['extension_id'],
                 'SMALL_DESC' => trim($small_desc, " \r\n"),
                 'BIG_DESC' => $ext_desc,
                 'VERSION' => $plugin['revision_name'],
@@ -216,10 +217,10 @@ class AdminPluginsController extends AbstractController
         }
 
         $plugins = new Plugins($pluginRepository, $userMapper);
-        $plugins->setRootPath($params->get('plugins_dir'));
-        $plugins->setExtensionsURL($params->get('pem_url'));
+        $plugins->setRootPath($this->getStringParameter($params, 'plugins_dir'));
+        $plugins->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
-        $server_plugins = $plugins->getServerPlugins($conf['pem_plugins_category'], $params->get('core_version'), $new = false);
+        $server_plugins = $plugins->getServerPlugins($conf['pem_plugins_category'], $this->getStringParameter($params, 'core_version'), $new = false);
         $tpl_params['update_plugins'] = [];
 
         if ($server_plugins !== []) {
@@ -236,7 +237,7 @@ class AdminPluginsController extends AbstractController
                         'REVISION_ID' => $extension_info['revision_id'],
                         'EXT_ID' => $extension_id,
                         'EXT_NAME' => $fs_extension['name'],
-                        'EXT_URL' => $params->get('pem_url') . '/extension_view.php?eid=' . $extension_info['extension_id'],
+                        'EXT_URL' => $this->getStringParameter($params, 'pem_url') . '/extension_view.php?eid=' . $extension_info['extension_id'],
                         'EXT_DESC' => trim((string) $extension_info['extension_description'], " \n\r"),
                         'REV_DESC' => trim((string) $extension_info['revision_description'], " \n\r"),
                         'CURRENT_VERSION' => $fs_extension['version'],
@@ -265,5 +266,15 @@ class AdminPluginsController extends AbstractController
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_plugins_installed');
 
         return $this->render('plugins_update.html.twig', $tpl_params);
+    }
+
+    private function getStringParameter(ParameterBagInterface $params, string $name): string
+    {
+        $value = $params->get($name);
+        if (!is_string($value)) {
+            throw new LogicException(sprintf('Parameter "%s" must be a string.', $name));
+        }
+
+        return $value;
     }
 }

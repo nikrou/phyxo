@@ -158,7 +158,7 @@ class AdminAlbumsController extends AbstractController
                 $categories = [];
                 $sort = [];
 
-                [$order_by_field, $order_by_asc] = explode(' ', $request->request->get('order_by'));
+                [$order_by_field, $order_by_asc] = explode(' ', $request->request->getString('order_by'));
 
                 $order_by_date = false;
                 $ref_dates = [];
@@ -169,7 +169,7 @@ class AdminAlbumsController extends AbstractController
                 }
 
                 foreach ($albumRepository->findBy(['id' => $category_ids]) as $album) {
-                    $sort[] = $order_by_date ? $ref_dates[$album->getId()] : $album->getName();
+                    $sort[] = $order_by_date ? $ref_dates[(int) $album->getId()] : $album->getName();
 
                     $categories[] = [
                         'id' => $album->getId(),
@@ -194,7 +194,7 @@ class AdminAlbumsController extends AbstractController
         $this->translator = $translator;
         if ($request->isMethod('POST')) {
             if ($request->request->has('selection')) {
-                $albumMapper->moveAlbums($request->request->all('selection'), $request->request->get('parent') == 0 ? null : $request->request->get('parent'));
+                $albumMapper->moveAlbums($request->request->all('selection'), $request->request->getInt('parent') === 0 ? null : $request->request->getInt('parent'));
             } else {
                 $this->addFlash('error', $translator->trans('Select at least one album', [], 'admin'));
             }

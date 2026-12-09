@@ -428,8 +428,9 @@ class FeatureContext extends BaseContext
             $date = new DateTime()->format('Y-m-d');
         }
 
-        if ($field->getValue() !== $date) {
-            throw new Exception(sprintf('Field "%s" should contain "%s" but contains "%s"', $field_name, $field->getValue(), $date));
+        $value = $field->getValue();
+        if ($value !== $date) {
+            throw new Exception(sprintf('Field "%s" should contain "%s" but contains "%s"', $field_name, $date, is_array($value) ? implode(', ', $value) : (string) $value));
         }
     }
 

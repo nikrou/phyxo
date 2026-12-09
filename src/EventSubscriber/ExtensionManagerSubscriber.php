@@ -72,7 +72,10 @@ class ExtensionManagerSubscriber implements EventSubscriberInterface
             $className = AbstractPlugin::getClassName($plugin->getId());
 
             if (class_exists($className) && method_exists($className, 'getSubscribedEvents')) {
-                $this->eventDispatcher->addSubscriber(new $className($this->assetsManager, $this->themeLoader));
+                $subscriber = new $className($this->assetsManager, $this->themeLoader);
+                if ($subscriber instanceof EventSubscriberInterface) {
+                    $this->eventDispatcher->addSubscriber($subscriber);
+                }
             }
         }
     }

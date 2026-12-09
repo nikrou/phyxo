@@ -37,6 +37,7 @@ class CalendarController extends AbstractController
         $tpl_params = [];
         $tpl_params['date_type'] = $date_type;
         $tpl_params['number_of_images'] = 0;
+        $tpl_params['years'] = [];
 
         foreach ($imageRepository->countImagesByYear($date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $rowYear) {
             $tpl_params['number_of_images'] += $rowYear['nb_images'];
@@ -52,12 +53,14 @@ class CalendarController extends AbstractController
         }
 
         $years = array_keys($tpl_params['years']);
-        for ($year = $years[0]; $year > $years[count($years) - 1]; $year--) {
-            if (!isset($tpl_params['years'][$year])) {
-                $tpl_params['years'][$year] = [
-                    'label' => $year,
-                    'nb_images' => 0,
-                ];
+        if ($years !== []) {
+            for ($year = $years[0]; $year > $years[count($years) - 1]; $year--) {
+                if (!isset($tpl_params['years'][$year])) {
+                    $tpl_params['years'][$year] = [
+                        'label' => $year,
+                        'nb_images' => 0,
+                    ];
+                }
             }
         }
 

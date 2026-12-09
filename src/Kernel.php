@@ -23,7 +23,7 @@ class Kernel extends BaseKernel
     #[Override]
     public function getProjectDir(): string
     {
-        return realpath(__DIR__ . '/../');
+        return realpath(__DIR__ . '/../') ?: dirname(__DIR__);
     }
 
     #[Override]

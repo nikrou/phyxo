@@ -53,23 +53,23 @@ class SizingParams
     public function addUrlTokens(array &$tokens): void
     {
         if ($this->max_crop == 0) {
-            $tokens[] = 's' . DerivativeParams::sizeToUrl($this->ideal_size);
-        } elseif ($this->max_crop == 1 && DerivativeParams::sizeEquals($this->ideal_size, $this->min_size)) {
-            $tokens[] = 'e' . DerivativeParams::sizeToUrl($this->ideal_size);
+            $tokens[] = 's' . DerivativeParams::sizeToUrl($this->getIdealSize());
+        } elseif ($this->max_crop == 1 && DerivativeParams::sizeEquals($this->getIdealSize(), $this->getMinSize())) {
+            $tokens[] = 'e' . DerivativeParams::sizeToUrl($this->getIdealSize());
         } else {
-            $tokens[] = DerivativeParams::sizeToUrl($this->ideal_size);
+            $tokens[] = DerivativeParams::sizeToUrl($this->getIdealSize());
             $tokens[] = DerivativeParams::fractionToChar($this->max_crop);
-            $tokens[] = DerivativeParams::sizeToUrl($this->min_size);
+            $tokens[] = DerivativeParams::sizeToUrl($this->getMinSize());
         }
     }
 
     /**
      * Calculates the cropping rectangle and the scaled size for an input image size.
      *
-     * @param array{0:int, 1:int}                     $in_size     - two elements array of input dimensions (width, height)
-     * @param string                                  $coi         - four character encoded string containing the center of interest (unused if max_crop=0)
-     * @param ImageRect                               &$crop_rect  - ImageRect containing the cropping rectangle or null if cropping is not required
-     * @param array{0:int|float, 1:int|float}|array{} &$scale_size - two elements array containing width and height of the scaled image
+     * @param array{0:int, 1:int}         $in_size     - two elements array of input dimensions (width, height)
+     * @param string                      $coi         - four character encoded string containing the center of interest (unused if max_crop=0)
+     * @param ImageRect                   &$crop_rect  - ImageRect containing the cropping rectangle or null if cropping is not required
+     * @param array{0:int, 1:int}|array{} &$scale_size - two elements array containing width and height of the scaled image
      */
     public function compute(array $in_size, ?ImageRect &$crop_rect, array &$scale_size, string $coi = ''): void
     {
@@ -84,14 +84,14 @@ class SizingParams
                     if ($h < $this->min_size[1]) {
                         $idealCropPx = $destCrop->width() - floor($destCrop->height() * $this->ideal_size[0] / $this->min_size[1]);
                         $maxCropPx = (int) round($this->max_crop * $destCrop->width());
-                        $destCrop->crop_h(min($idealCropPx, $maxCropPx), $coi);
+                        $destCrop->crop_h((int) min($idealCropPx, $maxCropPx), $coi);
                     }
                 } else {
                     $w = $destCrop->width() / $ratio_h;
                     if ($w < $this->min_size[0]) {
                         $idealCropPx = $destCrop->height() - floor($destCrop->width() * $this->ideal_size[1] / $this->min_size[0]);
                         $maxCropPx = (int) round($this->max_crop * $destCrop->height());
-                        $destCrop->crop_v(min($idealCropPx, $maxCropPx), $coi);
+                        $destCrop->crop_v((int) min($idealCropPx, $maxCropPx), $coi);
                     }
                 }
             }
@@ -104,9 +104,9 @@ class SizingParams
         if ($ratio_w > 1 || $ratio_h > 1) {
             if ($ratio_w > $ratio_h) {
                 $scale_size[0] = $this->ideal_size[0];
-                $scale_size[1] = floor(1e-6 + $scale_size[1] / $ratio_w);
+                $scale_size[1] = (int) floor(1e-6 + $scale_size[1] / $ratio_w);
             } else {
-                $scale_size[0] = floor(1e-6 + $scale_size[0] / $ratio_h);
+                $scale_size[0] = (int) floor(1e-6 + $scale_size[0] / $ratio_h);
                 $scale_size[1] = $this->ideal_size[1];
             }
         } else {
@@ -124,7 +124,7 @@ class SizingParams
      */
     public function getIdealSize(): array
     {
-        return $this->ideal_size;
+        return [$this->ideal_size[0], $this->ideal_size[1]];
     }
 
     public function getMaxCrop(): float
@@ -137,6 +137,6 @@ class SizingParams
      */
     public function getMinSize(): array
     {
-        return $this->min_size;
+        return [$this->min_size[0] ?? 0, $this->min_size[1] ?? 0];
     }
 }

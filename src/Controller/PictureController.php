@@ -37,6 +37,7 @@ use App\Security\TagVoter;
 use DateTime;
 use DateTimeInterface;
 use IntlDateFormatter;
+use LogicException;
 use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
@@ -95,16 +96,25 @@ class PictureController extends AbstractController
 
         $album = null;
         $order_by = $conf['order_by'];
+        $items = [];
+        $calendar_route_params = [];
         if ($section === PictureSectionType::LIST) {
             $tpl_params['TITLE'] = $translator->trans('Random photos');
-            $tpl_params['items'] = [];
             foreach ($imageMapper->getRepository()->searchDistinctId($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
-                $tpl_params['items'][] = $image->getId();
+                $items[] = $image->getId();
             }
         } elseif ($section === PictureSectionType::FROM_CALENDAR) {
-            $tpl_params['items'] = [];
+            if (!isset($extra['current_day'], $extra['date_type'], $extra['year'], $extra['month'], $extra['day'])) {
+                throw new LogicException('Missing calendar parameters to display picture from calendar.');
+            }
+
+            $calendar_route_params = [
+                'date_type' => $extra['date_type'],
+                'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
+            ];
+
             foreach ($imageMapper->getRepository()->findImagesPerDate($extra['current_day'], $extra['date_type']) as $image) {
-                $tpl_params['items'][] = $image->getId();
+                $items[] = $image->getId();
             }
         } else {
             $album = $albumMapper->getRepository()->find((int) $element_id);
@@ -112,16 +122,17 @@ class PictureController extends AbstractController
                 throw new AccessDeniedHttpException('Access denied to that album');
             }
 
-            $tpl_params['items'] = [];
             foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
-                $tpl_params['items'][] = $image->getId();
+                $items[] = $image->getId();
             }
         }
 
-        if ($tpl_params['items'] !== []) {
+        $tpl_params['items'] = $items;
+
+        if ($items !== []) {
             $tpl_params = array_merge(
                 $tpl_params,
-                $imageMapper->getPicturesFromSelection($element_id, $section, $tpl_params['items'], 0, $extra)
+                $imageMapper->getPicturesFromSelection($element_id, $section, $items, 0, $extra)
             );
 
             $tpl_params['derivative_params_square'] = $image_std_params->getByType(ImageSizeType::SQUARE);
@@ -144,57 +155,45 @@ class PictureController extends AbstractController
         $tpl_params['section'] = $section->value;
         $tpl_params['element_id'] = $element_id;
 
-        if ((is_countable($tpl_params['items']) ? count($tpl_params['items']) : 0) > 0) {
-            $current_index = array_search($image_id, $tpl_params['items'], true);
+        if ($items !== []) {
+            $current_index = array_search($image_id, $items, true);
             if ($current_index > 0) {
                 if ($section === PictureSectionType::FROM_CALENDAR) {
                     $tpl_params['first'] = [
                         'U_IMG' => $this->generateUrl(
                             'picture_from_calendar',
-                            [
-                                'image_id' => $tpl_params['items'][0], 'date_type' => $extra['date_type'],
-                                'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
-                            ]
+                            ['image_id' => $items[0], ...$calendar_route_params]
                         ),
                     ];
 
                     $tpl_params['previous'] = [
                         'U_IMG' => $this->generateUrl(
                             'picture_from_calendar',
-                            [
-                                'image_id' => $tpl_params['items'][$current_index - 1], 'date_type' => $extra['date_type'],
-                                'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
-                            ]
+                            ['image_id' => $items[$current_index - 1], ...$calendar_route_params]
                         ),
                     ];
                 } else {
                     $tpl_params['first'] = [
-                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $tpl_params['items'][0], 'section' => $section->value, 'element_id' => $element_id]),
+                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $items[0], 'section' => $section->value, 'element_id' => $element_id]),
                     ];
                     $tpl_params['previous'] = [
-                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $tpl_params['items'][$current_index - 1], 'section' => $section->value, 'element_id' => $element_id]),
+                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $items[$current_index - 1], 'section' => $section->value, 'element_id' => $element_id]),
                     ];
                 }
             }
 
-            if ($current_index < ((is_countable($tpl_params['items']) ? count($tpl_params['items']) : 0) - 1)) {
+            if ($current_index < (count($items) - 1)) {
                 if ($section === PictureSectionType::FROM_CALENDAR) {
                     $tpl_params['last'] = [
                         'U_IMG' => $this->generateUrl(
                             'picture_from_calendar',
-                            [
-                                'image_id' => $tpl_params['items'][(is_countable($tpl_params['items']) ? count($tpl_params['items']) : 0) - 1], 'date_type' => $extra['date_type'],
-                                'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
-                            ]
+                            ['image_id' => $items[count($items) - 1], ...$calendar_route_params]
                         ),
                     ];
                     $tpl_params['next'] = [
                         'U_IMG' => $this->generateUrl(
                             'picture_from_calendar',
-                            [
-                                'image_id' => $tpl_params['items'][$current_index + 1], 'date_type' => $extra['date_type'],
-                                'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
-                            ]
+                            ['image_id' => $items[$current_index + 1], ...$calendar_route_params]
                         ),
                     ];
                 } else {
@@ -202,14 +201,14 @@ class PictureController extends AbstractController
                         'U_IMG' => $this->generateUrl(
                             'picture',
                             [
-                                'image_id' => $tpl_params['items'][(is_countable($tpl_params['items']) ? count($tpl_params['items']) : 0) - 1],
+                                'image_id' => $items[count($items) - 1],
                                 'section' => $section->value,
                                 'element_id' => $element_id,
                             ]
                         ),
                     ];
                     $tpl_params['next'] = [
-                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $tpl_params['items'][$current_index + 1], 'section' => $section->value, 'element_id' => $element_id]),
+                        'U_IMG' => $this->generateUrl('picture', ['image_id' => $items[$current_index + 1], 'section' => $section->value, 'element_id' => $element_id]),
                     ];
                 }
             }
@@ -379,13 +378,18 @@ class PictureController extends AbstractController
                 $redirectRoute = $this->generateUrl('picture', ['image_id' => $image_id, 'section' => $section->value, 'element_id' => $element_id]);
 
                 foreach ($commentMapper->getRepository()->getCommentsOnImage($image_id, $commentsOrder, $conf['nb_comment_page'], 0, $userMapper->isAdmin()) as $comment) {
+                    $comment_image_album = $comment->getImage()->getImageAlbums()->first();
+                    if ($comment_image_album === false) {
+                        throw new LogicException(sprintf('Image %d does not belong to any album.', $comment->getImage()->getId()));
+                    }
+
                     $tpl_comment = [
                         'comment' => $comment,
                         'image_url' => $this->generateUrl(
                             'picture',
                             [
                                 'image_id' => $comment->getImage()->getId(),
-                                'element_id' => $comment->getImage()->getImageAlbums()->first()->getAlbum()->getId(),
+                                'element_id' => $comment_image_album->getAlbum()->getId(),
                                 'section' => PictureSectionType::ALBUM->value,
                             ]
                         ),
@@ -645,14 +649,14 @@ class PictureController extends AbstractController
         $result['score'] = null;
 
         if ($request->isMethod('POST')) {
-            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->get('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
                 throw new AccessDeniedException('Cannot rate that image');
             }
 
             if (!$appUserService->isGuest() || $conf['rate_anonymous']) {
                 $result = $rateMapper->ratePicture(
-                    $request->request->get('image_id'),
-                    $request->request->get('rating'),
+                    $request->request->getInt('image_id'),
+                    $request->request->getInt('rating'),
                     $request->getClientIp(),
                     $request->cookies->has('anonymous_rater') ? $request->cookies->get('anonymous_rater') : $request->getClientIp()
                 );

@@ -15,6 +15,7 @@ use App\DataMapper\UserMapper;
 use App\Repository\LanguageRepository;
 use App\Repository\UserInfosRepository;
 use Exception;
+use LogicException;
 use Phyxo\Conf;
 use Phyxo\Language\Languages;
 use Phyxo\TabSheet\TabSheet;
@@ -56,7 +57,7 @@ class AdminLanguagesController extends AbstractController
         $tpl_languages = [];
 
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
-        $languages->setRootPath($params->get('translator.default_path'));
+        $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
 
         foreach ($languages->getFsLanguages() as $language_id => $language) {
             if (in_array($language_id, array_keys($languages->getDbLanguages()))) {
@@ -126,7 +127,7 @@ class AdminLanguagesController extends AbstractController
         ParameterBagInterface $params,
     ): Response {
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
-        $languages->setRootPath($params->get('translator.default_path'));
+        $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
 
         if ($action === 'set_default') {
             $userInfosRepository->updateFieldForUsers('language', $language, [$userMapper->getDefaultUser()->getId()]);
@@ -144,16 +145,16 @@ class AdminLanguagesController extends AbstractController
         $this->translator = $translator;
 
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
-        $languages->setRootPath($params->get('translator.default_path'));
-        $languages->setExtensionsURL($params->get('pem_url'));
+        $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
+        $languages->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
-        foreach ($languages->getServerLanguages($conf['pem_languages_category'], $params->get('core_version'), $new = true) as $language) {
+        foreach ($languages->getServerLanguages($conf['pem_languages_category'], $this->getStringParameter($params, 'core_version'), $new = true) as $language) {
             [$date] = explode(' ', (string) $language['revision_date']);
 
             $tpl_params['languages'][] = [
                 'EXT_NAME' => $language['extension_name'],
                 'EXT_DESC' => $language['extension_description'],
-                'EXT_URL' => $params->get('pem_url') . '/extension_view.php?eid=' . $language['extension_id'],
+                'EXT_URL' => $this->getStringParameter($params, 'pem_url') . '/extension_view.php?eid=' . $language['extension_id'],
                 'VERSION' => $language['revision_name'],
                 'VER_DESC' => $language['revision_description'],
                 'DATE' => $date,
@@ -187,8 +188,8 @@ class AdminLanguagesController extends AbstractController
         }
 
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
-        $languages->setRootPath($params->get('translator.default_path'));
-        $languages->setExtensionsURL($params->get('pem_url'));
+        $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
+        $languages->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
         try {
             $languages->extractLanguageFiles('install', $revision);
@@ -228,10 +229,10 @@ class AdminLanguagesController extends AbstractController
         }
 
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
-        $languages->setRootPath($params->get('translator.default_path'));
-        $languages->setExtensionsURL($params->get('pem_url'));
+        $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
+        $languages->setExtensionsURL($this->getStringParameter($params, 'pem_url'));
 
-        $server_languages = $languages->getServerLanguages($conf['pem_languages_category'], $params->get('core_version'), $new = false);
+        $server_languages = $languages->getServerLanguages($conf['pem_languages_category'], $this->getStringParameter($params, 'core_version'), $new = false);
         $tpl_params['update_languages'] = [];
 
         if ($server_languages !== []) {
@@ -248,7 +249,7 @@ class AdminLanguagesController extends AbstractController
                         'REVISION_ID' => $extension_info['revision_id'],
                         'EXT_ID' => $extension_id,
                         'EXT_NAME' => $fs_extension['name'],
-                        'EXT_URL' => $params->get('pem_url') . '/extension_view.php?eid=' . $extension_info['extension_id'],
+                        'EXT_URL' => $this->getStringParameter($params, 'pem_url') . '/extension_view.php?eid=' . $extension_info['extension_id'],
                         'EXT_DESC' => trim((string) $extension_info['extension_description'], " \n\r"),
                         'REV_DESC' => trim((string) $extension_info['revision_description'], " \n\r"),
                         'CURRENT_VERSION' => $fs_extension['version'],
@@ -278,5 +279,15 @@ class AdminLanguagesController extends AbstractController
         $tpl_params['INSTALL_URL'] = $this->generateUrl('admin_languages_installed');
 
         return $this->render('languages_update.html.twig', $tpl_params);
+    }
+
+    private function getStringParameter(ParameterBagInterface $params, string $name): string
+    {
+        $value = $params->get($name);
+        if (!is_string($value)) {
+            throw new LogicException(sprintf('Parameter "%s" must be a string.', $name));
+        }
+
+        return $value;
     }
 }

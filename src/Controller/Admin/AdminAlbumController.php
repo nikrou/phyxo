@@ -25,6 +25,7 @@ use App\Repository\UserInfosRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
 use Doctrine\Persistence\ManagerRegistry;
+use LogicException;
 use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\DerivativeImage;
@@ -84,12 +85,12 @@ class AdminAlbumController extends AbstractController
                 $need_update = false;
 
                 if ($request->request->get('name')) {
-                    $album->setName($request->request->get('name'));
+                    $album->setName($request->request->getString('name'));
                     $need_update = true;
                 }
 
                 if ($request->request->get('comment')) {
-                    $album->setComment($conf['allow_html_descriptions'] ? $request->request->get('comment') : htmlentities($request->request->get('comment'), ENT_QUOTES, 'utf-8'));
+                    $album->setComment($conf['allow_html_descriptions'] ? $request->request->getString('comment') : htmlentities($request->request->getString('comment'), ENT_QUOTES, 'utf-8'));
                     $need_update = true;
                 }
 
@@ -115,9 +116,11 @@ class AdminAlbumController extends AbstractController
                     $albumMapper->getRepository()->addOrUpdateAlbum($album);
                 }
 
-                $parent = $request->request->get('parent');
-                if ($album->getParent() && $album->getParent()->getId() !== $parent) {
-                    $albumMapper->moveAlbums([$album_id], $parent == 0 ? null : $parent);
+                if ($request->request->has('parent')) {
+                    $new_parent_id = $request->request->getInt('parent') ?: null;
+                    if ($album->getParent()?->getId() !== $new_parent_id) {
+                        $albumMapper->moveAlbums([$album_id], $new_parent_id);
+                    }
                 }
 
                 $this->addFlash('success', $translator->trans('Album updated successfully', [], 'admin'));
@@ -149,7 +152,12 @@ class AdminAlbumController extends AbstractController
         if ($album_has_images) {
             $tpl_params['U_MANAGE_ELEMENTS'] = $this->generateUrl('admin_batch_manager_global', ['filter' => 'album', 'value' => $album_id]);
 
-            [$image_count, $min_date, $max_date] = $imageMapper->getRepository()->getImagesInfosInAlbum($album_id);
+            $images_infos = $imageMapper->getRepository()->getImagesInfosInAlbum($album_id);
+            if ($images_infos === []) {
+                throw new LogicException(sprintf('Cannot retrieve images informations for album %d.', $album_id));
+            }
+
+            [$image_count, $min_date, $max_date] = $images_infos;
 
             if ($min_date->format('Y-m-d') === $max_date->format('Y-m-d')) {
                 $tpl_params['INTRO'] = $translator->trans(
@@ -374,7 +382,7 @@ class AdminAlbumController extends AbstractController
 
         if ($request->isMethod('POST')) {
             if ($album->getStatus() !== $request->request->get('status')) {
-                $albumMapper->setAlbumsStatus([$album_id], $request->request->get('status'));
+                $albumMapper->setAlbumsStatus([$album_id], $request->request->getString('status'));
             }
 
             if ($request->request->get('status') === Album::STATUS_PRIVATE) {
@@ -547,7 +555,7 @@ class AdminAlbumController extends AbstractController
                 $img_url = '';
             }
 
-            $eventDispatcher->dispatch(new GroupEvent((int) $request->request->get('group'), ['id' => $album_id, 'name' => $album->getName()], $img_url, $request->request->get('mail_content')));
+            $eventDispatcher->dispatch(new GroupEvent((int) $request->request->get('group'), ['id' => $album_id, 'name' => $album->getName()], $img_url, $request->request->getString('mail_content')));
 
             $group = $groupRepository->find($request->request->get('group'));
 
@@ -606,7 +614,7 @@ class AdminAlbumController extends AbstractController
         ?int $parent_id = null,
     ): Response {
         if ($request->isMethod('POST')) {
-            $album_name = $request->request->get('album_name');
+            $album_name = $request->request->getString('album_name');
 
             // is the given category name only containing blank spaces ?
             if (preg_match('/^\s*$/', $album_name)) {

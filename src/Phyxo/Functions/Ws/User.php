@@ -139,15 +139,12 @@ class User
             }
 
             if (isset($params['display']['last_visit'])) {
-                $history_ids = [];
-                foreach ($service->getManagerRegistry()->getRepository(History::class)->getMaxIdForUsers(array_keys($users)) as $history) {
-                    $history_ids[] = $history->getId();
-                }
+                $history_ids = $service->getManagerRegistry()->getRepository(History::class)->getMaxIdForUsers(array_keys($users));
 
                 if ($history_ids !== []) {
                     foreach ($service->getManagerRegistry()->getRepository(History::class)->findBy(['id' => $history_ids]) as $history) {
                         $last_visit = $history->getDate();
-                        $last_visit->setTime(...explode(':', $history->getTime()->format('h:i:s')));
+                        $last_visit->setTime(...explode(':', $history->getTime()->format('H:i:s')));
                         $users[$history->getUser()->getId()]['last_visit'] = $last_visit;
                     }
                 }

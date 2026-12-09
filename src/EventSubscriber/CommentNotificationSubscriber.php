@@ -72,9 +72,7 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
 
         if (!empty($this->conf['mail_sender_email'])) {
             $from['email'] = $this->conf['mail_sender_email'];
-            if (!empty($this->conf['mail_sender_name'])) {
-                $from['name'] = $this->conf['mail_sender_name'];
-            }
+            $from['name'] = empty($this->conf['mail_sender_name']) ? '' : $this->conf['mail_sender_name'];
         } else {
             $from = ['email' => $webmaster->getMailAddress(), 'name' => $webmaster->getUsername()];
         }

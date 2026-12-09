@@ -32,7 +32,7 @@ class GroupEvent extends Event
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, string|int|null>
      */
     public function getAlbum(): array
     {

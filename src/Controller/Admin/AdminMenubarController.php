@@ -120,6 +120,9 @@ class AdminMenubarController extends AbstractController
     #[Route('/admin/menubar_navigation', name: 'admin_menubar_navigation')]
     public function navigation(AppUserService $appUserService, Conf $conf, CaddieRepository $caddieRepository, CommentRepository $commentRepository, ParameterBagInterface $params): Response
     {
+        $core_version = $params->get('core_version');
+        assert(is_string($core_version));
+
         $tpl_params = [
             'USERNAME' => $appUserService->getUser()->getUserIdentifier(),
             'U_HISTORY_STAT' => $this->generateUrl('admin_history'),
@@ -143,7 +146,7 @@ class AdminMenubarController extends AbstractController
             'U_PLUGINS' => $this->generateUrl('admin_plugins_installed'),
             'U_ADD_PHOTOS' => $this->generateUrl('admin_photos_add'),
             'U_UPDATE' => $this->generateUrl('admin_update'),
-            'U_DEV_VERSION' => str_contains($params->get('core_version'), 'dev'),
+            'U_DEV_VERSION' => str_contains($core_version, 'dev'),
             'U_DEV_API' => $this->generateUrl('api'),
         ];
 

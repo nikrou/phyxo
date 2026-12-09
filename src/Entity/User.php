@@ -132,6 +132,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
      */
     public function getUserIdentifier(): string
     {
+        assert($this->username !== '');
+
         return $this->username;
     }
 
@@ -507,7 +509,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     }
 
     /**
-     * @return array<string, string|int|null>
+     * @return array{id: int, username: string, password: ?string, roles: string}
      */
     public function __serialize(): array
     {
@@ -520,7 +522,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     }
 
     /**
-     * @param array<string, string|int|null> $data
+     * @param array{id: int, username: string, password: ?string, roles: string} $data
      */
     public function __unserialize(array $data): void
     {

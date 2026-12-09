@@ -109,19 +109,24 @@ class CommentController extends AbstractController
         $redirectRoute = $this->generateUrl($comment_route, array_merge(['start' => $start], $filterParams->toQueryParams()));
 
         $numberOfComments = $commentRepository->getLastComments(array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]), 0, 0, $count_only = true);
-        foreach ($commentRepository->getLastComments(
+        assert(!is_array($numberOfComments));
+        $comments = $commentRepository->getLastComments(
             array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]),
             $filterParams->getPage(),
             $filterParams->getItemsNumber(),
             $count_only = false
-        ) as $comment) {
+        );
+        assert(is_array($comments));
+        foreach ($comments as $comment) {
+            $imageAlbum = $comment->getImage()->getImageAlbums()->first();
+            assert($imageAlbum !== false);
             $tpl_comment = [];
             $tpl_comment['comment'] = $comment;
             $tpl_comment['image_url'] = $this->generateUrl(
                 'picture',
                 [
                     'image_id' => $comment->getImage()->getId(),
-                    'element_id' => $comment->getImage()->getImageAlbums()->first()->getAlbum()->getId(),
+                    'element_id' => $imageAlbum->getAlbum()->getId(),
                     'section' => PictureSectionType::ALBUM->value,
                 ]
             );

@@ -152,8 +152,10 @@ class TagMapper
         );
         foreach ($related_tags as $tag) {
             $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
+            if ($image_tag !== false) {
+                $tag->setRelatedImageTagInfos($image_tag);
+            }
 
-            $tag->setRelatedImageTagInfos($image_tag);
             $tags[] = $tag;
         }
 
@@ -177,11 +179,18 @@ class TagMapper
         $tags = [];
         foreach ($this->getRepository()->getCommonTags($user->getId(), $items, $max_tags, $excluded_tag_ids) as $row) {
             $tag = $row[0];
-            $tag->setCounter($row['counter']);
+            $counter = $row['counter'];
+            if (!$tag instanceof Tag || $counter instanceof Tag) {
+                continue;
+            }
+
+            $tag->setCounter((int) $counter);
 
             $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
+            if ($image_tag !== false) {
+                $tag->setRelatedImageTagInfos($image_tag);
+            }
 
-            $tag->setRelatedImageTagInfos($image_tag);
             $tags[] = $tag;
         }
 
@@ -251,7 +260,7 @@ class TagMapper
 
         foreach ($raw_tags as $raw_tag) {
             if (preg_match('/^~~(\d+)~~$/', $raw_tag, $matches)) {
-                $tag_ids[] = $matches[1];
+                $tag_ids[] = (int) $matches[1];
             } elseif ($allow_create) {
                 // we have to create a new tag
                 $tag_ids[] = $this->tagIdFromTagName($raw_tag);
@@ -513,7 +522,7 @@ class TagMapper
                 continue;
             }
 
-            $id = $image->getId();
+            $id = (int) $image->getId();
             foreach (['keywords', 'tags'] as $key) {
                 if (isset($metadata[$key])) {
                     if (!isset($tags_of[$id])) {

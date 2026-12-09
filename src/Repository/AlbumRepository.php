@@ -118,7 +118,7 @@ class AlbumRepository extends ServiceEntityRepository
      *
      * @param int[] $ids
      *
-     * @return Album[]
+     * @return ($only_id is true ? list<array{id: int}> : list<Album>)
      */
     public function getSubAlbums(array $ids, bool $only_id = false)
     {
@@ -223,7 +223,7 @@ class AlbumRepository extends ServiceEntityRepository
 
         $subalbums = [];
         foreach ($qb->getQuery()->getResult() as $album) {
-            $subalbums[] = $album['id'];
+            $subalbums[] = (int) $album->getId();
         }
 
         return $subalbums;
@@ -271,13 +271,16 @@ class AlbumRepository extends ServiceEntityRepository
         $qb->setParameter('uppercats', $uppercats . ',%');
         $qb->andWhere($qb->expr()->isNotNull('a.representative_picture_id'));
 
-        $nb_albums = $qb->getQuery()->getSingleScalarResult();
+        $nb_albums = (int) $qb->getQuery()->getSingleScalarResult();
+        if ($nb_albums === 0) {
+            return null;
+        }
 
         $qb = $this->createQueryBuilder('a');
         $qb->where($qb->expr()->like('a.uppercats', ':uppercats'));
         $qb->setParameter('uppercats', $uppercats . ',%');
         $qb->andWhere($qb->expr()->isNotNull('a.representative_picture_id'));
-        $qb->setFirstResult(random_int(0, $nb_albums));
+        $qb->setFirstResult(random_int(0, $nb_albums - 1));
         $qb->setMaxResults(1);
 
         return $qb->getQuery()->getOneOrNullResult();
@@ -574,7 +577,7 @@ class AlbumRepository extends ServiceEntityRepository
     /**
      * @param int[] $album_ids
      *
-     * @return array<int, int|string>
+     * @return list<int>
      */
     public function findWrongRepresentant(array $album_ids = []): array
     {
@@ -591,7 +594,7 @@ class AlbumRepository extends ServiceEntityRepository
 
         $results = [];
         foreach ($qb->getQuery()->getResult() as $row) {
-            $results[] = $row[1];
+            $results[] = (int) $row[1];
         }
 
         return $results;

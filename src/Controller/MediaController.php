@@ -318,7 +318,7 @@ class MediaController extends AbstractController
         $size = $this->urlToSize(substr($sizes, 1));
         if ($sizes[0] === 's') {
             $crop = 0;
-            $min_size = '';
+            $min_size = [];
         } else { // e
             $crop = 1;
             $min_size = $size;
@@ -330,8 +330,8 @@ class MediaController extends AbstractController
     protected function makeDerivativeResponse(string $image_path, MimeTypeGuesserInterface $mimeTypeGuesser): Response
     {
         $response = new BinaryFileResponse($image_path);
-        $response->setEtag(md5_file($image_path));
-        $response->setLastModified(new DateTime()->setTimestamp(filemtime($image_path)));
+        $response->setEtag((string) md5_file($image_path));
+        $response->setLastModified(new DateTime()->setTimestamp((int) filemtime($image_path)));
         $response->setMaxAge(3600); // @TODO : read from conf
         $response->setPublic();
 

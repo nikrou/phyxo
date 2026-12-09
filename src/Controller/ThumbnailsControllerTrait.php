@@ -18,7 +18,7 @@ trait ThumbnailsControllerTrait
     /**
      * @param array<string, string|int> $query_params
      *
-     * @return array{CURRENT_PAGE:int|float, URL_FIRST:string, URL_PREV:string, pages:array<string>}
+     * @return array{}|array{CURRENT_PAGE:int|float, URL_FIRST?:string, URL_PREV?:string, URL_NEXT?:string, URL_LAST?:string, pages:array<int, string>}
      */
     public function defineNavigation(RouterInterface $router, string $route, array $query_params, int $nb_elements, int $start, int $nb_element_page, int $pages_around = 2): array
     {
@@ -46,7 +46,7 @@ trait ThumbnailsControllerTrait
 
             $navbar['pages'] = [];
             $navbar['pages'][1] = $router->generate($route, array_merge($query_params, [$start_param => 0]));
-            for ($i = max(floor($cur_page) - $pages_around, 2), $stop = min(ceil($cur_page) + $pages_around + 1, $maximum); $i < $stop; $i++) {
+            for ($i = (int) max(floor($cur_page) - $pages_around, 2), $stop = min(ceil($cur_page) + $pages_around + 1, $maximum); $i < $stop; $i++) {
                 $navbar['pages'][$i] = $router->generate($route, array_merge($query_params, [$start_param => (($i - 1) * $nb_element_page)]));
             }
 

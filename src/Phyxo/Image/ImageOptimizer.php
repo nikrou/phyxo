@@ -256,16 +256,16 @@ class ImageOptimizer
         }
 
         $result = [
-            'width' => $destinationWidth,
-            'height' => $destinationHeight,
+            'width' => (int) $destinationWidth,
+            'height' => (int) $destinationHeight,
         ];
 
         if ($crop && ($x || $y)) {
             $result['crop'] = [
-                'width' => $width,
-                'height' => $height,
-                'x' => $x,
-                'y' => $y,
+                'width' => (int) $width,
+                'height' => (int) $height,
+                'x' => (int) $x,
+                'y' => (int) $y,
             ];
         }
 

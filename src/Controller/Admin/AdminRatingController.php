@@ -56,7 +56,7 @@ class AdminRatingController extends AbstractController
         $navbar_params = [];
         $elements_per_page = 10;
         if ($request->query->get('display') && is_numeric($request->query->get('display'))) {
-            $elements_per_page = $request->query->get('display');
+            $elements_per_page = (int) $request->query->get('display');
             $navbar_params['display'] = $elements_per_page;
         }
 

@@ -16,6 +16,7 @@ use App\DataMapper\ImageMapper;
 use App\DataMapper\UserMapper;
 use App\Entity\History;
 use App\Entity\HistorySummary;
+use App\Entity\Image;
 use App\Entity\Search;
 use App\Enum\ImageSizeType;
 use App\Form\HistorySearchType;
@@ -30,6 +31,7 @@ use Phyxo\Conf;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\ImageStandardParams;
 use Phyxo\TabSheet\TabSheet;
+use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -85,13 +87,13 @@ class AdminHistoryController extends AbstractController
         }
 
         if (!is_null($month)) {
-            $month_title = $this->dateFormat($this->getLocale($request), mktime(12, 0, 0, $month, 1, $year), 'LLLL');
+            $month_title = $this->dateFormat($this->getLocale($request), $this->makeTimestamp($month, 1, $year), 'LLLL');
             $title_parts[] = '<a href="' . $this->generateUrl('admin_history_month', ['year' => $year, 'month' => sprintf('%02d', $month)]) . '">' . $month_title . '</a>';
             $period_label = $this->translator->trans('Day', [], 'admin');
         }
 
         if (!is_null($day)) {
-            $day_title = $this->dateFormat($this->getLocale($request), mktime(12, 0, 0, $month, $day, $year), 'd (cccc)');
+            $day_title = $this->dateFormat($this->getLocale($request), $this->makeTimestamp($month, $day, $year), 'd (cccc)');
             $title_parts[] = '<a href="' . $this->generateUrl('admin_history_day', ['year' => $year, 'month' => sprintf('%02d', $month), 'day' => sprintf('%02d', $day)]) . '">' . $day_title . '</a>';
             $period_label = $this->translator->trans('Hour', [], 'admin');
         }
@@ -107,7 +109,7 @@ class AdminHistoryController extends AbstractController
         } elseif (!is_null($month)) {
             $method = 'getDay';
             $min_x = 1;
-            $max_x = date('t', mktime(12, 0, 0, $month, 1, $year));
+            $max_x = date('t', $this->makeTimestamp($month, 1, $year));
         } elseif (!is_null($year)) {
             $method = 'getMonth';
             $min_x = 1;
@@ -127,10 +129,10 @@ class AdminHistoryController extends AbstractController
 
         $numberOfPages = array_sum($datas);
 
-        $min_x = min(array_keys($datas));
-        $max_x = max(array_keys($datas));
-
         if ($datas !== []) {
+            $min_x = min(array_keys($datas));
+            $max_x = max(array_keys($datas));
+
             for ($i = $min_x; $i <= $max_x; $i++) {
                 if (!isset($datas[$i])) {
                     $datas[$i] = 0;
@@ -142,10 +144,10 @@ class AdminHistoryController extends AbstractController
                     $value = sprintf('%02u', $i);
                 } elseif (!is_null($month)) {
                     $url = $this->generateUrl('admin_history_day', ['year' => $year, 'month' => sprintf('%02d', $month), 'day' => sprintf('%02d', $i)]);
-                    $value = $this->dateFormat($this->getLocale($request), mktime(12, 0, 0, $month, $i, $year), 'd (cccc)');
+                    $value = $this->dateFormat($this->getLocale($request), $this->makeTimestamp($month, $i, $year), 'd (cccc)');
                 } elseif (!is_null($year)) {
                     $url = $this->generateUrl('admin_history_month', ['year' => $year, 'month' => sprintf('%02d', $i)]);
-                    $value = $this->dateFormat($this->getLocale($request), mktime(12, 0, 0, $i, 1, $year), 'LLLL');
+                    $value = $this->dateFormat($this->getLocale($request), $this->makeTimestamp($i, 1, $year), 'LLLL');
                 } else { // at least the year is defined
                     $url = $this->generateUrl('admin_history_year', ['year' => $i]);
                     $value = $i;
@@ -303,7 +305,7 @@ class AdminHistoryController extends AbstractController
         $guest_id = $userMapper->getDefaultUser()->getId();
 
         foreach ($history_lines as $line) {
-            if ($line->getImageType() && $line->getImageType() === 'high' && isset($image_infos[$line->getImage()->getId()]['filesize'])) {
+            if ($line->getImageType() && $line->getImageType() === 'high' && isset($image_infos[$line->getImage()->getId()]) && $image_infos[$line->getImage()->getId()]->getFilesize() !== null) {
                 $summary['total_filesize'] += $image_infos[$line->getImage()->getId()]->getFilesize();
             }
 
@@ -375,7 +377,7 @@ class AdminHistoryController extends AbstractController
     }
 
     /**
-     * @param array<string, mixed> $image_infos
+     * @param array<array-key, Image> $image_infos
      */
     protected function getImageString(ImageStandardParams $image_std_params, History $line, array $image_infos = [], ?SearchRulesModel $rules = null): string
     {
@@ -384,7 +386,9 @@ class AdminHistoryController extends AbstractController
         if ($line->getImage() && $line->getAlbum()) {
             $picture_url = $this->generateUrl('picture', ['image_id' => $line->getImage()->getId(), 'type' => 'category', 'element_id' => $line->getAlbum()->getId()]);
 
-            if (isset($image_infos[$line->getImage()->getId()])) {
+            $image_info = $image_infos[$line->getImage()->getId()] ?? null;
+
+            if ($image_info !== null) {
                 $thumbnail_display = $rules->getDisplayThumbnail();
             } else {
                 $thumbnail_display = 'no_display_thumbnail';
@@ -392,8 +396,8 @@ class AdminHistoryController extends AbstractController
 
             $image_title = '(' . $line->getImage()->getId() . ')';
 
-            if ($image_infos[$line->getImage()->getId()]->getName()) {
-                $image_title .= ' ' . $image_infos[$line->getImage()->getId()]->getName();
+            if ($image_info?->getName()) {
+                $image_title .= ' ' . $image_info->getName();
             } else {
                 $image_title .= ' unknown filename';
             }
@@ -401,15 +405,15 @@ class AdminHistoryController extends AbstractController
             $image_string = '';
             $thumb_url = '';
 
-            if ($thumbnail_display === 'display_thumbnail_classic' || $thumbnail_display === 'display_thumbnail_hoverbox') {
+            if ($image_info !== null && ($thumbnail_display === 'display_thumbnail_classic' || $thumbnail_display === 'display_thumbnail_hoverbox')) {
                 $params = $image_std_params->getByType(ImageSizeType::THUMB);
-                $derivative = new DerivativeImage($image_infos[$line->getImage()->getId()], $params, $image_std_params);
+                $derivative = new DerivativeImage($image_info, $params, $image_std_params);
                 $thumb_url = $this->generateUrl(
                     'admin_media',
                     [
-                        'path' => $image_infos[$line->getImage()->getId()]->getPathBasename(),
+                        'path' => $image_info->getPathBasename(),
                         'derivative' => $derivative->getUrlType(),
-                        'image_extension' => $image_infos[$line->getImage()->getId()]->getExtension(),
+                        'image_extension' => $image_info->getExtension(),
                     ]
                 );
             }
@@ -443,7 +447,19 @@ class AdminHistoryController extends AbstractController
         $date_time = new DateTime()->setTimestamp($timestamp);
         $intl_date_formatter = new IntlDateFormatter($locale, IntlDateFormatter::FULL, IntlDateFormatter::NONE, null, null, $format);
 
-        return $intl_date_formatter->format($date_time);
+        $formatted = $intl_date_formatter->format($date_time);
+
+        return $formatted === false ? '' : $formatted;
+    }
+
+    protected function makeTimestamp(?int $month, ?int $day, ?int $year): int
+    {
+        $timestamp = mktime(12, 0, 0, $month, $day, $year);
+        if ($timestamp === false) {
+            throw new RuntimeException('Invalid date');
+        }
+
+        return $timestamp;
     }
 
     protected function refreshSummary(HistoryRepository $historyRepository, HistorySummaryRepository $historySummaryRepository): void
@@ -525,7 +541,7 @@ class AdminHistoryController extends AbstractController
         }
 
         foreach ($need_update as $time_key => $nb_pages) {
-            $time_tokens = array_map(intval(...), explode('-', $time_key));
+            $time_tokens = array_map(intval(...), explode('-', (string) $time_key));
 
             $historySummary = new HistorySummary();
             $historySummary->setYear($time_tokens[0]);

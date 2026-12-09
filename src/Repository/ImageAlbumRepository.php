@@ -12,7 +12,6 @@
 namespace App\Repository;
 
 use App\Entity\ImageAlbum;
-use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
@@ -54,7 +53,7 @@ class ImageAlbumRepository extends ServiceEntityRepository
             }
         }
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     public function findRandomRepresentant(int $album_id): int
@@ -65,7 +64,7 @@ class ImageAlbumRepository extends ServiceEntityRepository
         $qb->where('ia.album = :album_id');
         $qb->setParameter('album_id', $album_id);
 
-        $nb_images = $qb->getQuery()->getSingleScalarResult();
+        $nb_images = (int) $qb->getQuery()->getSingleScalarResult();
 
         if ($nb_images > 0) {
             $qb = $this->createQueryBuilder('ia');
@@ -75,7 +74,7 @@ class ImageAlbumRepository extends ServiceEntityRepository
             $qb->setFirstResult(random_int(0, $nb_images - 1));
             $qb->setMaxResults(1);
 
-            return $qb->getQuery()->getSingleScalarResult();
+            return (int) $qb->getQuery()->getSingleScalarResult();
         }
 
         return 0;
@@ -84,7 +83,7 @@ class ImageAlbumRepository extends ServiceEntityRepository
     /**
      * @param int[] $album_ids
      *
-     * @return array{_to: DateTimeInterface, _from: DateTimeInterface}
+     * @return array<mixed> values of the first selected column (_to)
      */
     public function dateOfAlbums(array $album_ids)
     {
@@ -133,7 +132,7 @@ class ImageAlbumRepository extends ServiceEntityRepository
         $qb->where('ia.album = :album_id');
         $qb->setParameter('album_id', $album_id);
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /**

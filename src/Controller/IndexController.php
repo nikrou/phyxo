@@ -112,17 +112,17 @@ class IndexController extends AbstractController
 
         $order_by = [['id', 'DESC']];
         foreach ($imageMapper->getRepository()->findRecentImages($recent_date, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
-            $tpl_params['items'] = $image->getId();
+            $tpl_params['items'][] = $image->getId();
         }
 
-        if (($tpl_params['items'] === null ? 0 : count($tpl_params['items'])) > 0) {
+        if (count($tpl_params['items']) > 0) {
             $nb_image_page = $appUserService->getUser()->getUserInfos()->getNbImagePage();
 
             $tpl_params['thumb_navbar'] = $this->defineNavigation(
                 $router,
                 'recent_pics',
                 [],
-                $tpl_params['items'] === null ? 0 : count($tpl_params['items']),
+                count($tpl_params['items']),
                 $start,
                 $nb_image_page,
                 $conf['paginate_pages_around']

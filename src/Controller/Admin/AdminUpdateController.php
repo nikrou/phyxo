@@ -17,6 +17,7 @@ use App\Repository\ThemeRepository;
 use App\Repository\UpgradeRepository;
 use App\Repository\UserInfosRepository;
 use Exception;
+use LogicException;
 use Phyxo\Language\Languages;
 use Phyxo\Plugin\Plugins;
 use Phyxo\TabSheet\TabSheet;
@@ -44,6 +45,16 @@ class AdminUpdateController extends AbstractController
         $tabsheet->select($section);
 
         return $tabsheet;
+    }
+
+    private function getStringParameter(ParameterBagInterface $params, string $name): string
+    {
+        $value = $params->get($name);
+        if (!is_string($value)) {
+            throw new LogicException(sprintf('Parameter "%s" must be a string.', $name));
+        }
+
+        return $value;
     }
 
     #[Route('/admin/update/{step}/{version}', name: 'admin_update', defaults: ['step' => 0, 'version' => null], requirements: ['step' => '\d+'])]
@@ -78,28 +89,32 @@ class AdminUpdateController extends AbstractController
         3 = upgrade on different branch
          */
         $upgrade_to = $version;
-        $obsolete_file = $params->get('install_dir') . '/obsolete.list';
+        $core_version = $this->getStringParameter($params, 'core_version');
+        $root_project_dir = $this->getStringParameter($params, 'root_project_dir');
+        $cache_dir = $this->getStringParameter($params, 'cache_dir');
+        $update_mode = $this->getStringParameter($params, 'update_mode');
+        $obsolete_file = $this->getStringParameter($params, 'install_dir') . '/obsolete.list';
 
         // +-----------------------------------------------------------------------+
         // |                                Step 0                                 |
         // +-----------------------------------------------------------------------+
-        $updater = new Updates($userMapper, $params->get('core_version'), $plugins, $themes, $languages);
-        $updater->setUpdateUrl($params->get('update_url'));
+        $updater = new Updates($userMapper, $core_version, $plugins, $themes, $languages);
+        $updater->setUpdateUrl($this->getStringParameter($params, 'update_url'));
 
         if ($step === 0) {
             $tpl_params['CHECK_VERSION'] = false;
             $tpl_params['DEV_VERSION'] = false;
 
-            if (preg_match('/.*-dev$/', $params->get('core_version'), $matches)) {
+            if (preg_match('/.*-dev$/', $core_version, $matches)) {
                 $tpl_params['DEV_VERSION'] = true;
-            } elseif (preg_match('/(\d+\.\d+)\.(\d+)/', $params->get('core_version'), $matches)) {
+            } elseif (preg_match('/(\d+\.\d+)\.(\d+)/', $core_version, $matches)) {
                 try {
                     $all_versions = $updater->getAllVersions();
                     $tpl_params['CHECK_VERSION'] = true;
                     $last_version = trim((string) $all_versions[0]['version']);
                     $upgrade_to = $last_version;
 
-                    if (version_compare($params->get('core_version'), $last_version, '<')) {
+                    if (version_compare($core_version, $last_version, '<')) {
                         $new_branch = preg_replace('/(\d+\.\d+)\.\d+/', '$1', $last_version);
                         $actual_branch = $matches[1];
 
@@ -113,7 +128,7 @@ class AdminUpdateController extends AbstractController
                                 $new_branch = preg_replace('/(\d+\.\d+)\.\d+/', '$1', (string) $version['version']);
 
                                 if ($new_branch === $actual_branch) {
-                                    if (version_compare($params->get('core_version'), $version['version'], '<')) {
+                                    if (version_compare($core_version, $version['version'], '<')) {
                                         $step = 1;
                                     }
 
@@ -146,21 +161,22 @@ class AdminUpdateController extends AbstractController
         // |                                Step 2                                 |
         // +-----------------------------------------------------------------------+
         if ($step === 2 && $userMapper->isWebmaster()) {
-            if (!is_readable($params->get('update_mode'))) {
-                $fs->touch($params->get('update_mode'));
+            if (!is_readable($update_mode)) {
+                $fs->touch($update_mode);
             }
 
             if ($request->isMethod('POST') && $request->request->get('upgrade_to')) {
-                $zip = $params->get('cache_dir') . '/' . $request->request->get('upgrade_to') . '.zip';
-                $updater->upgradeTo($request->request->get('upgrade_to'));
+                $upgrade_to_version = $request->request->getString('upgrade_to');
+                $zip = $cache_dir . '/' . $upgrade_to_version . '.zip';
+                $updater->upgradeTo($upgrade_to_version);
                 $updater->download($zip);
 
                 try {
                     $updater->upgrade($zip);
-                    $updater->removeObsoleteFiles($obsolete_file, $params->get('root_project_dir'));
+                    $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);
                     $userMapper->invalidateUserCache(true);
 
-                    $fs->remove($params->get('cache_dir') . '/../main');
+                    $fs->remove($cache_dir . '/../main');
 
                     $this->addFlash('success', $translator->trans('Update complete.', [], 'admin'));
 
@@ -176,13 +192,14 @@ class AdminUpdateController extends AbstractController
         // |                                Step 3                                 |
         // +-----------------------------------------------------------------------+
         if ($step === 3 && $userMapper->isWebmaster()) {
-            if (!is_readable($params->get('update_mode'))) {
-                $fs->touch($params->get('update_mode'));
+            if (!is_readable($update_mode)) {
+                $fs->touch($update_mode);
             }
 
             if ($request->isMethod('POST') && $request->request->get('upgrade_to')) {
-                $zip = $params->get('cache_dir') . '/update/' . $request->request->get('upgrade_to') . '.zip';
-                $updater->upgradeTo($request->request->get('upgrade_to'));
+                $upgrade_to_version = $request->request->getString('upgrade_to');
+                $zip = $cache_dir . '/update/' . $upgrade_to_version . '.zip';
+                $updater->upgradeTo($upgrade_to_version);
                 $updater->download($zip);
 
                 try {
@@ -230,21 +247,21 @@ class AdminUpdateController extends AbstractController
                         $current_release = '2.0.0';
                     }
 
-                    $upgrade_file = $params->get('kernel.project_dir') . '/install/upgrade_' . $current_release . '.php';
+                    $upgrade_file = $this->getStringParameter($params, 'kernel.project_dir') . '/install/upgrade_' . $current_release . '.php';
                     if (is_readable($upgrade_file)) {
                         ob_start();
                         include $upgrade_file;
                         ob_end_clean();
                     }
 
-                    $updater->removeObsoleteFiles($obsolete_file, $params->get('root_project_dir'));
+                    $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);
                     $this->addFlash('success', $translator->trans('Upgrade complete.', [], 'admin'));
 
                     $tokenStorage->setToken(null);
                     $request->getSession()->invalidate();
 
-                    $fs->remove($params->get('cache_dir') . '/../main');
-                    $fs->remove($params->get('update_mode'));
+                    $fs->remove($cache_dir . '/../main');
+                    $fs->remove($update_mode);
 
                     return $this->redirectToRoute('admin_home');
                 } catch (Exception $e) {
@@ -263,9 +280,9 @@ class AdminUpdateController extends AbstractController
         }
 
         $tpl_params['STEP'] = $step;
-        $tpl_params['CORE_VERSION'] = $params->get('core_version');
+        $tpl_params['CORE_VERSION'] = $core_version;
         $tpl_params['UPGRADE_TO'] = $upgrade_to;
-        $tpl_params['RELEASE_URL'] = $params->get('phyxo_website') . '/releases/' . $upgrade_to;
+        $tpl_params['RELEASE_URL'] = $this->getStringParameter($params, 'phyxo_website') . '/releases/' . $upgrade_to;
 
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_update');
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_update');

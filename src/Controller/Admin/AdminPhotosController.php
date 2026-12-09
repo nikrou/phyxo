@@ -164,7 +164,7 @@ class AdminPhotosController extends AbstractController
     public function batch(Request $request, AppUserService $appUserService, ImageRepository $imageRepository, CaddieRepository $caddieRepository): Response
     {
         $caddieRepository->emptyCaddies($appUserService->getUser()->getId());
-        foreach ($imageRepository->findBy(['id' => explode(',', $request->request->get('batch'))]) as $image) {
+        foreach ($imageRepository->findBy(['id' => explode(',', $request->request->getString('batch'))]) as $image) {
             $caddie = new Caddie();
             $caddie->setImage($image);
             $caddie->setUser($appUserService->getUser());
@@ -176,7 +176,7 @@ class AdminPhotosController extends AbstractController
 
     private function getIniSize(string $ini_key, bool $in_bytes = true): string
     {
-        $size = ini_get($ini_key);
+        $size = (string) ini_get($ini_key);
 
         if ($in_bytes) {
             $size = $this->convertShorthandNotationToBytes($size);
@@ -199,8 +199,7 @@ class AdminPhotosController extends AbstractController
         }
 
         if (!is_null($multiply_by)) {
-            $value = (int) substr($value, 0, -1);
-            $value *= $multiply_by;
+            $value = (string) ((int) substr($value, 0, -1) * $multiply_by);
         }
 
         return $value;

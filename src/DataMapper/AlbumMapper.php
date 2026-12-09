@@ -24,7 +24,6 @@ use App\Repository\UserRepository;
 use DateTime;
 use Exception;
 use Phyxo\Conf;
-use Phyxo\Functions\Utils;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -99,7 +98,7 @@ class AlbumMapper
      *
      * @param array{id?: int, id_uppercat?: int} $selected_album
      *
-     * @return array<string, mixed>
+     * @return array<int, array<string, mixed>>
      */
     protected function getAlbumsMenu(User $user, array $selected_album = []): array
     {
@@ -135,10 +134,10 @@ class AlbumMapper
             // if ($this->conf['index_new_icon'] && !empty($row['max_date_last'])) { // @FIX : cf BUGS
             //     $row['icon_ts'] = $this->em->getRepository(BaseRepository::class)->getIcon($row['max_date_last'], $user, $child_date_last);
             // }
-            $albums[$album->getId()] = $album_infos;
+            $albums[(int) $album->getId()] = $album_infos;
         }
 
-        uasort($albums, Utils::globalRankCompare(...));
+        uasort($albums, fn (array $a, array $b): int => strnatcasecmp((string) $a['global_rank'], (string) $b['global_rank']));
 
         return $albums;
     }
@@ -147,9 +146,9 @@ class AlbumMapper
      * Get computed array of albums, that means cache data of all albums
      * available for the current user (count_categories, count_images, etc.).
      *
-     * @param array<mixed> $forbidden_categories
+     * @param int[] $forbidden_categories
      *
-     * @return array<int, array<string, int|string|null>>
+     * @return array<int, array{album_id: int, id_uppercat: ?int, date_last: ?string, nb_images: int, nb_categories: int, count_categories: int, count_images: int, max_date_last: ?string}>
      */
     public function getComputedAlbums(UserPrivacyLevelType $level, array $forbidden_categories = []): array
     {
@@ -200,26 +199,22 @@ class AlbumMapper
     /**
      * Removes an album from computed array of albums and updates counters.
      *
-     * @param array<array<string, int|string|null>> $albums
-     * @param array<string, mixed>                  $album
+     * @param array<int, array{album_id: int, id_uppercat: ?int, date_last: ?string, nb_images: int, nb_categories: int, count_categories: int, count_images: int, max_date_last: ?string}> $albums
+     * @param array{album_id: int, id_uppercat: ?int, date_last: ?string, nb_images: int, nb_categories: int, count_categories: int, count_images: int, max_date_last: ?string}             $album
      *
-     * @return array<string, mixed>
+     * @return array<int, array{album_id: int, id_uppercat: ?int, date_last: ?string, nb_images: int, nb_categories: int, count_categories: int, count_images: int, max_date_last: ?string}>
      */
     public function removeComputedAlbum(array $albums, array $album): array
     {
-        if (isset($albums[$album['id_uppercat']])) {
-            $parent = $albums[$album['id_uppercat']];
-            $parent['nb_categories']--;
+        $parent_id = $album['id_uppercat'];
+        if ($parent_id !== null && isset($albums[$parent_id])) {
+            $albums[$parent_id]['nb_categories']--;
 
-            while (true) {
-                $parent['count_images'] -= $album['nb_images'];
-                $parent['count_categories'] -= 1 + $album['count_categories'];
+            while ($parent_id !== null && isset($albums[$parent_id])) {
+                $albums[$parent_id]['count_images'] -= $album['nb_images'];
+                $albums[$parent_id]['count_categories'] -= 1 + $album['count_categories'];
 
-                if (!isset($albums[$parent['id_uppercat']])) {
-                    break;
-                }
-
-                $parent = $albums[$parent['id_uppercat']];
+                $parent_id = $albums[$parent_id]['id_uppercat'];
             }
         }
 
@@ -469,7 +464,7 @@ class AlbumMapper
             $uppercat = $album;
             while ($uppercat !== null) {
                 $upper_list[] = $uppercat->getId();
-                $uppercat = $this->getCacheAlbums()[$uppercat->getId()]->getParent();
+                $uppercat = $uppercat->getId() === null ? null : $this->getCacheAlbums()[$uppercat->getId()]->getParent();
             }
 
             $new_uppercats = implode(',', array_reverse($upper_list));
@@ -566,12 +561,12 @@ class AlbumMapper
             // step 2, search the reference album for permissions
             //
             // to find the reference of each top album, we will need the parent albums
-            /** @var Album[] $parent_albums */
+            /** @var array<int, Album> $parent_albums */
             $parent_albums = [];
 
             if ($parent_ids !== []) {
                 foreach ($this->albumRepository->findBy(['id' => $parent_ids]) as $album) {
-                    $parent_albums[] = $album->getId();
+                    $parent_albums[(int) $album->getId()] = $album;
                 }
             }
 
@@ -763,7 +758,7 @@ class AlbumMapper
             $this->albums_retrieved = true;
 
             foreach ($this->albumRepository->findAll() as $album) {
-                $this->cache[$album->getId()] = $album;
+                $this->cache[(int) $album->getId()] = $album;
             }
         }
 
@@ -844,8 +839,8 @@ class AlbumMapper
 
         // search for the reference date of each album
         $ref_dates = [];
-        foreach ($this->imageRepository->getReferenceDateForAlbums($field, $minmax, $album_ids) as $image) {
-            $ref_dates[$image['album_id']] = new DateTime($image['ref_date']);
+        foreach ($this->imageRepository->getReferenceDateForAlbums($field, $minmax, $album_ids) as $row) {
+            $ref_dates[(int) $row['album_id']] = new DateTime($row['ref_date']);
         }
 
         // then iterate on all albums (having a ref_date or not) to find the reference_date, with a search on sub-albums
@@ -1145,7 +1140,7 @@ class AlbumMapper
      * @param Album[] $albums
      * @param int[]   $image_ids
      *
-     * @return array<string, mixed>
+     * @return array<int|string, array{0: array<string, mixed>, image: Image}>
      */
     public function getInfosOfImages(User $user, array $albums, array $image_ids, ImageMapper $imageMapper): array
     {

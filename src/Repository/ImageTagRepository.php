@@ -46,22 +46,20 @@ class ImageTagRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return ImageTag[]|int
+     * @return ($count_only is true ? int : ImageTag[])
      */
     public function getPendingTags(bool $count_only = false): array|int
     {
         $qb = $this->createQueryBuilder('it');
         $qb->leftJoin('it.tag', 't');
 
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-        }
-
         $qb->where('it.validated = :validated');
         $qb->setParameter('validated', false);
         $qb->andWhere($qb->expr()->isNotNull('it.created_by'));
 
         if ($count_only) {
+            $qb->select('COUNT(1)');
+
             return (int) $qb->getQuery()->getSingleScalarResult();
         }
 

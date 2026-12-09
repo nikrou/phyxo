@@ -45,6 +45,22 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+/**
+ * @phpstan-type BulkManagerFilter array{
+ *     prefilter: ?string,
+ *     duplicates_date?: bool,
+ *     duplicates_dimensions?: bool,
+ *     category?: int|string,
+ *     category_recursive?: bool,
+ *     tags?: array<int|string>,
+ *     tag_mode?: string,
+ *     level?: int|string,
+ *     level_include_lower?: bool,
+ *     dimension?: array<string, string>,
+ *     filesize?: array<string, string>,
+ *     search?: array{q: string},
+ * }
+ */
 class AdminBatchManagerController extends AbstractController
 {
     private TranslatorInterface $translator;
@@ -67,7 +83,20 @@ class AdminBatchManagerController extends AbstractController
     }
 
     /**
-     * @param array<string, int|float|bool|string|array<int>|null> $filter
+     * @param array{
+     *     prefilter?: ?string,
+     *     duplicates_date?: bool,
+     *     duplicates_dimensions?: bool,
+     *     category?: int|string,
+     *     category_recursive?: bool,
+     *     tags?: array<int|string>,
+     *     tag_mode?: string,
+     *     level?: int|string,
+     *     level_include_lower?: bool,
+     *     dimension?: array<string, string>,
+     *     filesize?: array<string, string>,
+     *     search?: array{q: string},
+     * } $filter
      */
     protected function appendFilter(SessionInterface $session, array $filter = []): void
     {
@@ -80,7 +109,7 @@ class AdminBatchManagerController extends AbstractController
     }
 
     /**
-     * @return array<string, int|float|bool|string|UserPrivacyLevelType|array<int>|array<string>|null>
+     * @return BulkManagerFilter
      */
     protected function getFilter(SessionInterface $session): array
     {
@@ -145,7 +174,7 @@ class AdminBatchManagerController extends AbstractController
             $request->getSession()->set('bulk_manager_filter', []);
 
             if ($request->request->get('filter_prefilter_use')) {
-                $this->appendFilter($request->getSession(), ['prefilter' => $request->request->get('filter_prefilter')]);
+                $this->appendFilter($request->getSession(), ['prefilter' => $request->request->getString('filter_prefilter')]);
 
                 if ($request->request->get('filter_prefilter') === 'duplicates') {
                     if ($request->request->get('filter_duplicates_date')) {
@@ -159,7 +188,7 @@ class AdminBatchManagerController extends AbstractController
             }
 
             if ($request->request->get('filter_category_use')) {
-                $this->appendFilter($request->getSession(), ['category' => $request->request->get('filter_category')]);
+                $this->appendFilter($request->getSession(), ['category' => $request->request->getString('filter_category')]);
 
                 if ($request->request->get('filter_category_recursive')) {
                     $this->appendFilter($request->getSession(), ['category_recursive' => true]);
@@ -167,15 +196,15 @@ class AdminBatchManagerController extends AbstractController
             }
 
             if ($request->request->get('filter_tags_use')) {
-                $this->appendFilter($request->getSession(), ['tags' => $tagMapper->getTagsIds($request->request->get('filter_tags'))]);
+                $this->appendFilter($request->getSession(), ['tags' => $tagMapper->getTagsIds(array_filter($request->request->all('filter_tags'), is_string(...)))]);
 
                 if ($request->request->get('tag_mode') && in_array($request->request->get('tag_mode'), ['AND', 'OR'])) {
-                    $this->appendFilter($request->getSession(), ['tag_mode' => $request->request->get('tag_mode')]);
+                    $this->appendFilter($request->getSession(), ['tag_mode' => $request->request->getString('tag_mode')]);
                 }
             }
 
             if ($request->request->get('filter_level_use') && in_array($request->request->get('filter_level'), $conf['available_permission_levels'])) {
-                $this->appendFilter($request->getSession(), ['level' => $request->request->get('filter_level')]);
+                $this->appendFilter($request->getSession(), ['level' => $request->request->getString('filter_level')]);
                 if ($request->request->get('filter_level_include_lower')) {
                     $this->appendFilter($request->getSession(), ['level_include_lower' => true]);
                 }
@@ -184,13 +213,13 @@ class AdminBatchManagerController extends AbstractController
             if ($request->request->get('filter_dimension_use')) {
                 foreach (['min_width', 'max_width', 'min_height', 'max_height'] as $type) {
                     if (filter_var($request->request->get('filter_dimension_' . $type), FILTER_VALIDATE_INT) !== false) {
-                        $this->appendFilter($request->getSession(), ['dimension' => [$type => $request->request->get('filter_dimension_' . $type)]]);
+                        $this->appendFilter($request->getSession(), ['dimension' => [$type => $request->request->getString('filter_dimension_' . $type)]]);
                     }
                 }
 
                 foreach (['min_ratio', 'max_ratio'] as $type) {
                     if (filter_var($request->request->get('filter_dimension_' . $type), FILTER_VALIDATE_FLOAT) !== false) {
-                        $this->appendFilter($request->getSession(), ['dimension' => [$type => $request->request->get('filter_dimension_' . $type)]]);
+                        $this->appendFilter($request->getSession(), ['dimension' => [$type => $request->request->getString('filter_dimension_' . $type)]]);
                     }
                 }
             }
@@ -198,13 +227,13 @@ class AdminBatchManagerController extends AbstractController
             if ($request->request->get('filter_filesize_use')) {
                 foreach (['min', 'max'] as $type) {
                     if (filter_var($request->request->get('filter_filesize_' . $type), FILTER_VALIDATE_FLOAT) !== false) {
-                        $this->appendFilter($request->getSession(), ['filesize' => [$type => $request->request->get('filter_filesize_' . $type)]]);
+                        $this->appendFilter($request->getSession(), ['filesize' => [$type => $request->request->getString('filter_filesize_' . $type)]]);
                     }
                 }
             }
 
             if ($request->request->get('filter_search_use')) {
-                $this->appendFilter($request->getSession(), ['search' => ['q' => $request->request->get('q')]]);
+                $this->appendFilter($request->getSession(), ['search' => ['q' => $request->request->getString('q')]]);
             }
         } elseif ($filter) {
             $request->getSession()->set('bulk_manager_filter', []);
@@ -379,12 +408,12 @@ class AdminBatchManagerController extends AbstractController
                 $current_set,
                 $conf['order_by'] ?? [],
                 $nb_images,
-                $is_category ? ($this->getFilter($request->getSession())['category'] ?? null) : null,
+                $is_category && isset($this->getFilter($request->getSession())['category']) ? (int) $this->getFilter($request->getSession())['category'] : null,
                 $start
             ) as $image) {
                 $nb_thumbs_page++;
 
-                $title = Utils::renderElementName($image->toArray());
+                $title = Utils::renderElementName(['name' => (string) $image->getName(), 'file' => $image->getFile()]);
                 if ($title !== Utils::getNameFromFile($image->getFile())) { // @TODO: simplify. code difficult to read
                     $title .= ' (' . $image->getFile() . ')';
                 }
@@ -416,7 +445,7 @@ class AdminBatchManagerController extends AbstractController
             if ($request->request->get('setSelected')) {
                 $collection = $current_set;
             } elseif ($request->request->has('selection')) {
-                $collection = $request->request->all('selection');
+                $collection = array_map(intval(...), $request->request->all('selection'));
             }
 
             $this->actionOnCollection(
@@ -498,10 +527,11 @@ class AdminBatchManagerController extends AbstractController
             $caddieRepository->deleteElements($collection, $this->user->getId());
             $redirect = true;
         } elseif ($action === 'add_tags') {
-            if (!$request->request->get('add_tags')) {
+            $add_tags = array_filter($request->request->all('add_tags'), is_string(...));
+            if ($add_tags === []) {
                 $this->addFlash('error', $this->translator->trans('Select at least one tag', [], 'admin'));
             } else {
-                $tag_ids = $tagMapper->getTagsIds($request->request->get('add_tags'));
+                $tag_ids = $tagMapper->getTagsIds($add_tags);
                 $tagMapper->addTags($tag_ids, $collection, $this->user);
 
                 if ($this->getFilter($request->getSession())['prefilter'] === 'no_tag') {
@@ -521,7 +551,7 @@ class AdminBatchManagerController extends AbstractController
         }
 
         if ($action === 'associate') {
-            $albumMapper->associateImagesToAlbums($collection, [$request->request->get('associate')]);
+            $albumMapper->associateImagesToAlbums($collection, [$request->request->getInt('associate')]);
 
             $this->addFlash('success', $this->translator->trans('Information data registered in database', [], 'admin'));
 
@@ -530,7 +560,7 @@ class AdminBatchManagerController extends AbstractController
                 $redirect = true;
             }
         } elseif ($action === 'move') {
-            $albumMapper->moveImagesToAlbums($collection, [$request->request->get('move')]);
+            $albumMapper->moveImagesToAlbums($collection, [$request->request->getInt('move')]);
 
             $this->addFlash('success', $this->translator->trans('Information data registered in database', [], 'admin'));
 
@@ -544,33 +574,33 @@ class AdminBatchManagerController extends AbstractController
             // physical links must not be broken, so we must first retrieve image_id
             // which create virtual links with the album to "dissociate from".
             $dissociables = [];
-            foreach ($imageMapper->getRepository()->findImagesByAlbum($collection, $request->request->get('dissociate')) as $image) {
+            foreach ($imageMapper->getRepository()->findImagesByAlbum($collection, $request->request->getInt('dissociate')) as $image) {
                 $dissociables[] = $image->getId();
             }
 
             if ($dissociables !== []) {
-                $imageAlbumRepository->deleteByAlbum([$request->request->get('dissociate')], $dissociables);
+                $imageAlbumRepository->deleteByAlbum([$request->request->getInt('dissociate')], $dissociables);
                 $this->addFlash('success', $this->translator->trans('Information data registered in database', [], 'admin'));
 
                 // let's refresh the page because the current set might be modified
                 $redirect = true;
             }
         } elseif ($action === 'author') {
-            $author = $request->request->get('remove_author') ? null : $request->request->get('author');
+            $author = $request->request->get('remove_author') ? null : $request->request->getString('author');
             $imageMapper->getRepository()->updateFieldForImages($collection, 'author', $author);
         } elseif ($action === 'title') {
-            $title = $request->request->get('remove_title') ? null : $request->request->get('title');
+            $title = $request->request->get('remove_title') ? null : $request->request->getString('title');
             $imageMapper->getRepository()->updateFieldForImages($collection, 'name', $title);
         } elseif ($action === 'date_creation') {
             if ($request->request->get('remove_date_creation') || !$request->request->get('date_creation')) {
                 $date_creation = null;
             } else {
-                $date_creation = $request->request->get('date_creation');
+                $date_creation = $request->request->getString('date_creation');
             }
 
-            $imageMapper->getRepository()->updateFieldForImages($collection, 'date_creation', new DateTime($date_creation));
+            $imageMapper->getRepository()->updateFieldForImages($collection, 'date_creation', $date_creation === null ? null : new DateTime($date_creation));
         } elseif ($action === 'level') { // privacy_level
-            $imageMapper->getRepository()->updateFieldForImages($collection, 'level', $request->request->get('level'));
+            $imageMapper->getRepository()->updateFieldForImages($collection, 'level', $request->request->getString('level'));
 
             if (!empty($this->getFilter($request->getSession())['level']) && $request->request->get('level') < $this->getFilter($request->getSession())['level']) {
                 $redirect = true;
@@ -614,7 +644,7 @@ class AdminBatchManagerController extends AbstractController
                 $this->addFlash('success', $this->translator->trans('{count} photos can not be regenerated', ['count' => $request->request->get('regenerateError')], 'admin'));
             }
         } elseif ($action === 'rotate_image') {
-            $rotation_code = $request->request->get('rotation');
+            $rotation_code = $request->request->getInt('rotation');
 
             foreach ($imageMapper->getRepository()->findBy(['id' => $collection]) as $image) {
                 $image_src = sprintf('%s/%s', $rootProjectDir, $image->getPath());
@@ -645,7 +675,7 @@ class AdminBatchManagerController extends AbstractController
     }
 
     /**
-     * @return array<int, array<int, int|string|null>|int>
+     * @return array<int, array<int>>
      */
     protected function getFilterSetsFromFilter(
         SearchMapper $searchMapper,
@@ -747,7 +777,7 @@ class AdminBatchManagerController extends AbstractController
             $albums = null;
 
             if (isset($bulk_manager_filter['category_recursive'])) {
-                $albums = $albumRepository->getSubAlbums([$this->getFilter($session)['category']]);
+                $albums = $albumRepository->getSubAlbums([(int) $bulk_manager_filter['category']]);
             } else {
                 $albums[] = $albumRepository->find($bulk_manager_filter['category']);
             }
@@ -770,7 +800,7 @@ class AdminBatchManagerController extends AbstractController
             }
 
             $image_ids = [];
-            foreach ($imageMapper->getRepository()->filterByLevel($bulk_manager_filter['level'], $operator) as $image) {
+            foreach ($imageMapper->getRepository()->filterByLevel(UserPrivacyLevelType::from((int) $bulk_manager_filter['level']), $operator) as $image) {
                 $image_ids[] = $image->getId();
             }
 
@@ -781,8 +811,8 @@ class AdminBatchManagerController extends AbstractController
             $image_ids = [];
             foreach ($imageMapper->getRepository()->getImageIdsForTags(
                 $this->user->getUserInfos()->getForbiddenAlbums(),
-                $bulk_manager_filter['tags'],
-                $bulk_manager_filter['tag_mode']
+                array_map(strval(...), $bulk_manager_filter['tags']),
+                $bulk_manager_filter['tag_mode'] ?? 'AND'
             ) as $image) {
                 $image_ids[] = $image->getId();
             }
@@ -795,28 +825,28 @@ class AdminBatchManagerController extends AbstractController
             $images = null;
 
             if (!empty($bulk_manager_filter['dimension']['min_width'])) {
-                $images = $imageMapper->getRepository()->findImagesByWidth($bulk_manager_filter['dimension']['min_width'], '>=');
+                $images = $imageMapper->getRepository()->findImagesByWidth((int) $bulk_manager_filter['dimension']['min_width'], '>=');
             }
 
             if (!empty($bulk_manager_filter['dimension']['max_width'])) {
-                $images = $imageMapper->getRepository()->findImagesByWidth($bulk_manager_filter['dimension']['max_width'], '<=');
+                $images = $imageMapper->getRepository()->findImagesByWidth((int) $bulk_manager_filter['dimension']['max_width'], '<=');
             }
 
             if (!empty($bulk_manager_filter['dimension']['min_height'])) {
-                $images = $imageMapper->getRepository()->findImagesByHeight($bulk_manager_filter['dimension']['min_height'], '>=');
+                $images = $imageMapper->getRepository()->findImagesByHeight((int) $bulk_manager_filter['dimension']['min_height'], '>=');
             }
 
             if (!empty($bulk_manager_filter['dimension']['max_height'])) {
-                $images = $imageMapper->getRepository()->findImagesByHeight($bulk_manager_filter['dimension']['max_height'], '<=');
+                $images = $imageMapper->getRepository()->findImagesByHeight((int) $bulk_manager_filter['dimension']['max_height'], '<=');
             }
 
             if (!empty($bulk_manager_filter['dimension']['min_ratio'])) {
-                $images = $imageMapper->getRepository()->findImagesByRatio($bulk_manager_filter['dimension']['min_ratio'], '>=');
+                $images = $imageMapper->getRepository()->findImagesByRatio((float) $bulk_manager_filter['dimension']['min_ratio'], '>=');
             }
 
             if (!empty($bulk_manager_filter['dimension']['max_ratio'])) {
                 // max_ratio is a floor value, so must be a bit increased
-                $images = $imageMapper->getRepository()->findImagesByRatio($bulk_manager_filter['dimension']['max_ratio'] + 0.01, '<');
+                $images = $imageMapper->getRepository()->findImagesByRatio((float) $bulk_manager_filter['dimension']['max_ratio'] + 0.01, '<');
             }
 
             if (!is_null($images)) {
@@ -833,11 +863,11 @@ class AdminBatchManagerController extends AbstractController
             $images = null;
 
             if (!empty($bulk_manager_filter['filesize']['min'])) {
-                $images = $imageMapper->getRepository()->findImagesByFilesize($bulk_manager_filter['filesize']['min'] * 1024, '>=');
+                $images = $imageMapper->getRepository()->findImagesByFilesize((float) $bulk_manager_filter['filesize']['min'] * 1024, '>=');
             }
 
             if (!empty($bulk_manager_filter['filesize']['max'])) {
-                $images = $imageMapper->getRepository()->findImagesByFilesize($bulk_manager_filter['filesize']['max'] * 1024, '<=');
+                $images = $imageMapper->getRepository()->findImagesByFilesize((float) $bulk_manager_filter['filesize']['max'] * 1024, '<=');
             }
 
             if (!is_null($images)) {
@@ -854,10 +884,10 @@ class AdminBatchManagerController extends AbstractController
             // if (!empty($result['items']) && !empty($result['qs']['unmatched_terms'])) {
             //     // $tpl_params ??? $template->assign('no_search_results', $result['qs']['unmatched_terms']);
             // }
-            $filter_sets[] = $result['items'];
+            $filter_sets[] = $result;
         }
 
-        return $filter_sets;
+        return array_map(fn (array $set): array => array_map(intval(...), $set), $filter_sets);
     }
 
     /**
@@ -1010,25 +1040,27 @@ class AdminBatchManagerController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
-            $collection = explode(',', $request->request->get('element_ids'));
+            $collection = explode(',', $request->request->getString('element_ids'));
 
             foreach ($imageMapper->getRepository()->findBy(['id' => $collection]) as $image) {
-                $image->setName($request->request->get('name-' . $image->getId()));
-                $image->setAuthor($request->request->get('author-' . $image->getId()));
-                $image->setLevel(UserPrivacyLevelType::from($request->request->get('level-' . $image->getId())));
+                $image->setName($request->request->getString('name-' . $image->getId()));
+                $image->setAuthor($request->request->getString('author-' . $image->getId()));
+                $image->setLevel(UserPrivacyLevelType::from($request->request->getInt('level-' . $image->getId())));
 
                 if ($conf['allow_html_descriptions']) {
-                    $image->setComment($request->request->get('description-' . $image->getId()) ?? '');
+                    $image->setComment($request->request->getString('description-' . $image->getId()));
                 } else {
-                    $image->setComment(htmlentities($request->request->get('description-' . $image->getId()), ENT_QUOTES, 'utf-8'));
+                    $image->setComment(htmlentities($request->request->getString('description-' . $image->getId()), ENT_QUOTES, 'utf-8'));
                 }
 
-                $image->setDateCreation($request->request->get('date_creation-' . $image->getId()) ? new DateTime($request->request->get('date_creation-' . $image->getId())) : null);
+                $date_creation = $request->request->getString('date_creation-' . $image->getId());
+                $image->setDateCreation($date_creation ? new DateTime($date_creation) : null);
 
                 // tags management
                 $tag_ids = [];
-                if ($request->request->get('tags-' . $image->getId())) {
-                    $tag_ids = $tagMapper->getTagsIds($request->request->get('tags-' . $image->getId()));
+                $raw_tags = array_filter($request->request->all('tags-' . $image->getId()), is_string(...));
+                if ($raw_tags !== []) {
+                    $tag_ids = $tagMapper->getTagsIds($raw_tags);
                 }
 
                 $tagMapper->setTags($tag_ids, $image->getId(), $this->user);
@@ -1160,7 +1192,7 @@ class AdminBatchManagerController extends AbstractController
                 $current_set,
                 $conf['order_by'] ?? [],
                 $nb_images,
-                $this->getFilter($request->getSession())['category'] ?? null,
+                isset($this->getFilter($request->getSession())['category']) ? (int) $this->getFilter($request->getSession())['category'] : null,
                 $start
             ) as $image) {
                 $element_ids[] = $image->getId();
@@ -1172,7 +1204,7 @@ class AdminBatchManagerController extends AbstractController
 
                 $tag_selection = $tagMapper->prepareTagsListForUI($tags);
 
-                $legend = Utils::renderElementName($image->toArray());
+                $legend = Utils::renderElementName(['name' => (string) $image->getName(), 'file' => $image->getFile()]);
                 if ($legend !== Utils::getNameFromFile($image->getFile())) {
                     $legend .= ' (' . $image->getFile() . ')';
                 }

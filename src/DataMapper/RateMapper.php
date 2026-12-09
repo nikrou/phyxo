@@ -82,7 +82,7 @@ class RateMapper
      *
      * @param ?int $element_id if null applies to all
      *
-     * @return array{score: float, average:float, count:float} values are null if $element_id is false
+     * @return array{score: ?float, average: ?float, count: int} values are null if $element_id is not rated
      */
     public function updateRatingScore(?int $element_id = null): array
     {

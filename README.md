@@ -9,7 +9,7 @@ Simply share your images.
 This project use severals librairies that need at least PHP 8.4.0
 
 [![Phyxo](https://github.com/nikrou/phyxo/actions/workflows/phyxo.yml/badge.svg)](https://github.com/nikrou/phyxo/actions/workflows/phyxo.yml)
-![PHPSTan level](https://img.shields.io/badge/PHPStan-level%206-brightgreen.svg?style=flat)
+![PHPSTan level](https://img.shields.io/badge/PHPStan-level%207-brightgreen.svg?style=flat)
 ![PHP 8](./tools/php-8-ready.svg)
 
 This project uses a database and support all database engines managed by [DBAL](https://www.doctrine-project.org/projects/doctrine-dbal/en/latest/reference/platforms.html#platforms) like Mysql, PostgreSQL and SQLite engines.
@@ -85,7 +85,7 @@ To run tests:
 or
 
 ```sh
-make unit-test
+make unit-tests
 ```
 
 You can also get coverage report for tests by running:
@@ -97,7 +97,7 @@ You can also get coverage report for tests by running:
 or
 
 ```sh
-make unit-test-coverage
+make unit-tests-coverage
 ```
 
 ## Static code analysis
@@ -108,7 +108,7 @@ Analysis is made using [PHPStan](https://github.com/phpstan/phpstan) :
 composer phpstan
 ```
 
-The analysis is made with level 6 but the idea is to increase that level and fix more and more possible issues.
+The analysis is made with level 7 but the idea is to increase that level and fix more and more possible issues.
 
 ## Demo
 

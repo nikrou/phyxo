@@ -75,11 +75,15 @@ class PhyxoInstaller
         $config = new Configuration();
         if (!empty($db_params['dsn'])) {
             $_params = parse_url((string) $db_params['dsn']);
-            $db_params['db_layer'] = $_params['scheme'];
+            if ($_params === false) {
+                throw new Exception('Invalid database DSN');
+            }
+
+            $db_params['db_layer'] = $_params['scheme'] ?? '';
             $db_params['db_host'] = $_params['host'] ?? '';
             $db_params['db_user'] = $_params['user'] ?? '';
             $db_params['db_password'] = $_params['pass'] ?? '';
-            $db_params['db_name'] = substr($_params['path'], 1);
+            $db_params['db_name'] = substr($_params['path'] ?? '', 1);
             unset($_params);
         }
 
@@ -90,12 +94,19 @@ class PhyxoInstaller
             $fs->chmod($sqlite_db, 0666);
         }
 
+        $driver = match ($db_params['db_layer']) {
+            'mysql' => 'pdo_mysql',
+            'pgsql' => 'pdo_pgsql',
+            'sqlite' => 'pdo_sqlite',
+            default => throw new Exception(sprintf('Unsupported database layer "%s"', is_scalar($db_params['db_layer']) ? $db_params['db_layer'] : get_debug_type($db_params['db_layer']))),
+        };
+
         $connectionParams = [
-            'dbname' => $db_params['db_name'],
-            'user' => $db_params['db_user'],
-            'password' => $db_params['db_password'],
-            'host' => $db_params['db_host'],
-            'driver' => 'pdo_' . $db_params['db_layer'],
+            'dbname' => (string) $db_params['db_name'],
+            'user' => (string) $db_params['db_user'],
+            'password' => (string) $db_params['db_password'],
+            'host' => (string) $db_params['db_host'],
+            'driver' => $driver,
             'path' => '',
         ];
         if ($db_params['db_layer'] === 'sqlite') {
@@ -230,7 +241,7 @@ class PhyxoInstaller
     {
         $queries = [];
 
-        $sql_lines = file($filepath);
+        $sql_lines = file($filepath) ?: [];
         $query = '';
         foreach ($sql_lines as $sql_line) {
             $sql_line = trim($sql_line);

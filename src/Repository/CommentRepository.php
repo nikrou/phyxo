@@ -17,6 +17,7 @@ use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\Persistence\ManagerRegistry;
+use InvalidArgumentException;
 use SortDirection;
 
 /**
@@ -195,8 +196,9 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setParameter('author', $filter_params['author']);
         }
 
-        if (isset($filter_params['keywords'])) {
-            foreach ($filter_params['keywords'] as $i => $keyword) {
+        if (isset($filter_params['keyword']) && is_string($filter_params['keyword'])) {
+            $keywords = preg_split('/\s+/', trim($filter_params['keyword']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($keywords as $i => $keyword) {
                 $qb->andWhere($qb->expr()->like('c.content', ':content' . $i));
                 $qb->setParameter('content' . $i, '%' . $keyword . '%');
             }
@@ -204,7 +206,13 @@ class CommentRepository extends ServiceEntityRepository
 
         if (!$count_only) {
             $qb->groupBy('c.id, ia.album, u.mail_address, c.date');
-            $qb->orderBy('c.' . $filter_params['sort_by'], $filter_params['sort_order']);
+            $sort_by = $filter_params['sort_by'] ?? '';
+            $sort_order = $filter_params['sort_order'] ?? null;
+            if (is_array($sort_by) || is_array($sort_order)) {
+                throw new InvalidArgumentException('Comments sort_by and sort_order parameters must be strings.');
+            }
+
+            $qb->orderBy('c.' . $sort_by, $sort_order);
         }
 
         if ($count_only) {
@@ -226,7 +234,7 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setParameter('validated', true);
         }
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /**
@@ -278,10 +286,6 @@ class CommentRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('c');
 
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-        }
-
         $qb->leftJoin('c.image', 'i');
         $qb->leftJoin('i.imageAlbums', 'ia');
 
@@ -300,7 +304,9 @@ class CommentRepository extends ServiceEntityRepository
         }
 
         if ($count_only) {
-            return $qb->getQuery()->getSingleScalarResult();
+            $qb->select('COUNT(1)');
+
+            return (int) $qb->getQuery()->getSingleScalarResult();
         }
 
         return $qb->getQuery()->getResult();
@@ -312,10 +318,6 @@ class CommentRepository extends ServiceEntityRepository
     public function getUnvalidatedComments(bool $count_only, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array|int
     {
         $qb = $this->createQueryBuilder('c');
-
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-        }
 
         $qb->where('c.validated = :validated');
         $qb->setParameter('validated', false);
@@ -331,7 +333,9 @@ class CommentRepository extends ServiceEntityRepository
         }
 
         if ($count_only) {
-            return $qb->getQuery()->getSingleScalarResult();
+            $qb->select('COUNT(1)');
+
+            return (int) $qb->getQuery()->getSingleScalarResult();
         }
 
         return $qb->getQuery()->getResult();
@@ -356,6 +360,6 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setParameter('validated', true);
         }
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 }

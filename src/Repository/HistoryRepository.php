@@ -103,16 +103,20 @@ class HistoryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Returns, for each user, the id of their most recent history entry.
+     *
      * @param int[] $user_ids
+     *
+     * @return int[]
      */
-    public function getMaxIdForUsers(array $user_ids): int
+    public function getMaxIdForUsers(array $user_ids): array
     {
         $qb = $this->createQueryBuilder('h');
         $qb->select('MAX(h.id)');
         $qb->where($qb->expr()->in('h.user', $user_ids));
         $qb->groupBy('h.user');
 
-        return $qb->getQuery()->getSingleScalarResult();
+        return array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
     }
 
     public function deleteAll(): void

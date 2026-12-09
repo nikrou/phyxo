@@ -63,7 +63,7 @@ class DBContext implements Context
         private readonly string $uploadDir,
         private readonly string $mediaCacheDir,
         private readonly string $rootProjectDir,
-        private UserPasswordHasherInterface $passwordHasher,
+        private readonly UserPasswordHasherInterface $passwordHasher,
     ) {
     }
 

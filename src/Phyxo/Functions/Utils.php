@@ -17,6 +17,7 @@ use App\Entity\Image;
 use App\Entity\Tag;
 use App\Entity\UserInfos;
 use DateTime;
+use DateTimeInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -46,7 +47,7 @@ class Utils
      */
     public static function getExtension(string $filename): string
     {
-        return substr(strrchr($filename, '.'), 1, strlen($filename));
+        return substr((string) strrchr($filename, '.'), 1, strlen($filename));
     }
 
     /**
@@ -87,11 +88,11 @@ class Utils
         }
 
         if (function_exists('iconv')) {
-            return iconv($source_charset, $dest_charset, $str);
+            return (string) iconv($source_charset, $dest_charset, $str);
         }
 
         if (function_exists('mb_convert_encoding')) {
-            return mb_convert_encoding($str, $dest_charset, $source_charset);
+            return (string) mb_convert_encoding($str, $dest_charset, $source_charset);
         }
 
         return $str; // TODO
@@ -171,12 +172,12 @@ class Utils
     /**
      * Callback used for sorting by name (slug) with cache.
      *
-     * @param array{name: string} $a
-     * @param array{name: string} $b
+     * @param array{name: ?string} $a
+     * @param array{name: ?string} $b
      */
     public static function tagAlphaCompare(array $a, array $b): int
     {
-        return strcmp(Language::transliterate($a['name']), Language::transliterate($b['name']));
+        return strcmp(Language::transliterate((string) $a['name']), Language::transliterate((string) $b['name']));
     }
 
     /**
@@ -283,7 +284,7 @@ class Utils
         foreach ($returned as $repository) {
             if (isset($tables[$repository])) {
                 $tableInfos = $managerRegistry->getRepository($tables[$repository])->getMaxLastModified();
-                $max = new DateTime($tableInfos['max'] ?? 'now')->getTimestamp();
+                $max = $tableInfos['max'] instanceof DateTimeInterface ? $tableInfos['max']->getTimestamp() : new DateTime($tableInfos['max'] ?? 'now')->getTimestamp();
                 $keys[$repository] = sprintf('%s_%s', $max, $tableInfos['count']);
             }
         }
@@ -306,7 +307,7 @@ class Utils
      */
     public static function imageInfos(string $path): array
     {
-        [$width, $height] = getimagesize($path);
+        [$width, $height] = getimagesize($path) ?: [0, 0];
         $filesize = floor(filesize($path) / 1024);
 
         return [

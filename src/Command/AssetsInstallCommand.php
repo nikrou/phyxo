@@ -45,7 +45,7 @@ class AssetsInstallCommand extends Command
 
     protected function configure(): void
     {
-        $this->setHelp(file_get_contents(__DIR__ . '/../Resources/help/AssetsInstallCommand.txt'))
+        $this->setHelp((string) file_get_contents(__DIR__ . '/../Resources/help/AssetsInstallCommand.txt'))
             ->addArgument('target', InputArgument::OPTIONAL, 'The target directory', null)
             ->addArgument('theme', InputArgument::OPTIONAL, 'Apply only for that theme', null)
             ->addOption('symlink', null, InputOption::VALUE_NONE, 'Symlink the assets instead of copying them')
