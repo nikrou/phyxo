@@ -4,30 +4,49 @@ on: [push]
 
 jobs:
   tests:
-    name: Phyxo tests
+    name: Phyxo tests (PHP ${{ matrix.php-versions }}, ${{ matrix.database }})
     runs-on: ubuntu-22.04
-    continue-on-error: ${{ matrix.php-versions == '8.6' }}
+    continue-on-error: ${{ matrix.php-versions == '8.6' || matrix.database == 'pgsql' }}
     strategy:
       fail-fast: false
       matrix:
         php-versions: [8.4, 8.5, 8.6]
-        mysql: [5.7]
+        database: [mysql, pgsql]
+        include:
+          - database: mysql
+            database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=5.7'
+          - database: pgsql
+            database-url: 'postgresql://phyxo:phyxo@127.0.0.1:5432/phyxo?serverVersion=16&charset=utf8'
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: phyxo
+          POSTGRES_PASSWORD: phyxo
+          POSTGRES_DB: phyxo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
     env:
       APP_ENV: test
-      DATABASE_URL: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=${{ matrix.mysql }}'
+      DATABASE_URL: ${{ matrix.database-url }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v3
 
       - name: Shutdown default MySQL
+        if: matrix.database == 'mysql'
         run: sudo service mysql stop
 
       - name: Setup MySQL
+        if: matrix.database == 'mysql'
         uses: mirromutth/mysql-action@v1.1
         with:
-          mysql version: '${{ matrix.mysql }}'
+          mysql version: '5.7'
           mysql root password: 'root'
 
       - name: Setup PHP, extensions and composer with shivammathur/setup-php
@@ -36,7 +55,7 @@ jobs:
           tools: composer, symfony-cli
           php-version: ${{ matrix.php-versions }}
           coverage: xdebug
-          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, dom, filter, gd, iconv, json, mbstring, pdo, mysql, pdo_mysql
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, dom, filter, gd, iconv, json, mbstring, pdo, mysql, pdo_mysql, pgsql, pdo_pgsql
         env:
           APP_ENV: test
           DATABASE_URL: 'mysql://root:root@localhost/phyxo'
@@ -51,7 +70,7 @@ jobs:
         run: composer phpstan
 
       - name: Create database
-        run: ./bin/console doctrine:database:create -vvv
+        run: ./bin/console doctrine:database:create --if-not-exists -vvv
 
       - name: Install Phyxo
         run: ./bin/console phyxo:install -vvv

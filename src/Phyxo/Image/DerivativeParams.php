@@ -129,11 +129,11 @@ class DerivativeParams
     }
 
     /**
-     * Converts a float into a char a-z.
+     * Converts a float into a char a-z (values outside [0, 1] are clamped).
      */
     public static function fractionToChar(float $f): string
     {
-        return chr(ord('a') + (int) round($f * 25));
+        return 'abcdefghijklmnopqrstuvwxyz'[max(0, min(25, (int) round($f * 25)))];
     }
 
     public function getSizing(): SizingParams
