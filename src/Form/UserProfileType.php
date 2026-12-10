@@ -112,7 +112,7 @@ class UserProfileType extends AbstractType
         ]);
 
         $builder->add('id', HiddenType::class);
-        $builder->add('user_infos', UserInfosType::class, ['label' => false, UserInfosType::WITH_SUBMIT_BUTTONS_OPTION => false, self::IN_ADMIN_OPTION => true]);
+        $builder->add('user_infos', UserInfosType::class, ['label' => false, UserInfosType::WITH_SUBMIT_BUTTONS_OPTION => false, self::IN_ADMIN_OPTION => $options[self::IN_ADMIN_OPTION]]);
 
         $builder->add('validate', SubmitType::class, ['label' => 'Submit', 'row_attr' => ['class' => 'no_div'], 'attr' => ['class' => 'btn-raised btn-primary']]);
         $builder->add('cancel', ResetType::class, ['label' => 'Reset', 'row_attr' => ['class' => ''], 'attr' => ['class' => 'btn-raised btn-info']]);
