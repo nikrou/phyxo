@@ -12,6 +12,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Install\PhyxoInstaller;
 use DateTime;
@@ -91,7 +92,7 @@ class InstallController extends AbstractController
         }
 
         $stepMethod = $step . 'Step';
-        $tpl_params = array_merge($tpl_params, $this->$stepMethod($request));
+        $tpl_params = array_merge($tpl_params, $this->$stepMethod($request, $language));
 
         if ($step !== $tpl_params['STEP']) {
             return $this->redirectToRoute('install', ['step' => $tpl_params['STEP'], 'language' => $language]);
@@ -267,7 +268,7 @@ class InstallController extends AbstractController
                 try {
                     $this->phyxoInstaller->installDatabase($db_params);
                 } catch (Exception $e) {
-                    $errors[] = $e->getMessage();
+                    $errors[] = $this->phyxoInstaller->getDatabaseErrorMessage($e, $db_params);
                 }
             }
         }
@@ -290,7 +291,7 @@ class InstallController extends AbstractController
     /**
      * @return array<string, array<int, string>|float|int|string|bool>
      */
-    protected function userStep(Request $request): array
+    protected function userStep(Request $request, string $language): array
     {
         $errors = [];
         $db_params = ['username' => '', 'password' => '', 'mail_address' => ''];
@@ -379,17 +380,17 @@ class InstallController extends AbstractController
 
                 $statement = $conn->prepare($raw_query_user_infos);
                 $statement->bindValue('user_id', $user_id);
-                $statement->bindValue('status', UserStatusType::WEBMASTER);
+                $statement->bindValue('status', UserStatusType::WEBMASTER->value);
                 $statement->bindValue('nb_image_page', 15);
-                $statement->bindValue('language', $request->query->get('language'));
+                $statement->bindValue('language', $language);
                 $statement->bindValue('expand', 0);
                 $statement->bindValue('show_nb_comments', 0);
                 $statement->bindValue('show_nb_hits', 0);
                 $statement->bindValue('recent_period', 7);
                 $statement->bindValue('theme', $this->defaultTheme);
                 $statement->bindValue('enabled_high', 1);
-                $statement->bindValue('level', 10); // @FIX: find a way to only inject that param instead of conf ; max($this->conf['available_permission_levels']);
-                $statement->bindValue('registration_date', $now->format('Y-m-d H:m:i'));
+                $statement->bindValue('level', UserPrivacyLevelType::ADMINS->value);
+                $statement->bindValue('registration_date', $now->format('Y-m-d H:i:s'));
                 $statement->executeQuery();
 
                 $statement = $conn->prepare($raw_query_user);
@@ -401,17 +402,17 @@ class InstallController extends AbstractController
 
                 $statement = $conn->prepare($raw_query_user_infos);
                 $statement->bindValue('user_id', $user_id);
-                $statement->bindValue('status', UserStatusType::GUEST);
+                $statement->bindValue('status', UserStatusType::GUEST->value);
                 $statement->bindValue('nb_image_page', 15);
-                $statement->bindValue('language', $request->query->get('language'));
+                $statement->bindValue('language', $language);
                 $statement->bindValue('expand', 0);
                 $statement->bindValue('show_nb_comments', 0);
                 $statement->bindValue('show_nb_hits', 0);
                 $statement->bindValue('recent_period', 7);
                 $statement->bindValue('theme', $this->defaultTheme);
                 $statement->bindValue('enabled_high', 1);
-                $statement->bindValue('level', 0);
-                $statement->bindValue('registration_date', $now->format('Y-m-d H:m:i'));
+                $statement->bindValue('level', UserPrivacyLevelType::DEFAULT->value);
+                $statement->bindValue('registration_date', $now->format('Y-m-d H:i:s'));
                 $statement->executeQuery();
 
                 try {

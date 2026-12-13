@@ -134,8 +134,18 @@ class InstallCommand extends Command
         if (!empty($_SERVER['DATABASE_URL'])) {
             $this->db_params['dsn'] = $_SERVER['DATABASE_URL'];
             $this->db_params['db_prefix'] = $input->getOption('db_prefix') ?: $this->prefix;
-        } elseif (!$io->askQuestion(new ConfirmationQuestion('Install Phyxo using these settings?', true))) {
-            return Command::SUCCESS;
+        } else {
+            $this->db_params = $this->getDbParamsFromInput($input);
+            $errors = $this->validateDbParams($this->db_params);
+            if ($errors !== []) {
+                $io->error($errors);
+
+                return Command::INVALID;
+            }
+
+            if (!$io->askQuestion(new ConfirmationQuestion('Install Phyxo using these settings?', true))) {
+                return Command::SUCCESS;
+            }
         }
 
         try {
@@ -156,7 +166,7 @@ class InstallCommand extends Command
 
             $command->run(new ArrayInput($arguments), $output);
         } catch (Exception $exception) {
-            $io->error($exception->getMessage());
+            $io->error($this->phyxoInstaller->getDatabaseErrorMessage($exception, $this->db_params));
 
             return Command::FAILURE;
         }
@@ -169,6 +179,60 @@ class InstallCommand extends Command
         ]);
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getDbParamsFromInput(InputInterface $input): array
+    {
+        $option = function (string $name) use ($input): string {
+            $value = $input->getOption($name);
+
+            return is_string($value) ? $value : '';
+        };
+
+        $db_params = [
+            'db_layer' => $option('db_layer'),
+            'db_host' => $option('db_host') ?: 'localhost',
+            'db_user' => $option('db_user'),
+            'db_password' => $option('db_password'),
+            'db_name' => $option('db_name'),
+            'db_prefix' => $option('db_prefix') ?: $this->prefix,
+        ];
+
+        if ($db_params['db_layer'] === 'sqlite') {
+            $db_params['db_host'] = '';
+        }
+
+        return $db_params;
+    }
+
+    /**
+     * @param array<string, string> $db_params
+     *
+     * @return list<string>
+     */
+    private function validateDbParams(array $db_params): array
+    {
+        $errors = [];
+        $dbengines = $this->phyxoInstaller->availableEngines();
+
+        if ($db_params['db_layer'] === '') {
+            $errors[] = sprintf('Option --db_layer is mandatory (one of: %s).', implode(', ', array_keys($dbengines)));
+        } elseif (!isset($dbengines[$db_params['db_layer']])) {
+            $errors[] = sprintf('Unsupported database type "%s" (one of: %s).', $db_params['db_layer'], implode(', ', array_keys($dbengines)));
+        }
+
+        if ($db_params['db_layer'] !== 'sqlite' && $db_params['db_user'] === '') {
+            $errors[] = 'Option --db_user is mandatory.';
+        }
+
+        if ($db_params['db_name'] === '') {
+            $errors[] = 'Option --db_name is mandatory.';
+        }
+
+        return $errors;
     }
 
     protected function writeInfo(SymfonyStyle $io, string $message): void

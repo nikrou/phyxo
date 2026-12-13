@@ -81,8 +81,8 @@ config: clean ## prepare environment for building archive
 	$(DIST)/$(APP_NAME)/var/cache/prod/.gitkeep $(DIST)/$(APP_NAME)/var/cache/install/prod/.gitkeep $(DIST)/$(APP_NAME)/var/log/.gitkeep
 
 	find $(DIST) -name '*~' -exec rm \{\} \;
-	find $(DIST) -name '.env.local*' -o -name '.env.*.local' -exec rm \{\} \;
-	echo 'APP_ENV=prod' > $(DIST)/$(APP_NAME)/.env.local
+	find $(DIST) \( -name '.env.local*' -o -name '.env.*.local' \) -exec rm \{\} \;
+	sed -i -e 's/^APP_ENV=.*/APP_ENV=prod/' $(DIST)/$(APP_NAME)/.env
 
 	rm -fr $(DIST)/$(APP_NAME)/vendor/symfony/phpunit-bridge
 	find ./$(DIST)/ -type d -name '.git' | xargs -r rm -rf

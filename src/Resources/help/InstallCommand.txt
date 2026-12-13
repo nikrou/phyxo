@@ -1,3 +1,7 @@
 The <info>%command.name%</info> command help you to install the application.
 It helps you install Phyxo, configure database (database type, database host, database user, ...).
 It uses DATABASE_URL environment variable if it exists.
+
+Without DATABASE_URL, database settings can be given as options, for example to install without any question:
+
+  <info>php %command.full_name% --no-interaction --db_layer=mysql --db_host=localhost --db_user=phyxo --db_password=secret --db_name=phyxo --db_prefix=phyxo_</info>

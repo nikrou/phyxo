@@ -14,6 +14,8 @@ namespace App\Install;
 use DateTime;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\TableExistsException;
 use Exception;
 use PDO;
 use Phyxo\Functions\Utils;
@@ -21,6 +23,7 @@ use Phyxo\Language\Languages;
 use Phyxo\Upgrade;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Throwable;
 
 class PhyxoInstaller
 {
@@ -65,6 +68,41 @@ class PhyxoInstaller
             array_filter($this->dblayers, fn ($dblayer): bool => (isset($dblayer['function_available']) && function_exists($dblayer['function_available']))
             || (isset($dblayer['class_available']) && class_exists($dblayer['class_available'])))
         );
+    }
+
+    /**
+     * @param array<string, mixed> $db_params
+     */
+    public function getDatabaseErrorMessage(Throwable $exception, array $db_params): string
+    {
+        if (!$exception instanceof DriverException) {
+            return $exception->getMessage();
+        }
+
+        $param = fn (string $name): string => is_scalar($db_params[$name] ?? null) ? (string) $db_params[$name] : '';
+        $parameters = [
+            'host' => $param('db_host'),
+            'user' => $param('db_user'),
+            'database' => $param('db_name'),
+            'prefix' => $param('db_prefix'),
+        ];
+        $code = $exception->getCode();
+        $sqlState = $exception->getSQLState();
+
+        $message = match (true) {
+            $exception instanceof TableExistsException => 'Tables prefixed with "{prefix}" already exist in database "{database}". Choose another prefix or empty the database.',
+            in_array($code, [1045, 1698], true) || in_array($sqlState, ['28000', '28P01'], true) => 'Access denied for user "{user}". Check the user name and the password.',
+            $code === 1044 || $sqlState === '42501' => 'User "{user}" is not allowed to access database "{database}".',
+            $code === 1049 || $sqlState === '3D000' => 'Database "{database}" does not exist. It must be created before installing Phyxo.',
+            in_array($code, [2002, 2005, 2006], true) => 'Cannot connect to database server "{host}". Check the host name and that the server is running.',
+            default => null,
+        };
+
+        if ($message === null) {
+            return $this->translator->trans('Database error: {message}', ['message' => $exception->getMessage()], 'install');
+        }
+
+        return $this->translator->trans($message, $parameters, 'install');
     }
 
     /**

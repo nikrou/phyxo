@@ -51,5 +51,11 @@ return array (
   'Choose language' => 'Choose language',
   'Verify requirements' => 'Verify requirements',
   'Install database' => 'Install database',
-  'Installation completed' => 'Installation completed'
+  'Installation completed' => 'Installation completed',
+  'Tables prefixed with "{prefix}" already exist in database "{database}". Choose another prefix or empty the database.' => 'Tables prefixed with "{prefix}" already exist in database "{database}". Choose another prefix or empty the database.',
+  'Access denied for user "{user}". Check the user name and the password.' => 'Access denied for user "{user}". Check the user name and the password.',
+  'User "{user}" is not allowed to access database "{database}".' => 'User "{user}" is not allowed to access database "{database}".',
+  'Database "{database}" does not exist. It must be created before installing Phyxo.' => 'Database "{database}" does not exist. It must be created before installing Phyxo.',
+  'Cannot connect to database server "{host}". Check the host name and that the server is running.' => 'Cannot connect to database server "{host}". Check the host name and that the server is running.',
+  'Database error: {message}' => 'Database error: {message}',
 );
