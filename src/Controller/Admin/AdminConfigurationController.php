@@ -164,7 +164,7 @@ class AdminConfigurationController extends AbstractController
         return $this->render('configuration_' . $section . '.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/configuration/sizes/restore', 'admin_configuration_size_restore')]
+    #[Route('/admin/configuration/sizes/restore', 'admin_configuration_sizes_restore')]
     public function sizeRestore(ImageStandardParams $image_std_params, Conf $conf, TranslatorInterface $translator, DerivativeService $derivativeService): Response
     {
         $image_std_params->setAndSave($image_std_params->getDefaultSizes());

@@ -1,3 +1,5 @@
+# Phyxo 6.0.0 - YYYY-MM-DD
+
 # Phyxo 5.0.0 - 2026-12-13
 
 - Ignore album with no representative picture
