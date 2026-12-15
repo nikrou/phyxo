@@ -72,6 +72,11 @@ services:
   # add more service definitions when explicit configuration is needed
   # please note that last definitions always *replace* previous ones
 
+  # gives the table prefix to the migrations run by the doctrine:migrations:* commands
+  App\Doctrine\Migrations\PrefixedMigrationFactory:
+    decorates: doctrine.migrations.migrations_factory
+    arguments: ['@.inner', '%env(DATABASE_PREFIX)%']
+
   kernel.listener.prefix:
     class: App\EventSubscriber\TablePrefixSubscriber
     tags:
@@ -93,8 +98,6 @@ services:
         arguments: ['%default_config_file%', '%user_config_file%']
 
   Phyxo\Image\ImageStandardParams: ~
-
-  Phyxo\Upgrade: ~
 
   Phyxo\MenuBar: ~
 

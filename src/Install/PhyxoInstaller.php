@@ -11,16 +11,13 @@
 
 namespace App\Install;
 
-use DateTime;
+use App\Doctrine\Migrations\DatabaseMigrator;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableExistsException;
 use Exception;
-use PDO;
-use Phyxo\Functions\Utils;
 use Phyxo\Language\Languages;
-use Phyxo\Upgrade;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
@@ -153,16 +150,13 @@ class PhyxoInstaller
 
         $conn = DriverManager::getConnection($connectionParams, $config);
 
-        // tables creation, based on phyxo_structure.sql
-        $structure_queries = $this->getQueriesFromFile(
-            $db_params['db_layer'],
-            $this->rootProjectDir . '/install/phyxo_structure-' . $db_params['db_layer'] . '.sql',
-            $this->prefix,
-            $db_params['db_prefix']
-        );
-        foreach ($structure_queries as $query) {
-            $conn->executeQuery($query);
+        // tables creation, by the migrations: not over an existing installation, which they would take for one to upgrade
+        $db_prefix = (string) $db_params['db_prefix'];
+        if ($conn->createSchemaManager()->tablesExist([$db_prefix . 'config'])) {
+            throw new Exception($this->translator->trans('Tables prefixed with "{prefix}" already exist in database "{database}". Choose another prefix or empty the database.', ['prefix' => $db_prefix, 'database' => (string) $db_params['db_name']], 'install'));
         }
+
+        new DatabaseMigrator($conn, $db_prefix, $this->rootProjectDir)->migrate();
 
         // We fill the tables with basic informations
         $config_queries = $this->getQueriesFromFile(
@@ -186,9 +180,10 @@ class PhyxoInstaller
         $statement->bindValue('comment', 'a secret key specific to the gallery for internal use');
         $statement->executeStatement();
 
+        // version of the code whose migrations were applied, see SchemaUpgradeSubscriber
         $statement->bindValue('param', 'phyxo_db_version');
         $statement->bindValue('type', 'string');
-        $statement->bindValue('value', Utils::getBranchFromVersion($this->phyxoVersion));
+        $statement->bindValue('value', $this->phyxoVersion);
         $statement->bindValue('comment', '');
         $statement->executeStatement();
 
@@ -228,32 +223,17 @@ class PhyxoInstaller
         $statement->bindValue('name', $this->defaultTheme);
         $statement->executeStatement();
 
-        // Available upgrades must be ignored after a fresh installation.
-        // To make Phyxo avoid upgrading, we must tell it upgrades have already been made.
-        $raw_query = 'INSERT INTO phyxo_upgrade (id, applied, description) VALUES(:id, :applied, :description)';
-        $raw_query = str_replace($this->prefix, $db_params['db_prefix'], $raw_query);
-
-        $statement = $conn->prepare($raw_query);
-        $now = new DateTime();
-
-        foreach (Upgrade::getAvailableUpgradeIds($this->rootProjectDir) as $upgrade_id) {
-            $statement->bindValue('id', $upgrade_id);
-            $statement->bindValue('applied', $now->format('Y-m-d H:i:s'));
-            $statement->bindValue('description', 'upgrade included in installation');
-            $statement->executeStatement();
-        }
-
         $file_content = "\n";
         if ($db_params['db_layer'] !== 'sqlite') {
             $file_content .= sprintf(
-                'DATABASE_URL=%s://%s:%s@%s/%s?serverVersion=%d' . "\n",
+                'DATABASE_URL=%s://%s:%s@%s/%s?serverVersion=%s' . "\n",
                 $db_params['db_layer'],
                 $db_params['db_user'],
                 urlencode((string) $db_params['db_password']),
                 $db_params['db_host'],
                 $db_params['db_name'],
-                /* @phpstan-ignore-next-line */
-                $conn->getNativeConnection()->getAttribute(PDO::ATTR_SERVER_VERSION)
+                // the full version: DBAL needs "MariaDB" in it to pick the MariaDB platform
+                urlencode($conn->getServerVersion())
             );
         } else {
             $file_content .= sprintf('DATABASE_URL="sqlite:///%s/db/%s"' . "\n", $this->rootProjectDir, $db_params['db_name']);

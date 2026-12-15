@@ -1,0 +1,286 @@
+<?php
+/*
+ * This file is part of Phyxo package
+ *
+ * Copyright(c) Nicolas Roudaire  https://www.phyxo.net/
+ * Licensed under the GPL version 2.0 license.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\Tests\Doctrine\Migrations;
+
+use App\Doctrine\Migrations\DatabaseMigrator;
+use App\Migrations\Version20261215000001;
+use App\Migrations\Version20261215000002;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\Migrations\MigratorConfiguration;
+use Doctrine\Migrations\Version\Direction;
+use Doctrine\Migrations\Version\Version;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use LogicException;
+use Psr\Log\NullLogger;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+
+/**
+ * Migrations create the schema of a new installation and upgrade an existing one, whatever the table prefix.
+ *
+ * Tables are created in the test database with their own prefixes, apart from the tables of the other tests.
+ */
+class DatabaseMigratorTest extends KernelTestCase
+{
+    private const string NEW_INSTALL = 'mig_';
+    private const string OLD_INSTALL = 'old_';
+    private const string DROP_UPGRADE_TABLE = Version20261215000001::class;
+    private const string PREFIX_FOREIGN_KEYS = Version20261215000002::class;
+
+    private Connection $connection;
+    private string $rootProjectDir;
+
+    protected function setUp(): void
+    {
+        /** @var Connection $connection */
+        $connection = static::getContainer()->get(Connection::class);
+        $this->connection = $connection;
+        $rootProjectDir = static::getContainer()->getParameter('root_project_dir');
+        $this->assertIsString($rootProjectDir);
+        $this->rootProjectDir = $rootProjectDir;
+
+        $this->dropTables(self::NEW_INSTALL);
+        $this->dropTables(self::OLD_INSTALL);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->dropTables(self::NEW_INSTALL);
+        $this->dropTables(self::OLD_INSTALL);
+
+        parent::tearDown();
+    }
+
+    public function testNewInstallation(): void
+    {
+        $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
+
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS], $applied);
+        $tables = $this->getTableNames(self::NEW_INSTALL);
+        $this->assertContains('config', $tables);
+        $this->assertContains('images', $tables);
+        $this->assertContains('migration_versions', $tables);
+        $this->assertNotContains('upgrade', $tables);
+
+        // names of foreign keys are unique in a whole MySQL database: they carry the prefix of the installation
+        foreach (array_keys($this->getForeignKeys(self::NEW_INSTALL)) as $name) {
+            $this->assertStringStartsWith(self::NEW_INSTALL . 'fk_', $name);
+        }
+
+        // nothing left to apply
+        $this->assertSame([], $this->createMigrator(self::NEW_INSTALL)->migrate());
+    }
+
+    public function testSchemaMatchesEntities(): void
+    {
+        $this->createMigrator(self::NEW_INSTALL)->migrate();
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entitiesSchema = new SchemaTool($entityManager)->getSchemaFromMetadata($entityManager->getMetadataFactory()->getAllMetadata());
+
+        // the entities of the test kernel use the "phyxo_" prefix
+        $expected = [];
+        foreach ($entitiesSchema->getTables() as $table) {
+            $expected[$this->unprefix($this->getName($table), 'phyxo_')] = $this->getColumnNames($table->getColumns());
+        }
+
+        ksort($expected);
+
+        $migrated = [];
+        $schemaManager = $this->connection->createSchemaManager();
+        foreach ($this->getTableNames(self::NEW_INSTALL) as $name) {
+            if ($name !== 'migration_versions') {
+                $migrated[$name] = $this->getColumnNames($schemaManager->introspectTableColumnsByUnquotedName(self::NEW_INSTALL . $name));
+            }
+        }
+
+        ksort($migrated);
+
+        $this->assertSame($expected, $migrated, 'The migrations must create the tables and columns of the entities.');
+    }
+
+    public function testExistingInstallationOfPhyxo50(): void
+    {
+        // an installation of Phyxo 5.0: the baseline schema, but no migration recorded
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => 'gallery_title', 'type' => 'string', 'value' => 'My gallery']);
+
+        $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        // the baseline is recognized, not run again: its tables already exist
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS], $applied);
+        $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
+        $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
+        $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
+
+        // data are kept
+        $this->assertSame('My gallery', $this->connection->fetchOne(sprintf('SELECT value FROM %sconfig WHERE param = ?', self::OLD_INSTALL), ['gallery_title']));
+    }
+
+    public function testLegacyForeignKeysArePrefixed(): void
+    {
+        if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            $this->markTestSkipped('Only the MySQL schema has foreign keys.');
+        }
+
+        // an installation made before 5.0.0, whose foreign keys have the names generated by Doctrine (FK_<hash>);
+        // FK_OLD_<hash> here, FK_<hash> being the names of the foreign keys of the tables of the other tests
+        $this->installBaseline(self::OLD_INSTALL);
+        $platform = $this->connection->getDatabasePlatform();
+        $expected = [];
+        foreach ($this->getForeignKeys(self::OLD_INSTALL) as $name => [$table, $foreignKey]) {
+            $hash = substr($name, strlen(self::OLD_INSTALL . 'fk_'));
+            $this->connection->executeStatement($platform->getDropForeignKeySQL($name, $table));
+            $this->connection->executeStatement($platform->getCreateForeignKeySQL($foreignKey->edit()->setUnquotedName('FK_OLD_' . $hash)->create(), $table));
+            $expected[] = self::OLD_INSTALL . 'fk_OLD_' . $hash;
+        }
+
+        $this->assertNotEmpty($expected);
+
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS], $this->createMigrator(self::OLD_INSTALL)->migrate());
+
+        $foreignKeys = $this->getForeignKeys(self::OLD_INSTALL);
+        $names = array_keys($foreignKeys);
+        sort($names);
+        sort($expected);
+        $this->assertSame($expected, $names);
+
+        // a foreign key is created again with the same definition
+        [$table, $foreignKey] = $foreignKeys[self::OLD_INSTALL . 'fk_OLD_C7AC9FB4FE54D947'];
+        $this->assertSame(self::OLD_INSTALL . 'user_group', $table);
+        $this->assertSame(ReferentialAction::CASCADE, $foreignKey->getOnDeleteAction());
+        $this->assertSame(self::OLD_INSTALL . 'groups', $foreignKey->getReferencedTableName()->getUnqualifiedName()->getValue());
+    }
+
+    public function testMigrationNeedsPrefix(): void
+    {
+        $migration = new Version20261215000001($this->connection, new NullLogger());
+
+        $this->expectException(LogicException::class);
+        $migration->up($this->connection->createSchemaManager()->introspectSchema());
+    }
+
+    private function createMigrator(string $prefix): DatabaseMigrator
+    {
+        return new DatabaseMigrator($this->connection, $prefix, $this->rootProjectDir);
+    }
+
+    /**
+     * Runs the baseline only: the schema of Phyxo 5.0.0.
+     */
+    private function installBaseline(string $prefix): void
+    {
+        $dependencyFactory = $this->createMigrator($prefix)->createDependencyFactory();
+        $dependencyFactory->getMetadataStorage()->ensureInitialized();
+        $plan = $dependencyFactory->getMigrationPlanCalculator()->getPlanForVersions([new Version(DatabaseMigrator::BASELINE)], Direction::UP);
+        $dependencyFactory->getMigrator()->migrate($plan, new MigratorConfiguration());
+    }
+
+    /**
+     * Foreign keys of the tables with the given prefix, by name.
+     *
+     * @return array<string, array{string, ForeignKeyConstraint}> the table and the foreign key
+     */
+    private function getForeignKeys(string $prefix): array
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        $foreignKeys = [];
+        foreach ($this->getTableNames($prefix) as $name) {
+            foreach ($schemaManager->introspectTableForeignKeyConstraintsByUnquotedName($prefix . $name) as $foreignKey) {
+                $foreignKeyName = $foreignKey->getObjectName()?->getIdentifier()->getValue();
+                $this->assertNotNull($foreignKeyName);
+                $foreignKeys[$foreignKeyName] = [$prefix . $name, $foreignKey];
+            }
+        }
+
+        return $foreignKeys;
+    }
+
+    /**
+     * Names of the tables with the given prefix, without the prefix.
+     *
+     * @return list<string>
+     */
+    private function getTableNames(string $prefix): array
+    {
+        $names = [];
+        foreach ($this->connection->createSchemaManager()->introspectTableNames() as $name) {
+            $value = strtolower($name->getUnqualifiedName()->getValue());
+            if (str_starts_with($value, $prefix)) {
+                $names[] = $this->unprefix($value, $prefix);
+            }
+        }
+
+        sort($names);
+
+        return $names;
+    }
+
+    /**
+     * @param array<Column> $columns
+     *
+     * @return list<string>
+     */
+    private function getColumnNames(array $columns): array
+    {
+        $names = array_map(static fn (Column $column): string => strtolower($column->getObjectName()->getIdentifier()->getValue()), array_values($columns));
+        sort($names);
+
+        return $names;
+    }
+
+    private function getName(Table $table): string
+    {
+        return strtolower($table->getObjectName()->getUnqualifiedName()->getValue());
+    }
+
+    private function unprefix(string $name, string $prefix): string
+    {
+        return str_starts_with($name, $prefix) ? substr($name, strlen($prefix)) : $name;
+    }
+
+    private function dropTables(string $prefix): void
+    {
+        $platform = $this->connection->getDatabasePlatform();
+        $tables = array_map(static fn (string $name): string => $prefix . $name, $this->getTableNames($prefix));
+
+        if ($platform instanceof AbstractMySQLPlatform) {
+            $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 0');
+        }
+
+        foreach ($tables as $table) {
+            $sql = $platform->getDropTableSQL($table);
+            $this->connection->executeStatement($platform instanceof PostgreSQLPlatform ? $sql . ' CASCADE' : $sql);
+        }
+
+        if ($platform instanceof AbstractMySQLPlatform) {
+            $this->connection->executeStatement('SET FOREIGN_KEY_CHECKS = 1');
+        }
+
+        if ($platform instanceof PostgreSQLPlatform) {
+            foreach ($this->connection->createSchemaManager()->introspectSequences() as $sequence) {
+                $name = $sequence->getObjectName()->getUnqualifiedName()->getValue();
+                if (str_starts_with(strtolower($name), $prefix)) {
+                    $this->connection->executeStatement($platform->getDropSequenceSQL($name));
+                }
+            }
+        }
+    }
+}

@@ -12,9 +12,9 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
+use App\Doctrine\Migrations\DatabaseMigrator;
 use App\Repository\PluginRepository;
 use App\Repository\ThemeRepository;
-use App\Repository\UpgradeRepository;
 use App\Repository\UserInfosRepository;
 use Exception;
 use LogicException;
@@ -66,7 +66,7 @@ class AdminUpdateController extends AbstractController
         TranslatorInterface $translator,
         PluginRepository $pluginRepository,
         ThemeRepository $themeRepository,
-        UpgradeRepository $upgradeRepository,
+        DatabaseMigrator $databaseMigrator,
         UserInfosRepository $userInfosRepository,
         TokenStorageInterface $tokenStorage,
         Plugins $plugins,
@@ -173,6 +173,7 @@ class AdminUpdateController extends AbstractController
 
                 try {
                     $updater->upgrade($zip);
+                    $databaseMigrator->migrate();
                     $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);
                     $userMapper->invalidateUserCache(true);
 
@@ -204,6 +205,8 @@ class AdminUpdateController extends AbstractController
 
                 try {
                     $updater->upgrade($zip);
+                    // first, so that the following queries run on the new schema
+                    $databaseMigrator->migrate();
 
                     $pluginRepository->deactivateNonStandardPlugins();
                     $themes_deactivated = [];
@@ -216,42 +219,6 @@ class AdminUpdateController extends AbstractController
                     // if the default theme has just been deactivated, let's set another core theme as default
                     if (in_array($userMapper->getDefaultTheme(), array_keys($themes_deactivated))) {
                         $userInfosRepository->updateFieldForUsers('theme', $userMapper->getDefaultTheme(), [$userMapper->getDefaultUser()->getId()]);
-                    }
-
-                    // @TODO : schema upgrade will be done with DoctrineMigrations
-                    // $tables = $em->getConnection()->db_get_tables($em->getConnection()->getPrefix());
-                    // $columns_of = $em->getConnection()->db_get_columns_of($tables);
-
-                    $applied_upgrades = [];
-                    foreach ($upgradeRepository->findAll() as $upgrade) {
-                        $applied_upgrades[] = $upgrade->getId();
-                    }
-
-                    if (!in_array(142, $applied_upgrades)) {
-                        $current_release = '1.0.0';
-                    } elseif (!in_array(144, $applied_upgrades)) {
-                        $current_release = '1.1.0';
-                    } elseif (!in_array(145, $applied_upgrades)) {
-                        $current_release = '1.2.0';
-                    // } elseif (in_array('validated', $columns_of[$em->getConnection()->getPrefix() . 'tags'])) {
-                    //     $current_release = '1.3.0';
-                    } elseif (!in_array(146, $applied_upgrades)) {
-                        $current_release = '1.5.0';
-                    } elseif (!in_array(147, $applied_upgrades)) {
-                        $current_release = '1.6.0';
-                    } elseif (!in_array(148, $applied_upgrades)) {
-                        $current_release = '1.8.0';
-                    } elseif (!in_array(149, $applied_upgrades)) {
-                        $current_release = '1.9.0';
-                    } else {
-                        $current_release = '2.0.0';
-                    }
-
-                    $upgrade_file = $this->getStringParameter($params, 'kernel.project_dir') . '/install/upgrade_' . $current_release . '.php';
-                    if (is_readable($upgrade_file)) {
-                        ob_start();
-                        include $upgrade_file;
-                        ob_end_clean();
                     }
 
                     $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);

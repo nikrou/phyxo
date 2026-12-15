@@ -15,13 +15,13 @@ use App\DataMapper\AlbumMapper;
 use App\DataMapper\RateMapper;
 use App\DataMapper\TagMapper;
 use App\DataMapper\UserMapper;
+use App\Doctrine\Migrations\DatabaseMigrator;
 use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
 use App\Repository\HistoryRepository;
 use App\Repository\HistorySummaryRepository;
 use App\Repository\ImageRepository;
 use App\Repository\SearchRepository;
-use App\Repository\UpgradeRepository;
 use App\Repository\UserFeedRepository;
 use App\Services\DerivativeService;
 use Exception;
@@ -51,7 +51,7 @@ class AdminMaintenanceController extends AbstractController
         '/admin/maintenace/{action}',
         name: 'admin_maintenance',
         defaults: ['action' => null],
-        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_summary|feeds|database|search|obsolete']
+        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_detail|history_summary|feeds|database|search|obsolete|derivatives']
     )]
     public function index(
         Request $request,
@@ -68,7 +68,7 @@ class AdminMaintenanceController extends AbstractController
         SearchRepository $searchRepository,
         UserFeedRepository $userFeedRepository,
         AlbumMapper $albumMapper,
-        UpgradeRepository $upgradeRepository,
+        DatabaseMigrator $databaseMigrator,
         ?string $action,
     ): Response {
         $purge_urls = [];
@@ -145,39 +145,8 @@ class AdminMaintenanceController extends AbstractController
 
                 return $this->redirectToRoute('admin_maintenance');
             case 'database':
-                $applied_upgrades = [];
-                foreach ($upgradeRepository->findAll() as $upgrade) {
-                    $applied_upgrades[] = $upgrade->getId();
-                }
-
-                if (!in_array(142, $applied_upgrades)) {
-                    $current_release = '1.0.0';
-                } elseif (!in_array(144, $applied_upgrades)) {
-                    $current_release = '1.1.0';
-                } elseif (!in_array(145, $applied_upgrades)) {
-                    $current_release = '1.2.0';
-                // } elseif (in_array('validated', $columns_of[$em->getConnection()->getPrefix() . 'tags'])) {
-                //     $current_release = '1.3.0';
-                } elseif (!in_array(146, $applied_upgrades)) {
-                    $current_release = '1.5.0';
-                } elseif (!in_array(147, $applied_upgrades)) {
-                    $current_release = '1.6.0';
-                } elseif (!in_array(148, $applied_upgrades)) {
-                    $current_release = '1.8.0';
-                } elseif (!in_array(149, $applied_upgrades)) {
-                    $current_release = '1.9.0';
-                } else {
-                    $current_release = '2.0.0';
-                }
-
-                $project_dir = $params->get('kernel.project_dir');
-                assert(is_string($project_dir));
-                $upgrade_file = $project_dir . '/install/upgrade_' . $current_release . '.php';
-                if (is_readable($upgrade_file)) {
-                    // ob_start();
-                    include $upgrade_file;
-                    // ob_end_clean();
-                }
+                // applies the migrations not applied yet, if any
+                $databaseMigrator->migrate();
 
                 return $this->redirectToRoute('admin_maintenance');
             case 'search':

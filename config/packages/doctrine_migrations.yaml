@@ -1,8 +1,11 @@
 doctrine_migrations:
-    enable_service_migrations: true
+    # migrations are not services: PrefixedMigrationFactory gives them the table prefix
+    enable_service_migrations: false
     migrations_paths:
         'App\Migrations': '%kernel.project_dir%/src/Migrations'
     enable_profiler: false
+    # new migrations extend AbstractPhyxoMigration (doctrine:migrations:generate and diff)
+    custom_template: '%kernel.project_dir%/src/Doctrine/Migrations/migration.tpl'
 
     storage:
       table_storage:

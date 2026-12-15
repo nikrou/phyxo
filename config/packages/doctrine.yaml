@@ -23,6 +23,8 @@ doctrine:
 
     validate_xml_mapping: true
     naming_strategy: doctrine.orm.naming_strategy.underscore
+    # schema generation (doctrine:schema:*, SchemaTool) through the DBAL schema editors, the only way in ORM 4
+    use_schema_editor_api: true
     identity_generation_preferences:
       Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
     auto_mapping: true
