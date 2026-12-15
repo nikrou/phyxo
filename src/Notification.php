@@ -22,6 +22,7 @@ use App\Entity\UserInfos;
 use App\Entity\UserMailNotification;
 use App\Enum\ImageSizeType;
 use App\Repository\CommentRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\UserInfosRepository;
 use App\Repository\UserMailNotificationRepository;
 use DateTime;
@@ -77,7 +78,7 @@ class Notification
      */
     public function nb_new_comments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->commentRepository->getNewComments($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end, $count_only = true);
+        return $this->commentRepository->getNewComments(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
     }
 
     /**
@@ -87,7 +88,7 @@ class Notification
      */
     public function new_comments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
     {
-        return $this->commentRepository->getNewComments($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end);
+        return $this->commentRepository->getNewComments(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
     }
 
     /**
@@ -103,7 +104,7 @@ class Notification
      */
     public function nb_new_elements(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->imageMapper->getRepository()->getNewElements($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end, $count_only = true);
+        return $this->imageMapper->getRepository()->getNewElements(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
     }
 
     /**
@@ -113,7 +114,7 @@ class Notification
      */
     public function new_elements(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
     {
-        return $this->imageMapper->getRepository()->getNewElements($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end);
+        return $this->imageMapper->getRepository()->getNewElements(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
     }
 
     /**
@@ -121,7 +122,7 @@ class Notification
      */
     public function nb_updated_albums(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->imageMapper->getRepository()->getUpdatedAlbums($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end, $count_only = true);
+        return $this->imageMapper->getRepository()->getUpdatedAlbums(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
     }
 
     /**
@@ -131,7 +132,7 @@ class Notification
      */
     public function updated_albums(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array|int
     {
-        return $this->imageMapper->getRepository()->getUpdatedAlbums($this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums(), $start, $end);
+        return $this->imageMapper->getRepository()->getUpdatedAlbums(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
     }
 
     /**
@@ -265,12 +266,12 @@ class Notification
      */
     public function get_recent_post_dates(int $max_dates, int $max_elements, int $max_cats): array
     {
-        $dates = $this->imageMapper->getRepository()->getRecentPostedImages($max_dates, $this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums());
+        $dates = $this->imageMapper->getRepository()->getRecentPostedImages($max_dates, VisibleImageCriteria::forUser($this->userMapper->getUser()));
         $counter = count($dates);
 
         for ($i = 0; $i < $counter; $i++) {
             if ($max_elements > 0) {
-                $ids = $this->imageMapper->getRepository()->findRandomImages($max_elements, $this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums());
+                $ids = $this->imageMapper->getRepository()->findRandomImages($max_elements, VisibleImageCriteria::forUser($this->userMapper->getUser()));
                 $elements = [];
                 foreach ($this->imageMapper->getRepository()->findBy(['id' => $ids]) as $image) {
                     $elements[] = $image;
@@ -279,7 +280,7 @@ class Notification
             }
 
             if ($max_cats > 0) { // get some albums ...
-                $recentImages = $this->imageMapper->getRepository()->getRecentImages($max_cats, $dates[$i]['date_available'], $this->userMapper->getUser()->getUserInfos()->getForbiddenAlbums());
+                $recentImages = $this->imageMapper->getRepository()->getRecentImages($max_cats, $dates[$i]['date_available'], VisibleImageCriteria::forUser($this->userMapper->getUser()));
                 if ($recentImages !== []) {
                     $dates[$i]['albums'] = $recentImages;
                 }

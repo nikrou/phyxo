@@ -13,6 +13,7 @@ namespace App\DataMapper;
 
 use App\Entity\User;
 use App\Repository\AlbumRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use InvalidArgumentException;
 
 class SearchMapper
@@ -63,7 +64,7 @@ class SearchMapper
             }
 
             foreach ($this->imageMapper->getRepository()->getImageIdsForTags(
-                $user->getUserInfos()->getForbiddenAlbums(),
+                VisibleImageCriteria::forUser($user),
                 $tag_words,
                 $tag_mode
             ) as $image) {
@@ -83,7 +84,7 @@ class SearchMapper
             );
         }
 
-        foreach ($this->imageMapper->getRepository()->searchImages($rules, $user->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($this->imageMapper->getRepository()->searchImages($rules, VisibleImageCriteria::forUser($user)) as $image) {
             $items[] = $image->getId();
         }
 
@@ -108,7 +109,7 @@ class SearchMapper
     {
         $items = [];
 
-        foreach ($this->imageMapper->getRepository()->qSearchImages($q, $user->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($this->imageMapper->getRepository()->qSearchImages($q, VisibleImageCriteria::forUser($user)) as $image) {
             $items[] = $image->getId();
         }
 

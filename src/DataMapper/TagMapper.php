@@ -17,6 +17,7 @@ use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
 use App\Metadata;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageRepository;
 use App\Repository\ImageTagRepository;
 use App\Repository\TagRepository;
@@ -120,7 +121,7 @@ class TagMapper
     public function getAvailableTags(User $user): array
     {
         $tags = [];
-        $available_tags = $this->imageTagRepository->getAvailableTags($user->getId(), $user->getUserInfos()->getForbiddenAlbums(), $this->conf['show_pending_added_tags'] ?? false);
+        $available_tags = $this->imageTagRepository->getAvailableTags($user->getId(), VisibleImageCriteria::forUser($user), $this->conf['show_pending_added_tags'] ?? false);
         foreach ($available_tags as $row) {
             $tag = $row[0]->getTag();
             if (isset($tags[$tag->getId()])) {

@@ -13,6 +13,7 @@ namespace App\Repository;
 
 use App\Entity\Image;
 use App\Enum\UserPrivacyLevelType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use DateInterval;
 use DateTime;
 use DateTimeInterface;
@@ -123,31 +124,24 @@ class ImageRepository extends ServiceEntityRepository
         $qb->where('i.level > :level');
         $qb->setParameter('level', $level);
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        new VisibleImageCriteria(array_values($forbidden_albums), $level)->addForbiddenAlbumsCondition($qb, 'ia.album');
 
         return $qb->getQuery()->getResult();
     }
 
     /**
-     * @param int[]                     $forbidden_albums
      * @param array<array<int, string>> $sorts
      *
      * @return Image[]
      */
-    public function findMostVisited(array $forbidden_albums = [], array $sorts = [], ?int $limit = null)
+    public function findMostVisited(VisibleImageCriteria $access, array $sorts = [], ?int $limit = null)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where('i.hit > 0');
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        // no join on the albums, so that the limit applies to images, not to (image, album) rows
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere('i.hit > 0');
 
         foreach ($sorts as $order_by) {
-            $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
         }
 
         if (!is_null($limit)) {
@@ -158,25 +152,18 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[]                     $forbidden_albums
      * @param array<array<int, string>> $sorts
      *
      * @return Image[]
      */
-    public function findRecentImages(DateTimeInterface $recent_date, array $forbidden_albums = [], array $sorts = [])
+    public function findRecentImages(DateTimeInterface $recent_date, VisibleImageCriteria $access, array $sorts = [])
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        $qb->where('i.date_available >= :recent_date');
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere('i.date_available >= :recent_date');
         $qb->setParameter('recent_date', $recent_date);
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
         foreach ($sorts as $order_by) {
-            $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
         }
 
         return $qb->getQuery()->getResult();
@@ -195,23 +182,18 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[]                     $forbidden_albums
      * @param array<array<int, string>> $sorts
      *
      * @return Image[]
      */
-    public function findBestRated(int $limit, array $forbidden_albums = [], array $sorts = [])
+    public function findBestRated(int $limit, VisibleImageCriteria $access, array $sorts = [])
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where($qb->expr()->isNotNull('i.rating_score'));
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        // no join on the albums, so that the limit applies to images, not to (image, album) rows
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere($qb->expr()->isNotNull('i.rating_score'));
 
         foreach ($sorts as $order_by) {
-            $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
         }
 
         $qb->setMaxResults($limit);
@@ -220,44 +202,32 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
+     * Ids of at most $max visible images, drawn at random among all the visible images.
      *
-     * @return int[]
+     * Only the ids are loaded, and drawn in PHP: databases do not share a random function.
+     *
+     * @return list<int>
      */
-    public function findRandomImages(int $max, array $forbidden_albums = []): array
+    public function findRandomImages(int $max, VisibleImageCriteria $access): array
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
-        $qb_count = clone $qb;
-        $qb_count->select('COUNT(DISTINCT(i.id))');
-
-        if ($qb_count->getQuery()->getSingleScalarResult() > 10000) { // arbitrary max to avoid too much memory usage
+        if ($max <= 0) {
             return [];
         }
 
-        $qb->setMaxResults($max);
+        // no join on the albums, so that each image is drawn once
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->select('i.id');
 
-        $ids = [];
-        foreach ($qb->getQuery()->getResult() as $image) {
-            $ids[] = $image->getId();
-        }
-
+        $ids = array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
         shuffle($ids);
 
-        return $ids;
+        return array_slice($ids, 0, $max);
     }
 
     /**
      * Find a random photo among all photos inside an album (including sub-albums).
-     *
-     * @param int[] $forbidden_albums
      */
-    public function getRandomImageInAlbum(int $album_id, string $uppercats = '', array $forbidden_albums = [], bool $recursive = true): ?Image
+    public function getRandomImageInAlbum(int $album_id, string $uppercats, VisibleImageCriteria $access, bool $recursive = true): ?Image
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('count(1)');
@@ -271,9 +241,7 @@ class ImageRepository extends ServiceEntityRepository
             $qb->setParameter('uppercats', $uppercats . ',%');
         }
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
-        }
+        $access->addConditions($qb, 'i', 'a.id');
 
         $nb_images = (int) $qb->getQuery()->getSingleScalarResult();
 
@@ -289,9 +257,7 @@ class ImageRepository extends ServiceEntityRepository
                 $qb->setParameter('uppercats', $uppercats . ',%');
             }
 
-            if ($forbidden_albums !== []) {
-                $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
-            }
+            $access->addConditions($qb, 'i', 'a.id');
 
             $qb->setFirstResult(random_int(0, $nb_images - 1));
             $qb->setMaxResults(1);
@@ -304,19 +270,18 @@ class ImageRepository extends ServiceEntityRepository
 
     /**
      * @param array<int> $ids
-     * @param int[]      $forbidden_albums
      *
      * @return Image[]
      */
-    public function getList(array $ids, array $forbidden_albums = [])
+    public function getList(array $ids, VisibleImageCriteria $access)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where($qb->expr()->in('i.id', $ids));
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
+        if ($ids === []) {
+            return [];
         }
+
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere($qb->expr()->in('i.id', ':ids'));
+        $qb->setParameter('ids', $ids);
 
         return $qb->getQuery()->getResult();
     }
@@ -329,27 +294,21 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return Image[]|int
      */
-    public function getNewElements(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
+    public function getNewElements(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
+        // no join on the albums, so that an image in several albums is only counted once
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
 
         if (!is_null($start)) {
-            $qb->where('i.date_available > :start');
+            $qb->andWhere('i.date_available > :start');
             $qb->setParameter('start', $start);
         }
 
         if (!is_null($end)) {
             $qb->andWhere('i.date_available <= :end');
             $qb->setParameter('end', $end);
-        }
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
         if ($count_only) {
@@ -360,21 +319,17 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return Image[]|int
      */
-    public function getUpdatedAlbums(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getUpdatedAlbums(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
     {
-        return $this->getNewElements($forbidden_albums, $start, $end, $count_only);
+        return $this->getNewElements($access, $start, $end, $count_only);
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return array<string, array{upp: ?string, img_count: int|string}>
      */
-    public function getRecentImages(int $limit, ?DateTimeInterface $date_available = null, array $forbidden_albums = []): array
+    public function getRecentImages(int $limit, ?DateTimeInterface $date_available, VisibleImageCriteria $access): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('DISTINCT(a.uppercats) AS upp, COUNT(i.id) AS img_count');
@@ -383,9 +338,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->where('i.date_available = :date_avaiable');
         $qb->setParameter('date_avaiable', $date_available);
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        $access->addConditions($qb, 'i', 'ia.album');
 
         $qb->groupBy('a.id, a.uppercats');
         $qb->orderBy('img_count', SortDirection::Descending);
@@ -400,19 +353,15 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return array<int, array{date_available: DateTimeInterface, nb_elements: (int<0, max> | numeric-string)}>
      */
-    public function getRecentPostedImages(int $limit, array $forbidden_albums = []): array
+    public function getRecentPostedImages(int $limit, VisibleImageCriteria $access): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('i.date_available, COUNT(DISTINCT(i.id)) AS nb_elements');
         $qb->leftJoin('i.imageAlbums', 'ia');
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        $access->addConditions($qb, 'i', 'ia.album');
 
         $qb->groupBy('i.date_available');
         $qb->orderBy('i.date_available', SortDirection::Descending);
@@ -427,20 +376,14 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[]                     $forbidden_albums
      * @param array<array<int, string>> $order_by
      *
      * @return Image[]
      */
-    public function searchDistinctId(array $forbidden_albums = [], array $order_by = [], ?int $limit = null)
+    public function searchDistinctId(VisibleImageCriteria $access, array $order_by = [], ?int $limit = null)
     {
-        $qb = $this->createQueryBuilder('i');
-        // $qb->select('DISTINCT(i.id) AS id');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        // no join on the albums, so that each image is returned once and the limit applies to images
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
 
         foreach ($order_by as $order_by_element) {
             $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
@@ -454,22 +397,13 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[]                     $forbidden_albums
      * @param array<array<int, string>> $order_by
      *
      * @return Image[]
      */
-    public function searchDistinctIdInAlbum(int $album_id, array $forbidden_albums = [], array $order_by = [], ?int $limit = null)
+    public function searchDistinctIdInAlbum(int $album_id, VisibleImageCriteria $access, array $order_by = [], ?int $limit = null)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        $qb->where('ia.album = :album_id');
-        $qb->setParameter('album_id', $album_id);
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        $qb = $access->with(albumIds: [$album_id])->apply($this->createQueryBuilder('i'), 'i');
 
         foreach ($order_by as $order_by_element) {
             $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
@@ -489,29 +423,16 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return array<array{year: int, nb_images: int}>
      */
-    public function countImagesByYear(string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByYear(string $date_type, VisibleImageCriteria $access)
     {
-        $qb = $this->createQueryBuilder('i');
+        // no join on the albums, so that an image in several albums is counted once
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
         $qb->select('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') as year, COUNT(i.id) as nb_images');
-        $qb->leftJoin('i.imageAlbums', 'ia');
+        // images without a date cannot be placed in the calendar
+        $qb->andWhere($qb->expr()->isNotNull('i.' . $this->getFieldFromDateType($date_type)));
         $qb->groupBy('year');
-        $qb->addGroupBy('ia.album');
-
-        $andXExpression = [];
-
-        if ($forbidden_albums !== []) {
-            $andXExpression[] = $qb->expr()->notIn('ia.album', ':ids');
-            $qb->setParameter('ids', $forbidden_albums);
-        }
-
-        if ($andXExpression !== []) {
-            $qb->having($qb->expr()->andX(...$andXExpression));
-        }
-
         $qb->orderBy('year', SortDirection::Descending);
 
         return $qb->getQuery()->getResult();
@@ -519,33 +440,25 @@ class ImageRepository extends ServiceEntityRepository
 
     /**
      * @param int[] $years
-     * @param int[] $forbidden_albums
      *
      * @return Image[]
      */
-    public function findOneImagePerYear(array $years = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerYear(array $years, string $date_type, VisibleImageCriteria $access)
     {
         if ($years === []) {
             return [];
         }
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
-        $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
-
-        if ($forbidden_albums !== []) {
-            $fmt .= ' ic.category_id NOT IN(%s) AND';
-        }
+        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
+        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
+        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
+        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
 
         $fmt .= ' EXTRACT(YEAR FROM %s) = ?';
         $fmt .= ' LIMIT 1)';
 
-        if ($forbidden_albums !== []) {
-            $sql_select = sprintf($fmt, implode(', ', $forbidden_albums), $this->getFieldFromDateType($date_type));
-        } else {
-            /** @phpstan-ignore-next-line */
-            $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type));
-        }
+        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type));
 
         $sql_parts = array_fill(0, count($years), $sql_select);
         $sql = implode(' UNION ALL ', $sql_parts);
@@ -562,57 +475,43 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return array<array{month: int, nb_images: int}>
      */
-    public function countImagesByMonth(int $year, string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByMonth(int $year, string $date_type, VisibleImageCriteria $access)
     {
-        $qb = $this->createQueryBuilder('i');
+        // no join on the albums, so that an image in several albums is counted once
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
         $qb->select('MONTH(i.' . $this->getFieldFromDateType($date_type) . ') as month, COUNT(i.id) as nb_images');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') = :year');
+        $qb->andWhere('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') = :year');
         $qb->setParameter('year', $year);
         $qb->groupBy('month');
         $qb->orderBy('month', SortDirection::Ascending);
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
 
         return $qb->getQuery()->getResult();
     }
 
     /**
      * @param array<int, string> $months
-     * @param int[]              $forbidden_albums
      *
      * @return Image[]
      */
-    public function findOneImagePerMonth(int $year, array $months = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerMonth(int $year, array $months, string $date_type, VisibleImageCriteria $access)
     {
         if ($months === []) {
             return [];
         }
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
-        $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
-
-        if ($forbidden_albums !== []) {
-            $fmt .= ' ic.category_id NOT IN(%s) AND';
-        }
+        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
+        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
+        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
+        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
 
         $fmt .= ' EXTRACT(MONTH FROM %s) = ?';
         $fmt .= ' AND EXTRACT(YEAR FROM %s) = :year';
         $fmt .= ' LIMIT 1)';
 
-        if ($forbidden_albums !== []) {
-            $sql_select = sprintf($fmt, implode(', ', $forbidden_albums), $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
-        } else {
-            /** @phpstan-ignore-next-line */
-            $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
-        }
+        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
 
         $sql_parts = array_fill(0, count($months), $sql_select);
         $sql = implode(' UNION ALL ', $sql_parts);
@@ -630,66 +529,46 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return array<array{day: int, nb_images: int}>
      */
-    public function countImagesByDay(int $year, int $month, string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByDay(int $year, int $month, string $date_type, VisibleImageCriteria $access)
     {
-        $qb = $this->createQueryBuilder('i');
+        // no join on the albums, so that an image in several albums is counted once
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
         $qb->select('DAY(i.' . $this->getFieldFromDateType($date_type) . ') as day, COUNT(i.id) as nb_images');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->groupBy('day');
-        $qb->where('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') = :year');
+        $qb->andWhere('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') = :year');
         $qb->andWhere('MONTH(i.' . $this->getFieldFromDateType($date_type) . ') = :month');
         $qb->setParameter('year', $year);
         $qb->setParameter('month', $month);
+        $qb->groupBy('day');
         $qb->orderBy('day', SortDirection::Ascending);
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
 
         return $qb->getQuery()->getResult();
     }
 
     /**
      * @param array<int, string> $days
-     * @param int[]              $forbidden_albums
      *
      * @return Image[]
      */
-    public function findOneImagePerDay(int $year, int $month, array $days = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerDay(int $year, int $month, array $days, string $date_type, VisibleImageCriteria $access)
     {
         if ($days === []) {
             return [];
         }
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
-        $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
-
-        if ($forbidden_albums !== []) {
-            $fmt .= ' ic.category_id NOT IN(%s) AND';
-        }
+        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
+        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
+        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
+        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
 
         $fmt .= ' EXTRACT(DAY FROM %s) = ?';
         $fmt .= ' AND EXTRACT(MONTH FROM %s) = :month';
         $fmt .= ' AND EXTRACT(YEAR FROM %s) = :year';
         $fmt .= ' LIMIT 1)';
 
-        if ($forbidden_albums !== []) {
-            $sql_select = sprintf(
-                $fmt,
-                implode(', ', $forbidden_albums),
-                $this->getFieldFromDateType($date_type),
-                $this->getFieldFromDateType($date_type),
-                $this->getFieldFromDateType($date_type)
-            );
-        } else {
-            /** @phpstan-ignore-next-line */
-            $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
-        }
+        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
 
         $sql_parts = array_fill(0, count($days), $sql_select);
         $sql = implode(' UNION ALL ', $sql_parts);
@@ -708,19 +587,13 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return Image[]
      */
-    public function findImagesPerDate(DateTimeInterface $date, string $date_type = 'posted', array $forbidden_albums = [])
+    public function findImagesPerDate(DateTimeInterface $date, string $date_type, VisibleImageCriteria $access)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where('DATE(i.' . $this->getFieldFromDateType($date_type) . ') = :date');
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere('DATE(i.' . $this->getFieldFromDateType($date_type) . ') = :date');
         $qb->setParameter('date', $date);
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
 
         return $qb->getQuery()->getResult();
     }
@@ -768,11 +641,12 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function getImagesFromAlbums(array $album_ids, int $limit, int $offset = 0)
+    public function getImagesFromAlbums(array $album_ids, VisibleImageCriteria $access, int $limit, int $offset = 0)
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where($qb->expr()->in('ia.album', $album_ids));
+        // no join on the albums, so that an image in several of these albums takes a single place in the page
+        $qb = $access->with(albumIds: array_values($album_ids))->apply($this->createQueryBuilder('i'), 'i');
+        // a stable order, so that pages do not overlap
+        $qb->orderBy('i.id');
 
         $qb->setMaxResults($limit);
         $qb->setFirstResult($offset);
@@ -992,25 +866,27 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
+     * Number of visible images per author, sorted by author.
      *
-     * @return Image[]
+     * @return list<array{author: string, counter: int}>
      */
-    public function findGroupByAuthor(array $forbidden_albums = [])
+    public function findGroupByAuthor(VisibleImageCriteria $access): array
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        if ($forbidden_albums !== []) {
-            $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
+        // no join on the albums: each image is counted once for its author
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->select('i.author AS author, COUNT(i.id) AS counter');
         $qb->andWhere($qb->expr()->isNotNull('i.author'));
         $qb->groupBy('i.author');
-        $qb->addGroupBy('i.id');
         $qb->orderBy('i.author');
 
-        return $qb->getQuery()->getResult();
+        $authors = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            if (is_array($row) && is_string($row['author'] ?? null) && is_numeric($row['counter'] ?? null)) {
+                $authors[] = ['author' => $row['author'], 'counter' => (int) $row['counter']];
+            }
+        }
+
+        return $authors;
     }
 
     /**
@@ -1030,42 +906,26 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
+     * Visible images matching every word of the search, in their name, description, author or file name.
      *
      * @return Image[]
      */
-    public function qSearchImages(string $words, array $forbidden_albums = [])
+    public function qSearchImages(string $words, VisibleImageCriteria $access)
     {
-        $search_value = '%' . str_replace(' ', '%', trim(strtolower($words))) . '%';
-
-        $qb = $this->createQueryBuilder('i');
-        if ($forbidden_albums !== []) {
-            $qb->leftJoin('i.imageAlbums', 'ia');
-            $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
-        $qb->andWhere(
-            $qb->expr()->orX($qb->expr()->like("lower('i.name')", ':name')),
-            $qb->expr()->orX($qb->expr()->like("lower('i.comment')", ':name'))
-        );
-
-        $qb->setParameter('name', $search_value);
-
-        return $qb->getQuery()->getResult();
+        return $access->with(search: $words)->apply($this->createQueryBuilder('i'), 'i')->getQuery()->getResult();
     }
 
     /**
      * @param array<string, array<string, array<string, array<string>|string>>> $rules
-     * @param int[]                                                             $forbidden_albums
      *
      * @return Image[]
      */
-    public function searchImages(array $rules, array $forbidden_albums = [])
+    public function searchImages(array $rules, VisibleImageCriteria $access)
     {
         $whereMethod = $rules['mode'] == 'AND' ? 'andWhere' : 'orWhere';
 
         $qb = $this->createQueryBuilder('i');
-        if ($forbidden_albums !== [] || isset($rules['fields']['cat'])) {
+        if ($access->hasForbiddenAlbums() || isset($rules['fields']['cat'])) {
             $qb->leftJoin('i.imageAlbums', 'ia');
         }
 
@@ -1115,10 +975,6 @@ class ImageRepository extends ServiceEntityRepository
             $qb->$whereMethod(...$clauses);
         }
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
         foreach (['date_available', 'date_creation'] as $datefield) {
             foreach (['after', 'before'] as $suffix) {
                 $key = $datefield . '-' . $suffix;
@@ -1132,6 +988,9 @@ class ImageRepository extends ServiceEntityRepository
                 }
             }
         }
+
+        // added last, so that clauses combined with orWhere() cannot bypass them
+        $access->addConditions($qb, 'i', 'ia.album');
 
         return $qb->getQuery()->getResult();
     }
@@ -1156,51 +1015,32 @@ class ImageRepository extends ServiceEntityRepository
         return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
-    /**
-     * @param int[] $forbidden_albums
-     */
-    public function isAuthorizedToUser(int $image_id, array $forbidden_albums = []): bool
+    public function isAuthorizedToUser(int $image_id, VisibleImageCriteria $access): bool
     {
-        $qb = $this->createQueryBuilder('i');
-        $qb->select('COUNT(1)');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->where('i.id = :image_id');
+        $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $qb->select('COUNT(i.id)');
+        $qb->andWhere('i.id = :image_id');
         $qb->setParameter('image_id', $image_id);
-
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
 
         return $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
     /**
-     * @param int[]    $forbidden_albums
+     * Visible images carrying the given validated tags: every one of them in AND mode, at least one in OR mode.
+     *
      * @param string[] $tag_ids
      *
      * @return Image[]
      */
-    public function getImageIdsForTags(array $forbidden_albums = [], array $tag_ids = [], string $mode = 'AND')
+    public function getImageIdsForTags(VisibleImageCriteria $access, array $tag_ids = [], string $mode = 'AND')
     {
         if ($tag_ids === []) {
             return [];
         }
 
-        $qb = $this->createQueryBuilder('i');
-        $qb->leftJoin('i.imageTags', 'it');
-        $qb->where($qb->expr()->in('it.tag', $tag_ids));
+        $tagIds = array_values(array_unique(array_map(intval(...), $tag_ids)));
 
-        if ($forbidden_albums !== []) {
-            $qb->leftJoin('i.imageAlbums', 'ia');
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
-        if ($mode === 'AND') {
-            $qb->groupBy('i.id');
-            $qb->having('COUNT(DISTINCT(it.tag)) = ' . count($tag_ids));
-        }
-
-        return $qb->getQuery()->getResult();
+        return $access->with(tagIds: $tagIds, allTags: $mode === 'AND')->apply($this->createQueryBuilder('i'), 'i')->getQuery()->getResult();
     }
 
     /**

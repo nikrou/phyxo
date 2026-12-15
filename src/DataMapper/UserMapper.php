@@ -15,6 +15,7 @@ use App\Entity\User;
 use App\Enum\UserStatusType;
 use App\Repository\CaddieRepository;
 use App\Repository\CommentRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageTagRepository;
 use App\Repository\ThemeRepository;
@@ -150,7 +151,7 @@ class UserMapper
      */
     public function getNumberAvailableComments(): int
     {
-        $number_of_available_comments = $this->commentRepository->countAvailableComments($this->getUser()->getUserInfos()->getForbiddenAlbums(), $this->isAdmin());
+        $number_of_available_comments = $this->commentRepository->countAvailableComments(VisibleImageCriteria::forUser($this->getUser()), $this->isAdmin());
 
         $this->userCacheRepository->invalidateNumberAvailableComments($this->getUser()->getId());
 

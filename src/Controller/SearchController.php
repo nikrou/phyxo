@@ -17,6 +17,7 @@ use App\DataMapper\SearchMapper;
 use App\DataMapper\TagMapper;
 use App\Entity\Search;
 use App\Enum\PictureSectionType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\SearchRepository;
 use App\Repository\TagRepository;
 use App\Security\AppUserService;
@@ -88,25 +89,8 @@ class SearchController extends AbstractController
             $tpl_params['TAGS'] = $available_tags;
         }
 
-        // authors
-        $authors = [];
-        $author_counts = [];
-        foreach ($imageMapper->getRepository()->findGroupByAuthor($appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
-            if (!isset($author_counts[$image->getAuthor()])) {
-                $author_counts[$image->getAuthor()] = 0;
-            }
-
-            $author_counts[$image->getAuthor()]++;
-        }
-
-        foreach ($author_counts as $author => $counter) {
-            $authors[] = [
-                'author' => $author,
-                'counter' => $counter,
-            ];
-        }
-
-        $tpl_params['AUTHORS'] = $authors;
+        // authors, with their number of images
+        $tpl_params['AUTHORS'] = $imageMapper->getRepository()->findGroupByAuthor(VisibleImageCriteria::forUser($appUserService->getUser()));
 
         $month_list = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         foreach ($month_list as &$month) {

@@ -13,6 +13,7 @@ namespace App\Controller;
 
 use App\DataMapper\ImageMapper;
 use App\Enum\PictureSectionType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Security\AppUserService;
 use DateInterval;
 use DateTime;
@@ -50,8 +51,8 @@ class IndexController extends AbstractController
 
         $tpl_params['PAGE_TITLE'] = $translator->trans('Most visited');
         $tpl_params['items'] = [];
-        $order_by = [['id', 'DESC']];
-        foreach ($imageMapper->getRepository()->findMostVisited($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by, $conf['top_number']) as $image) {
+        $order_by = [['hit', 'DESC'], ['id', 'DESC']];
+        foreach ($imageMapper->getRepository()->findMostVisited(VisibleImageCriteria::forUser($appUserService->getUser()), $order_by, $conf['top_number']) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 
@@ -81,7 +82,7 @@ class IndexController extends AbstractController
 
         $tpl_params['START_ID'] = $start;
 
-        return $this->render(sprintf('%s.html.twig', $publicTemplates['albums']), $tpl_params);
+        return $this->render(sprintf('%s.html.twig', $publicTemplates['album']), $tpl_params);
     }
 
     /**
@@ -111,7 +112,7 @@ class IndexController extends AbstractController
         $recent_date->sub(new DateInterval(sprintf('P%dD', $appUserService->getUser()->getUserInfos()->getRecentPeriod())));
 
         $order_by = [['id', 'DESC']];
-        foreach ($imageMapper->getRepository()->findRecentImages($recent_date, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+        foreach ($imageMapper->getRepository()->findRecentImages($recent_date, VisibleImageCriteria::forUser($appUserService->getUser()), $order_by) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 
@@ -141,7 +142,7 @@ class IndexController extends AbstractController
 
         $tpl_params['START_ID'] = $start;
 
-        return $this->render(sprintf('%s.html.twig', $publicTemplates['albums']), $tpl_params);
+        return $this->render(sprintf('%s.html.twig', $publicTemplates['album']), $tpl_params);
     }
 
     /**
@@ -165,10 +166,10 @@ class IndexController extends AbstractController
         }
 
         $tpl_params['PAGE_TITLE'] = $translator->trans('Best rated');
-        $order_by = [['rating_score'], ['id',  'DESC']];
+        $order_by = [['rating_score', 'DESC'], ['id', 'DESC']];
 
         $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->findBestRated($conf['top_number'], $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+        foreach ($imageMapper->getRepository()->findBestRated($conf['top_number'], VisibleImageCriteria::forUser($appUserService->getUser()), $order_by) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 
@@ -200,7 +201,7 @@ class IndexController extends AbstractController
 
         $tpl_params['START_ID'] = $start;
 
-        return $this->render(sprintf('%s.html.twig', $publicTemplates['albums']), $tpl_params);
+        return $this->render(sprintf('%s.html.twig', $publicTemplates['album']), $tpl_params);
     }
 
     #[Route('/random', name: 'random')]
@@ -208,7 +209,7 @@ class IndexController extends AbstractController
     {
         $list = $imageMapper->getRepository()->findRandomImages(
             min(50, $conf['top_number'], $appUserService->getUser()->getUserInfos()->getNbImagePage()),
-            $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()
+            VisibleImageCriteria::forUser($appUserService->getUser())
         );
 
         if ($list === []) {
@@ -240,7 +241,7 @@ class IndexController extends AbstractController
         $tpl_params['TITLE'] = $translator->trans('Random photos');
         $tpl_params['items'] = [];
         $listIds = array_map(intval(...), explode(',', $list));
-        foreach ($imageMapper->getRepository()->getList($listIds, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageMapper->getRepository()->getList($listIds, VisibleImageCriteria::forUser($appUserService->getUser())) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 
@@ -260,6 +261,6 @@ class IndexController extends AbstractController
 
         $tpl_params['START_ID'] = $start;
 
-        return $this->render(sprintf('%s.html.twig', $publicTemplates['albums']), $tpl_params);
+        return $this->render(sprintf('%s.html.twig', $publicTemplates['album']), $tpl_params);
     }
 }

@@ -29,6 +29,7 @@ use App\Form\ImageCommentType;
 use App\Form\ValidateCommentType;
 use App\Metadata;
 use App\Repository\CommentRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageAlbumRepository;
 use App\Repository\RateRepository;
@@ -100,7 +101,7 @@ class PictureController extends AbstractController
         $calendar_route_params = [];
         if ($section === PictureSectionType::LIST) {
             $tpl_params['TITLE'] = $translator->trans('Random photos');
-            foreach ($imageMapper->getRepository()->searchDistinctId($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+            foreach ($imageMapper->getRepository()->searchDistinctId(VisibleImageCriteria::forUser($appUserService->getUser()), $order_by) as $image) {
                 $items[] = $image->getId();
             }
         } elseif ($section === PictureSectionType::FROM_CALENDAR) {
@@ -113,7 +114,7 @@ class PictureController extends AbstractController
                 'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
             ];
 
-            foreach ($imageMapper->getRepository()->findImagesPerDate($extra['current_day'], $extra['date_type']) as $image) {
+            foreach ($imageMapper->getRepository()->findImagesPerDate($extra['current_day'], $extra['date_type'], VisibleImageCriteria::forUser($appUserService->getUser())) as $image) {
                 $items[] = $image->getId();
             }
         } else {
@@ -122,7 +123,7 @@ class PictureController extends AbstractController
                 throw new AccessDeniedHttpException('Access denied to that album');
             }
 
-            foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+            foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, VisibleImageCriteria::forUser($appUserService->getUser()), $order_by) as $image) {
                 $items[] = $image->getId();
             }
         }
@@ -649,7 +650,7 @@ class PictureController extends AbstractController
         $result['score'] = null;
 
         if ($request->isMethod('POST')) {
-            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), VisibleImageCriteria::forUser($appUserService->getUser()))) {
                 throw new AccessDeniedException('Cannot rate that image');
             }
 

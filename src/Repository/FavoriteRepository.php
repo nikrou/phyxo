@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\Favorite;
+use App\Repository\Criteria\VisibleImageCriteria;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -32,21 +33,17 @@ class FavoriteRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return Favorite[]
      */
-    public function findUserFavorites(int $user_id, array $forbidden_albums = [])
+    public function findUserFavorites(int $user_id, VisibleImageCriteria $access)
     {
         $qb = $this->createQueryBuilder('f');
-        $qb->where('f.user = :user_id');
+        $qb->join('f.image', 'i');
+        $qb->andWhere('f.user = :user_id');
         $qb->setParameter('user_id', $user_id);
 
-        if ($forbidden_albums !== []) {
-            $qb->leftJoin('f.image', 'i');
-            $qb->leftJoin('i.imageAlbums', 'ia');
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        // no join on the albums: each favorite is returned once
+        $access->apply($qb, 'i');
 
         return $qb->getQuery()->getResult();
     }

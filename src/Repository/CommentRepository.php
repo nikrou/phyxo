@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\Comment;
+use App\Repository\Criteria\VisibleImageCriteria;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -161,7 +162,7 @@ class CommentRepository extends ServiceEntityRepository
      *
      * @return Comment[]|int
      */
-    public function getLastComments(array $filter_params = [], int $offset = 0, int $limit = 0, bool $count_only = false): array|int
+    public function getLastComments(VisibleImageCriteria $access, array $filter_params = [], int $offset = 0, int $limit = 0, bool $count_only = false): array|int
     {
         $qb = $this->createQueryBuilder('c');
 
@@ -178,12 +179,10 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setMaxResults($limit);
         }
 
-        if (isset($filter_params['forbidden_categories']) && (is_countable($filter_params['forbidden_categories']) ? count($filter_params['forbidden_categories']) : 0) > 0) {
-            $qb->where($qb->expr()->notIn('ia.album', $filter_params['forbidden_categories']));
-        }
+        $access->addConditions($qb, 'i', 'ia.album');
 
         if (isset($filter_params['album_ids'])) {
-            $qb->where($qb->expr()->in('ia.album', $filter_params['album_ids']));
+            $qb->andWhere($qb->expr()->in('ia.album', $filter_params['album_ids']));
         }
 
         if (isset($filter_params['since'])) {
@@ -278,20 +277,15 @@ class CommentRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param int[] $forbidden_albums
-     *
      * @return Comment[]|int
      */
-    public function getNewComments(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getNewComments(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
     {
         $qb = $this->createQueryBuilder('c');
+        $qb->join('c.image', 'i');
 
-        $qb->leftJoin('c.image', 'i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
-
-        if ($forbidden_albums !== []) {
-            $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        // no join on the albums, so that a comment on an image in several albums is counted once
+        $access->apply($qb, 'i');
 
         if (!is_null($start)) {
             $qb->andWhere('c.validation_date > :start');
@@ -341,19 +335,14 @@ class CommentRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
-    /**
-     * @param int[] $forbidden_albums
-     */
-    public function countAvailableComments(array $forbidden_albums = [], bool $isAdmin = false): int
+    public function countAvailableComments(VisibleImageCriteria $access, bool $isAdmin = false): int
     {
         $qb = $this->createQueryBuilder('c');
-        $qb->select('COUNT(DISTINCT(c.id))');
-        $qb->leftJoin('c.image', 'i');
-        $qb->leftJoin('i.imageAlbums', 'ia');
+        // no join on the albums: each comment is counted once
+        $qb->select('COUNT(c.id)');
+        $qb->join('c.image', 'i');
 
-        if ($forbidden_albums !== []) {
-            $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
+        $access->apply($qb, 'i');
 
         if (!$isAdmin) {
             $qb->andWhere('c.validated = :validated');

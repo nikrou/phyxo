@@ -17,6 +17,7 @@ use App\Entity\ImageAlbum;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
 use App\Repository\AlbumRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageAlbumRepository;
 use App\Repository\ImageRepository;
 use App\Repository\UserCacheAlbumRepository;
@@ -1109,7 +1110,7 @@ class AlbumMapper
             } elseif ($album->getRepresentativePictureId()) { // if a representative picture is set, it has priority
                 $image_id = $album->getRepresentativePictureId();
             } elseif ($this->conf['allow_random_representative']) { // searching a random representant among elements in sub-categories
-                if (($random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums())) instanceof Image) {
+                if (($random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), VisibleImageCriteria::forUser($user))) instanceof Image) {
                     $image_id = $random_image->getId();
                 }
             } elseif ($userCacheAlbum->getCountAlbums() > 0 && $userCacheAlbum->getCountImages() > 0) { // searching a random representant among representant of sub-categories
@@ -1145,18 +1146,15 @@ class AlbumMapper
     public function getInfosOfImages(User $user, array $albums, array $image_ids, ImageMapper $imageMapper): array
     {
         $infos_of_images = [];
-        $bad_level_ids = [];
 
-        foreach ($imageMapper->getRepository()->findBy(['id' => $image_ids]) as $image) {
-            if ($image->getLevel()->value <= $user->getUserInfos()->getLevel()->value) {
-                $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
-            } else {
-                $bad_level_ids[] = $image->getId();
-            }
+        // only the representative pictures the user is allowed to see: not in a forbidden album,
+        // not above the user privacy level, and still in at least one album
+        foreach ($imageMapper->getRepository()->getList($image_ids, VisibleImageCriteria::forUser($user)) as $image) {
+            $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
         }
 
-        $missing_image_ids = array_values(array_diff($image_ids, $bad_level_ids, array_keys($infos_of_images)));
-        // problem: we must not display the thumbnail of a photo which has a higher privacy level than user privacy level
+        $missing_image_ids = array_values(array_diff($image_ids, array_keys($infos_of_images)));
+        // problem: we must not display the thumbnail of a photo the user cannot see
         foreach ($missing_image_ids as $id) {
             // * what is the represented album?
             // * find a random photo matching user permissions
@@ -1166,40 +1164,14 @@ class AlbumMapper
             foreach ($albums as $album) {
                 if ($album->getRepresentativePictureId() === $id) {
                     // searching a random representant among elements in sub-categories
-                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums());
+                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), VisibleImageCriteria::forUser($user));
 
                     if (!is_null($random_image) && !in_array($random_image->getId(), $image_ids)) {
                         $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
 
+                        // keep it in the user cache, so that it is not drawn again on next page
                         if ($this->conf['representative_cache_on_level']) {
-                            // @TODO save representative picture in cache
-                        }
-
-                        $album->setRepresentativePictureId($random_image->getId());
-                    }
-
-                    $this->getRepository()->addOrUpdateAlbum($album);
-                }
-            }
-        }
-
-        // problem: we must not display the thumbnail of a photo which has a higher privacy level than user privacy level
-        foreach ($bad_level_ids as $id) {
-            // * what is the represented album?
-            // * find a random photo matching user permissions
-            // * register it at user_representative_picture_id
-            // * set it as the representative_picture_id for the album
-
-            foreach ($albums as $album) {
-                if ($id === $album->getRepresentativePictureId()) {
-                    // searching a random representant among elements in sub-categories
-                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums());
-
-                    if (!is_null($random_image) && !in_array($random_image->getId(), $image_ids)) {
-                        $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
-
-                        if ($this->conf['representative_cache_on_level']) {
-                            // @TODO save representative picture in cache
+                            $this->userCacheAlbumRepository->updateUserRepresentativePicture((int) $user->getId(), (int) $album->getId(), (int) $random_image->getId());
                         }
 
                         $album->setRepresentativePictureId($random_image->getId());

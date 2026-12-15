@@ -13,6 +13,7 @@ namespace App\Controller;
 
 use App\Entity\Image;
 use App\ImageLibraryGuesser;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageRepository;
 use App\Security\AppUserService;
 use DateTime;
@@ -66,7 +67,7 @@ class MediaController extends AbstractController
             return new Response('Db file path not found ', Response::HTTP_NOT_FOUND);
         }
 
-        if (!$this->forAdmin && !$imageRepository->isAuthorizedToUser($image->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$this->forAdmin && !$imageRepository->isAuthorizedToUser($image->getId(), VisibleImageCriteria::forUser($appUserService->getUser()))) {
             return new Response('User not allowed to see that image ', Response::HTTP_FORBIDDEN);
         }
 
@@ -127,7 +128,7 @@ class MediaController extends AbstractController
             return new Response('Db file path not found ', Response::HTTP_NOT_FOUND);
         }
 
-        if (!$imageRepository->isAuthorizedToUser($image->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$imageRepository->isAuthorizedToUser($image->getId(), VisibleImageCriteria::forUser($appUserService->getUser()))) {
             return new Response('User not allowed to see that image ', Response::HTTP_FORBIDDEN);
         }
 
@@ -201,7 +202,7 @@ class MediaController extends AbstractController
             return new Response('Db file path not found ', Response::HTTP_NOT_FOUND);
         }
 
-        if (!$imageRepository->isAuthorizedToUser($image->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$imageRepository->isAuthorizedToUser($image->getId(), VisibleImageCriteria::forUser($appUserService->getUser()))) {
             return new Response('User not allowed to see that image ', Response::HTTP_FORBIDDEN);
         }
 

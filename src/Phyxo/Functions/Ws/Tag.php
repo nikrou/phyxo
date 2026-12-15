@@ -12,6 +12,7 @@
 namespace Phyxo\Functions\Ws;
 
 use App\Entity\Tag as EntityTag;
+use App\Repository\Criteria\VisibleImageCriteria;
 use DateTime;
 use Phyxo\Functions\Utils;
 use Phyxo\Ws\Error;
@@ -91,7 +92,7 @@ class Tag
 
         $image_ids = [];
         foreach ($service->getImageMapper()->getRepository()->getImageIdsForTags(
-            $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(),
+            VisibleImageCriteria::forUser($service->getUserMapper()->getUser()),
             $tag_ids,
             $params['tag_mode_and'] ? 'AND' : 'OR'
         ) as $image) {

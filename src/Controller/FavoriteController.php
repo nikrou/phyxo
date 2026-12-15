@@ -14,6 +14,7 @@ namespace App\Controller;
 use App\DataMapper\ImageMapper;
 use App\Entity\Favorite;
 use App\Enum\PictureSectionType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageRepository;
 use App\Security\AppUserService;
@@ -54,7 +55,7 @@ class FavoriteController extends AbstractController
         $tpl_params['TITLE'] = $translator->trans('Your favorites');
 
         $tpl_params['items'] = [];
-        foreach ($favoriteRepository->findUserFavorites($appUserService->getUser()->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $favorite) {
+        foreach ($favoriteRepository->findUserFavorites($appUserService->getUser()->getId(), VisibleImageCriteria::forUser($appUserService->getUser())) as $favorite) {
             $tpl_params['items'][] = $favorite->getImage()->getId();
         }
 

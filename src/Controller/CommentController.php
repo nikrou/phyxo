@@ -20,6 +20,7 @@ use App\Form\EditCommentType;
 use App\Form\Model\CommentFilterModel;
 use App\Form\ValidateCommentType;
 use App\Repository\CommentRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Security\AppUserService;
 use Phyxo\Conf;
 use Phyxo\Image\ImageStandardParams;
@@ -93,7 +94,7 @@ class CommentController extends AbstractController
             $filterParams->setPage(0);
         }
 
-        $forbiddenCategories = $appUserService->getUser()->getUserInfos()->getForbiddenAlbums();
+        $imageAccess = VisibleImageCriteria::forUser($appUserService->getUser());
 
         if ($filterParams->getAlbum()) {
             $filterParams->setAlbums($albumMapper->getRepository()->getSubcatIds([$filterParams->getAlbum()->getId()]));
@@ -108,10 +109,11 @@ class CommentController extends AbstractController
 
         $redirectRoute = $this->generateUrl($comment_route, array_merge(['start' => $start], $filterParams->toQueryParams()));
 
-        $numberOfComments = $commentRepository->getLastComments(array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]), 0, 0, $count_only = true);
+        $numberOfComments = $commentRepository->getLastComments($imageAccess, $filterParams->toArray(), 0, 0, $count_only = true);
         assert(!is_array($numberOfComments));
         $comments = $commentRepository->getLastComments(
-            array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]),
+            $imageAccess,
+            $filterParams->toArray(),
             $filterParams->getPage(),
             $filterParams->getItemsNumber(),
             $count_only = false

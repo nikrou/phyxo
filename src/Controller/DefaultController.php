@@ -14,6 +14,7 @@ namespace App\Controller;
 use App\DataMapper\AlbumMapper;
 use App\DataMapper\ImageMapper;
 use App\Enum\ImageSizeType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Security\AppUserService;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\ImageStandardParams;
@@ -45,7 +46,7 @@ class DefaultController extends AbstractController
     ): Response {
         $image = $imageMapper->getRepository()->find($image_id);
 
-        if (!$albumMapper->getRepository()->hasAccessToImage($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$albumMapper->getRepository()->hasAccessToImage($image_id, VisibleImageCriteria::forUser($appUserService->getUser()))) {
             throw new AccessDeniedException('Access denied');
         }
 

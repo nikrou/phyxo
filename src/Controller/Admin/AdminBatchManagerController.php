@@ -23,6 +23,7 @@ use App\Enum\UserPrivacyLevelType;
 use App\ImageLibraryGuesser;
 use App\Repository\AlbumRepository;
 use App\Repository\CaddieRepository;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageAlbumRepository;
 use App\Repository\ImageTagRepository;
@@ -698,7 +699,7 @@ class AdminBatchManagerController extends AbstractController
 
                 case 'favorites':
                     $user_favorites = [];
-                    foreach ($favoriteRepository->findUserFavorites($this->user->getId(), $this->user->getUserInfos()->getForbiddenAlbums()) as $favorite) {
+                    foreach ($favoriteRepository->findUserFavorites($this->user->getId(), VisibleImageCriteria::forUser($this->user)->withoutLevelRestriction()) as $favorite) {
                         $user_favorites[] = $favorite->getImage()->getId();
                     }
 
@@ -810,7 +811,7 @@ class AdminBatchManagerController extends AbstractController
         if (!empty($bulk_manager_filter['tags'])) {
             $image_ids = [];
             foreach ($imageMapper->getRepository()->getImageIdsForTags(
-                $this->user->getUserInfos()->getForbiddenAlbums(),
+                VisibleImageCriteria::forUser($this->user)->withoutLevelRestriction(),
                 array_map(strval(...), $bulk_manager_filter['tags']),
                 $bulk_manager_filter['tag_mode'] ?? 'AND'
             ) as $image) {

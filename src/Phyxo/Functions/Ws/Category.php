@@ -17,6 +17,7 @@ use App\Entity\UserCacheAlbum;
 use App\Entity\UserInfos;
 use App\Enum\ImageSizeType;
 use App\Enum\UserStatusType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\UserCacheAlbumRepository;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Ws\Error;
@@ -58,7 +59,7 @@ class Category
 
         // -------------------------------------------------------- get the images
         if ($album_ids !== []) {
-            foreach ($service->getImageMapper()->getRepository()->getImagesFromAlbums($album_ids, $params['per_page'], $params['per_page'] * $params['page']) as $image) {
+            foreach ($service->getImageMapper()->getRepository()->getImagesFromAlbums($album_ids, VisibleImageCriteria::forUser($service->getUserMapper()->getUser()), $params['per_page'], $params['per_page'] * $params['page']) as $image) {
                 $images[] = $image->toArray();
             }
         }

@@ -14,6 +14,7 @@ namespace App\Controller;
 use App\DataMapper\AlbumMapper;
 use App\DataMapper\ImageMapper;
 use App\Enum\PictureSectionType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\UserCacheAlbumRepository;
 use App\Security\AppUserService;
 use DateInterval;
@@ -122,14 +123,15 @@ class AlbumController extends AbstractController
             $albumMapper->getRepository()->findByParentId($appUserService->getUser()->getId(), $album_id)
         );
 
-        if (count($albums) > 0) {
-            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
-        }
-
         if (count($user_representative_updates_for) > 0) {
             foreach ($user_representative_updates_for as $album_id => $image_id) {
                 $userCacheAlbumRepository->updateUserRepresentativePicture($appUserService->getUser()->getId(), $album_id, $image_id);
             }
+        }
+
+        // after the updates above: a representative picture the user cannot see is replaced, in the cache too
+        if (count($albums) > 0) {
+            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
         }
 
         if (count($albums) > 0) {
@@ -183,7 +185,7 @@ class AlbumController extends AbstractController
         }
 
         $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum($album->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+        foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum($album->getId(), VisibleImageCriteria::forUser($appUserService->getUser()), $order_by) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 
@@ -254,14 +256,15 @@ class AlbumController extends AbstractController
             $albumMapper->getRepository()->findParentAlbums($appUserService->getUser()->getId())
         );
 
-        if (count($albums) > 0) {
-            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
-        }
-
         if (count($user_representative_updates_for) > 0) {
             foreach ($user_representative_updates_for as $album_id => $image_id) {
                 $userCacheAlbumRepository->updateUserRepresentativePicture($appUserService->getUser()->getId(), $album_id, $image_id);
             }
+        }
+
+        // after the updates above: a representative picture the user cannot see is replaced, in the cache too
+        if (count($albums) > 0) {
+            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
         }
 
         if (count($albums) > 0) {
@@ -362,14 +365,15 @@ class AlbumController extends AbstractController
 
         [$albums, $image_ids, $user_representative_updates_for] = $albumMapper->getAlbumThumbnails($appUserService->getUser(), $albumMapper->getRepository()->findRecentAlbums($recent_date));
 
-        if (count($albums) > 0) {
-            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
-        }
-
         if (count($user_representative_updates_for) > 0) {
             foreach ($user_representative_updates_for as $album_id => $image_id) {
                 $userCacheAlbumRepository->updateUserRepresentativePicture($appUserService->getUser()->getId(), $album_id, $image_id);
             }
+        }
+
+        // after the updates above: a representative picture the user cannot see is replaced, in the cache too
+        if (count($albums) > 0) {
+            $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
         }
 
         if (count($albums) > 0) {

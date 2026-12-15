@@ -18,6 +18,7 @@ use App\Entity\ImageTag;
 use App\Entity\Rate;
 use App\Enum\ImageSizeType;
 use App\Enum\UserPrivacyLevelType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Security\TagVoter;
 use DateTime;
 use Exception;
@@ -44,7 +45,7 @@ class Image
      */
     public static function addComment($params, Server $service)
     {
-        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], VisibleImageCriteria::forUser($service->getUserMapper()->getUser()))) {
             return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
         }
 
@@ -205,7 +206,7 @@ class Image
      */
     public static function rate($params, Server $service)
     {
-        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], VisibleImageCriteria::forUser($service->getUserMapper()->getUser()))) {
             return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
         }
 

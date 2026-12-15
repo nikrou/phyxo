@@ -15,6 +15,7 @@ use App\DataMapper\ImageMapper;
 use App\DataMapper\TagMapper;
 use App\Entity\Tag;
 use App\Enum\PictureSectionType;
+use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\TagRepository;
 use App\Security\AppUserService;
 use Phyxo\Conf;
@@ -179,7 +180,7 @@ class TagController extends AbstractController
         $tpl_params['TITLE'] = $this->getTagsContentTitle($translator, $tpl_params['tags']);
 
         $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->getImageIdsForTags($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $requested_tag_ids) as $image) {
+        foreach ($imageMapper->getRepository()->getImageIdsForTags(VisibleImageCriteria::forUser($appUserService->getUser()), $requested_tag_ids) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 

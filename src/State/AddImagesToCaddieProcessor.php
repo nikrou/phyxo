@@ -38,7 +38,8 @@ class AddImagesToCaddieProcessor implements ProcessorInterface
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): void
     {
         $user = $this->appUserService->getUser();
-        foreach ($this->imageRepository->getList($data->imageIds) as $image) {
+        // every image, even the ones that belong to no album
+        foreach ($this->imageRepository->findBy(['id' => $data->imageIds]) as $image) {
             $caddy = new Caddie();
             $caddy->setImage($image);
             $caddy->setUser($user);
