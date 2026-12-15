@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\Comment;
+use App\Repository\Criteria\SortOrder;
 use App\Repository\Criteria\VisibleImageCriteria;
 use DateTime;
 use DateTimeInterface;
@@ -211,7 +212,7 @@ class CommentRepository extends ServiceEntityRepository
                 throw new InvalidArgumentException('Comments sort_by and sort_order parameters must be strings.');
             }
 
-            $qb->orderBy('c.' . $sort_by, $sort_order);
+            $qb->orderBy('c.' . $sort_by, SortOrder::toDirection($sort_order));
         }
 
         if ($count_only) {
@@ -269,7 +270,7 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setParameter('validated', true);
         }
 
-        $qb->orderBy('c.date', $order);
+        $qb->orderBy('c.date', SortOrder::toDirection($order));
         $qb->setFirstResult($offset);
         $qb->setMaxResults($limit);
 

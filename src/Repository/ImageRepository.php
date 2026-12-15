@@ -13,6 +13,7 @@ namespace App\Repository;
 
 use App\Entity\Image;
 use App\Enum\UserPrivacyLevelType;
+use App\Repository\Criteria\SortOrder;
 use App\Repository\Criteria\VisibleImageCriteria;
 use DateInterval;
 use DateTime;
@@ -141,7 +142,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->andWhere('i.hit > 0');
 
         foreach ($sorts as $order_by) {
-            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], SortOrder::toDirection($order_by[1] ?? null));
         }
 
         if (!is_null($limit)) {
@@ -163,7 +164,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->setParameter('recent_date', $recent_date);
 
         foreach ($sorts as $order_by) {
-            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], SortOrder::toDirection($order_by[1] ?? null));
         }
 
         return $qb->getQuery()->getResult();
@@ -193,7 +194,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->andWhere($qb->expr()->isNotNull('i.rating_score'));
 
         foreach ($sorts as $order_by) {
-            $qb->addOrderBy('i.' . $order_by[0], $order_by[1] ?? null);
+            $qb->addOrderBy('i.' . $order_by[0], SortOrder::toDirection($order_by[1] ?? null));
         }
 
         $qb->setMaxResults($limit);
@@ -386,7 +387,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb = $access->apply($this->createQueryBuilder('i'), 'i');
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy('i.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         if (!is_null($limit)) {
@@ -406,7 +407,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb = $access->with(albumIds: [$album_id])->apply($this->createQueryBuilder('i'), 'i');
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy('i.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         if (!is_null($limit)) {
@@ -630,7 +631,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->setParameter('album_id', $album_id);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('ia.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy('ia.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         return $qb->getQuery()->getResult();
@@ -714,7 +715,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->setFirstResult($offset);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy('i.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         return $qb->getQuery()->getResult();
