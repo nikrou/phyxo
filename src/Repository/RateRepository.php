@@ -112,15 +112,24 @@ class RateRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<int, array{image: int, rcount: int<0, max>, rsum: numeric-string}>
+     * Number and sum of the rates of each rated image.
+     *
+     * @return list<array{image: int, rcount: int<0, max>, rsum: int}>
      */
-    public function calculateRateByImage()
+    public function calculateRateByImage(): array
     {
         $qb = $this->createQueryBuilder('r');
         $qb->select('IDENTITY(r.image) AS image, COUNT(r.rate) AS rcount, SUM(r.rate) AS rsum');
         $qb->groupBy('r.image');
 
-        return $qb->getQuery()->getResult();
+        // the sum of integer rates is an integer, but drivers do not return it the same way:
+        // a string with MySQL, an integer with PostgreSQL
+        $rates = [];
+        foreach ($qb->getQuery()->getResult() as $row) {
+            $rates[] = ['image' => $row['image'], 'rcount' => $row['rcount'], 'rsum' => (int) $row['rsum']];
+        }
+
+        return $rates;
     }
 
     /**
