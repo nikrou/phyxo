@@ -6,17 +6,19 @@ jobs:
   tests:
     name: Phyxo tests (PHP ${{ matrix.php-versions }}, ${{ matrix.database }})
     runs-on: ubuntu-22.04
-    continue-on-error: ${{ matrix.php-versions == '8.6' || matrix.database == 'pgsql' }}
+    continue-on-error: ${{ matrix.php-versions == '8.6' || matrix.database == 'sqlite' }}
     strategy:
       fail-fast: false
       matrix:
         php-versions: [8.4, 8.5, 8.6]
-        database: [mysql, pgsql]
+        database: [mysql, pgsql, sqlite]
         include:
           - database: mysql
             database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=5.7'
           - database: pgsql
             database-url: 'postgresql://phyxo:phyxo@127.0.0.1:5432/phyxo?serverVersion=16&charset=utf8'
+          - database: sqlite
+            database-url: 'sqlite:///%kernel.project_dir%/db/phyxo.db'
 
     services:
       postgres:
@@ -70,6 +72,7 @@ jobs:
         run: composer phpstan
 
       - name: Create database
+        if: matrix.database != 'sqlite'
         run: ./bin/console doctrine:database:create --if-not-exists -vvv
 
       - name: Install Phyxo

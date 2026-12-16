@@ -16,6 +16,7 @@ use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableExistsException;
+use Doctrine\DBAL\Tools\DsnParser;
 use Exception;
 use Phyxo\Language\Languages;
 use Symfony\Component\Filesystem\Filesystem;
@@ -42,6 +43,25 @@ class PhyxoInstaller
             'engine' => 'SQLite',
             'class_available' => 'PDO',
         ],
+    ];
+
+    /**
+     * The layers, by DBAL driver.
+     */
+    private const array DRIVER_LAYERS = ['pdo_mysql' => 'mysql', 'pdo_pgsql' => 'pgsql', 'pdo_sqlite' => 'sqlite'];
+
+    /**
+     * The schemes of a database URL, as DoctrineBundle maps them to DBAL drivers.
+     */
+    private const array SCHEME_DRIVERS = [
+        'mysql' => 'pdo_mysql',
+        'mysql2' => 'pdo_mysql',
+        'mariadb' => 'pdo_mysql',
+        'pgsql' => 'pdo_pgsql',
+        'postgres' => 'pdo_pgsql',
+        'postgresql' => 'pdo_pgsql',
+        'sqlite' => 'pdo_sqlite',
+        'sqlite3' => 'pdo_sqlite',
     ];
 
     public function __construct(
@@ -103,49 +123,81 @@ class PhyxoInstaller
     }
 
     /**
+     * Connection parameters of a database URL (DATABASE_URL), whose %kernel.project_dir% is resolved as Symfony does.
+     *
+     * @return array{driver: 'pdo_mysql'|'pdo_pgsql'|'pdo_sqlite', host?: string, port?: int, user?: string, password?: string, dbname?: string, path?: string, serverVersion?: string, charset?: string}
+     */
+    public function getConnectionParamsFromDsn(string $dsn): array
+    {
+        $params = new DsnParser(self::SCHEME_DRIVERS)->parse(str_replace('%kernel.project_dir%', $this->rootProjectDir, $dsn));
+
+        $driver = $params['driver'] ?? null;
+        if (!is_string($driver) || !isset(self::DRIVER_LAYERS[$driver])) {
+            // the scheme only: the URL holds the password
+            throw new Exception(sprintf('Unsupported database URL scheme "%s" (one of: %s).', strstr($dsn, ':', true) ?: '', implode(', ', array_keys(self::SCHEME_DRIVERS))));
+        }
+
+        $connectionParams = ['driver' => $driver];
+        foreach (['host', 'user', 'password', 'dbname', 'path', 'serverVersion', 'charset'] as $name) {
+            if (isset($params[$name]) && is_string($params[$name]) && $params[$name] !== '') {
+                $connectionParams[$name] = $params[$name];
+            }
+        }
+
+        // DsnParser gives "localhost" as the host of an SQLite database: it has none
+        if ($driver === 'pdo_sqlite') {
+            unset($connectionParams['host']);
+        }
+
+        if (isset($params['port'])) {
+            $connectionParams['port'] = (int) $params['port'];
+        }
+
+        return $connectionParams;
+    }
+
+    /**
      * @param array<string, mixed> $db_params
      */
     public function installDatabase(array $db_params = []): void
     {
         $config = new Configuration();
         if (!empty($db_params['dsn'])) {
-            $_params = parse_url((string) $db_params['dsn']);
-            if ($_params === false) {
-                throw new Exception('Invalid database DSN');
+            $connectionParams = $this->getConnectionParamsFromDsn((string) $db_params['dsn']);
+            $db_params['db_layer'] = self::DRIVER_LAYERS[$connectionParams['driver']];
+            $db_params['db_host'] = $connectionParams['host'] ?? '';
+            $db_params['db_user'] = $connectionParams['user'] ?? '';
+            $db_params['db_password'] = $connectionParams['password'] ?? '';
+            $db_params['db_name'] = $connectionParams['dbname'] ?? basename($connectionParams['path'] ?? '');
+        } else {
+            $driver = match ($db_params['db_layer']) {
+                'mysql' => 'pdo_mysql',
+                'pgsql' => 'pdo_pgsql',
+                'sqlite' => 'pdo_sqlite',
+                default => throw new Exception(sprintf('Unsupported database layer "%s"', is_scalar($db_params['db_layer']) ? $db_params['db_layer'] : get_debug_type($db_params['db_layer']))),
+            };
+
+            $connectionParams = [
+                'dbname' => (string) $db_params['db_name'],
+                'user' => (string) $db_params['db_user'],
+                'password' => (string) $db_params['db_password'],
+                'host' => (string) $db_params['db_host'],
+                'driver' => $driver,
+                'path' => '',
+            ];
+            if ($db_params['db_layer'] === 'sqlite') {
+                $connectionParams['path'] = sprintf('%s/db/%s', $this->rootProjectDir, $db_params['db_name']);
+            }
+        }
+
+        if ($db_params['db_layer'] === 'sqlite') {
+            if (!isset($connectionParams['path'])) {
+                throw new Exception('The database URL must give the path of the SQLite database.');
             }
 
-            $db_params['db_layer'] = $_params['scheme'] ?? '';
-            $db_params['db_host'] = $_params['host'] ?? '';
-            $db_params['db_user'] = $_params['user'] ?? '';
-            $db_params['db_password'] = $_params['pass'] ?? '';
-            $db_params['db_name'] = substr($_params['path'] ?? '', 1);
-            unset($_params);
-        }
-
-        $sqlite_db = sprintf('%s/db/%s', $this->rootProjectDir, $db_params['db_name']);
-        if ($db_params['db_layer'] === 'sqlite') {
             $fs = new Filesystem();
-            $fs->touch($sqlite_db);
-            $fs->chmod($sqlite_db, 0666);
-        }
-
-        $driver = match ($db_params['db_layer']) {
-            'mysql' => 'pdo_mysql',
-            'pgsql' => 'pdo_pgsql',
-            'sqlite' => 'pdo_sqlite',
-            default => throw new Exception(sprintf('Unsupported database layer "%s"', is_scalar($db_params['db_layer']) ? $db_params['db_layer'] : get_debug_type($db_params['db_layer']))),
-        };
-
-        $connectionParams = [
-            'dbname' => (string) $db_params['db_name'],
-            'user' => (string) $db_params['db_user'],
-            'password' => (string) $db_params['db_password'],
-            'host' => (string) $db_params['db_host'],
-            'driver' => $driver,
-            'path' => '',
-        ];
-        if ($db_params['db_layer'] === 'sqlite') {
-            $connectionParams['path'] = $sqlite_db;
+            $fs->touch($connectionParams['path']);
+            $fs->chmod($connectionParams['path'], 0666);
         }
 
         $conn = DriverManager::getConnection($connectionParams, $config);
@@ -224,7 +276,10 @@ class PhyxoInstaller
         $statement->executeStatement();
 
         $file_content = "\n";
-        if ($db_params['db_layer'] !== 'sqlite') {
+        if (!empty($db_params['dsn'])) {
+            // the URL given, as Doctrine reads it
+            $file_content .= sprintf('DATABASE_URL="%s"' . "\n", $db_params['dsn']);
+        } elseif ($db_params['db_layer'] !== 'sqlite') {
             $file_content .= sprintf(
                 'DATABASE_URL=%s://%s:%s@%s/%s?serverVersion=%s' . "\n",
                 $db_params['db_layer'],

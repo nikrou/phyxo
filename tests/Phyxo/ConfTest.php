@@ -13,6 +13,8 @@ namespace App\Tests\Phyxo;
 
 use App\Enum\ConfEnum;
 use App\Repository\ConfigRepository;
+use Doctrine\DBAL\Driver\Exception as DriverException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Conf;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -33,6 +35,18 @@ class ConfTest extends TestCase
         $this->assertFalse($conf['boolean_false']);
         $this->assertEquals($conf['array'], ['one', 'two', 'three']);
         $this->assertEquals($conf['hash'], ['key1' => 'value1', 'key2' => 'value2']);
+    }
+
+    public function testLoadFromDBWithoutTable(): void
+    {
+        $configRepository = $this->prophesize(ConfigRepository::class);
+        $configRepository->findAll()->willThrow(new TableNotFoundException($this->prophesize(DriverException::class)->reveal(), null));
+        $conf = new Conf($configRepository->reveal());
+        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+
+        $conf->loadFromDB();
+
+        $this->assertEquals('value', $conf['simple_value']);
     }
 
     public function testUpdateConfValue(): void

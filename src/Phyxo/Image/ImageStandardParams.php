@@ -14,6 +14,7 @@ namespace Phyxo\Image;
 use App\Entity\Image;
 use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Phyxo\Conf;
 
 class ImageStandardParams
@@ -226,7 +227,12 @@ class ImageStandardParams
         } else {
             $this->watermark = new WatermarkParams();
             $this->type_map = $this->getDefaultSizes();
-            $this->save();
+            try {
+                // saved, so that their modification time stays the same
+                $this->save();
+            } catch (TableNotFoundException) {
+                // no schema yet (the console on an empty database): they are saved once the schema exists
+            }
         }
 
         $this->buildMaps();

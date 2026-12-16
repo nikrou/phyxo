@@ -9,6 +9,7 @@ endif
 SOURCE=./*
 TARGET=../target
 COMPOSER=composer
+PHP_VERSIONS=8.4 8.5 8.6
 
 DEV_PATH=$(DIST)/$(APP_NAME)
 ADMIN_THEME_PATH=admin/theme
@@ -18,7 +19,7 @@ ADMIN_MANIFEST=$(ADMIN_THEME_PATH)/build/manifest.json
 PUBLIC_MANIFEST=$(PUBLIC_THEME_PATH)/build/manifest.json
 
 .DEFAULT_GOAL := help
-.PHONY: help
+.PHONY: help behat behat-sqlite behat-mysql behat-pgsql unit-tests unit-tests-coverage phpstan lint checks
 
 ##
 ## Build phyxo
@@ -170,28 +171,41 @@ $(PUBLIC_THEME_PATH)/node_modules: $(PUBLIC_THEME_PATH)/package-lock.json
 clean: ## clean dist directory
 	@rm -fr $(DIST)
 
-behat: ## execute behat tests
-	@if test ! "$(DATABASE_URL)" = ""; then						\
-		DATABASE_URL="$(DATABASE_URL)" ./bin/behat --stop-on-failure -v;	\
-	else										\
-		echo 'You must define DATABASE_URL';					\
-	fi
+behat: behat-sqlite behat-mysql behat-pgsql ## execute behat tests on the three test databases
 
-unit-tests: ## execute unit tests
-	@./bin/simple-phpunit --testdox
+behat-sqlite: ## execute behat tests on SQLite (BEHAT_SQLITE_URL of .env.test.local, db/phyxo_test.db by default)
+	@./tools/behat.sh sqlite $(FEATURE)
+
+behat-mysql: ## execute behat tests on MySQL (BEHAT_MYSQL_URL of .env.test.local)
+	@./tools/behat.sh mysql $(FEATURE)
+
+behat-pgsql: ## execute behat tests on PostgreSQL (BEHAT_PGSQL_URL of .env.test.local)
+	@./tools/behat.sh pgsql $(FEATURE)
+
+unit-tests: ## execute unit tests with each supported PHP version
+	@for version in $(PHP_VERSIONS); do					\
+		echo "==> PHPUnit (PHP $$version)";				\
+		php$$version ./bin/phpunit --testdox || exit 1;			\
+	done
 
 unit-tests-coverage: ## execute unit tests with coverage
-	@./bin/simple-phpunit --testdox --coverage-html=coverage
+	@./bin/phpunit --testdox --coverage-html=coverage
 
-chrome: ## launch google-chrome in headless mode to run behat tests
-	@google-chrome-stable --disable-gpu --headless --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222
+phpstan: ## static analysis with each supported PHP version
+	@for version in $(PHP_VERSIONS); do					\
+		echo "==> PHPStan (PHP $$version)";				\
+		php$$version ./bin/phpstan analyse --no-progress || exit 1;	\
+	done
+
+lint: ## check code style (php-cs-fixer), Rector and Twig templates, without changing anything
+	@$(COMPOSER) php-cs-fixer -- --dry-run --diff
+	@$(COMPOSER) rector -- --dry-run
+	@./bin/console lint:twig themes/treflez/template/ admin/theme/template/
+
+checks: lint phpstan unit-tests behat ## all the checks to pass before pushing
 
 update: ## update dependencies
 	@$(COMPOSER) update
-
-server:
-    APP_ENV=test php -S 127.0.0.1:1080 -t .
-
 
 help:
 	@grep -E '(^[a-zA-Z0-9_-]+:.*?##.*$$)|(^##)' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "; printf "\n  \033[33mUsage:\033[0m\n    make \033[32m[target]\033[0m\n\n"}; {printf "  \033[32m%-30s\033[0m %s\n", $$1, $$2}' | sed -e 's/\[32m## /[33m/'

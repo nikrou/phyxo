@@ -11,7 +11,9 @@
 
 namespace App\Repository;
 
+use App\DQL\AbstractDatePart;
 use App\Entity\Image;
+use App\Entity\ImageAlbum;
 use App\Enum\UserPrivacyLevelType;
 use App\Repository\Criteria\SortOrder;
 use App\Repository\Criteria\VisibleImageCriteria;
@@ -418,6 +420,58 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     // Calendar images
+
+    /**
+     * One image for each of the given values of a part of the date (each year, month or day), among the images
+     * the user can see; the other parts of the date have a fixed value.
+     *
+     * @param 'YEAR'|'MONTH'|'DAY'       $part
+     * @param array<int|string>          $values
+     * @param array<'YEAR'|'MONTH', int> $fixedParts
+     *
+     * @return Image[]
+     */
+    private function findOneImagePerDatePart(string $part, array $values, array $fixedParts, string $date_type, VisibleImageCriteria $access): array
+    {
+        if ($values === []) {
+            return [];
+        }
+
+        $platform = $this->getEntityManager()->getConnection()->getDatabasePlatform();
+        $field = $this->getFieldFromDateType($date_type);
+
+        $entityManager = $this->getEntityManager();
+        // table names with their prefix, from the metadata
+        $select = 'SELECT i.* FROM ' . $entityManager->getClassMetadata(Image::class)->getTableName() . ' AS i';
+        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
+        $select .= ' INNER JOIN ' . $entityManager->getClassMetadata(ImageAlbum::class)->getTableName() . ' ic ON i.id = ic.image_id';
+        $select .= ' WHERE ' . $access->getLevelSqlCondition('i');
+        $select .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id');
+        $select .= ' AND ' . AbstractDatePart::toSql($platform, $part, $field) . ' = ?';
+        foreach (array_keys($fixedParts) as $fixedPart) {
+            $select .= sprintf(' AND %s = :%s', AbstractDatePart::toSql($platform, $fixedPart, $field), strtolower($fixedPart));
+        }
+
+        $select .= ' LIMIT 1';
+
+        // a derived table for each LIMIT: SQLite does not accept parentheses around the members of a UNION
+        $sql = implode(' UNION ALL ', array_fill(0, count($values), 'SELECT * FROM (' . $select . ') AS one_image'));
+
+        $rsm = new ResultSetMappingBuilder($this->getEntityManager());
+        $rsm->addRootEntityFromClassMetadata(Image::class, 'i');
+
+        $query = $this->getEntityManager()->createNativeQuery($sql, $rsm);
+        foreach ($fixedParts as $fixedPart => $value) {
+            $query->setParameter(strtolower($fixedPart), $value);
+        }
+
+        foreach (array_values($values) as $index => $value) {
+            $query->setParameter($index, $value);
+        }
+
+        return $query->getResult();
+    }
+
     protected function getFieldFromDateType(string $date_type = 'posted'): string
     {
         return ($date_type === 'posted') ? 'date_available' : 'date_creation';
@@ -446,33 +500,7 @@ class ImageRepository extends ServiceEntityRepository
      */
     public function findOneImagePerYear(array $years, string $date_type, VisibleImageCriteria $access)
     {
-        if ($years === []) {
-            return [];
-        }
-
-        $fmt = '(SELECT * FROM phyxo_images AS i';
-        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
-        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
-        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
-
-        $fmt .= ' EXTRACT(YEAR FROM %s) = ?';
-        $fmt .= ' LIMIT 1)';
-
-        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type));
-
-        $sql_parts = array_fill(0, count($years), $sql_select);
-        $sql = implode(' UNION ALL ', $sql_parts);
-
-        $rsm = new ResultSetMappingBuilder($this->getEntityManager());
-        $rsm->addRootEntityFromClassMetadata(Image::class, 'i');
-
-        $query = $this->getEntityManager()->createNativeQuery($sql, $rsm);
-        foreach ($years as $index => $year) {
-            $query->setParameter($index, $year);
-        }
-
-        return $query->getResult();
+        return $this->findOneImagePerDatePart('YEAR', $years, [], $date_type, $access);
     }
 
     /**
@@ -498,35 +526,7 @@ class ImageRepository extends ServiceEntityRepository
      */
     public function findOneImagePerMonth(int $year, array $months, string $date_type, VisibleImageCriteria $access)
     {
-        if ($months === []) {
-            return [];
-        }
-
-        $fmt = '(SELECT * FROM phyxo_images AS i';
-        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
-        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
-        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
-
-        $fmt .= ' EXTRACT(MONTH FROM %s) = ?';
-        $fmt .= ' AND EXTRACT(YEAR FROM %s) = :year';
-        $fmt .= ' LIMIT 1)';
-
-        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
-
-        $sql_parts = array_fill(0, count($months), $sql_select);
-        $sql = implode(' UNION ALL ', $sql_parts);
-
-        $rsm = new ResultSetMappingBuilder($this->getEntityManager());
-        $rsm->addRootEntityFromClassMetadata(Image::class, 'i');
-
-        $query = $this->getEntityManager()->createNativeQuery($sql, $rsm);
-        $query->setParameter('year', $year);
-        foreach ($months as $index => $month) {
-            $query->setParameter($index, $month);
-        }
-
-        return $query->getResult();
+        return $this->findOneImagePerDatePart('MONTH', $months, ['YEAR' => $year], $date_type, $access);
     }
 
     /**
@@ -554,37 +554,7 @@ class ImageRepository extends ServiceEntityRepository
      */
     public function findOneImagePerDay(int $year, int $month, array $days, string $date_type, VisibleImageCriteria $access)
     {
-        if ($days === []) {
-            return [];
-        }
-
-        $fmt = '(SELECT * FROM phyxo_images AS i';
-        // inner join: as with VisibleImageCriteria::apply(), an image must belong to at least one allowed album
-        $fmt .= ' INNER JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE ' . $access->getLevelSqlCondition('i');
-        $fmt .= ' AND ' . $access->getForbiddenAlbumsSqlCondition('ic.category_id') . ' AND';
-
-        $fmt .= ' EXTRACT(DAY FROM %s) = ?';
-        $fmt .= ' AND EXTRACT(MONTH FROM %s) = :month';
-        $fmt .= ' AND EXTRACT(YEAR FROM %s) = :year';
-        $fmt .= ' LIMIT 1)';
-
-        $sql_select = sprintf($fmt, $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type), $this->getFieldFromDateType($date_type));
-
-        $sql_parts = array_fill(0, count($days), $sql_select);
-        $sql = implode(' UNION ALL ', $sql_parts);
-
-        $rsm = new ResultSetMappingBuilder($this->getEntityManager());
-        $rsm->addRootEntityFromClassMetadata(Image::class, 'i');
-
-        $query = $this->getEntityManager()->createNativeQuery($sql, $rsm);
-        $query->setParameter('year', $year);
-        $query->setParameter('month', $month);
-        foreach ($days as $index => $day) {
-            $query->setParameter($index, $day);
-        }
-
-        return $query->getResult();
+        return $this->findOneImagePerDatePart('DAY', $days, ['YEAR' => $year, 'MONTH' => $month], $date_type, $access);
     }
 
     /**
@@ -594,7 +564,8 @@ class ImageRepository extends ServiceEntityRepository
     {
         $qb = $access->apply($this->createQueryBuilder('i'), 'i');
         $qb->andWhere('DATE(i.' . $this->getFieldFromDateType($date_type) . ') = :date');
-        $qb->setParameter('date', $date);
+        // a day, not a datetime: SQLite compares DATE() with the string of the parameter
+        $qb->setParameter('date', $date->format('Y-m-d'));
 
         return $qb->getQuery()->getResult();
     }

@@ -15,6 +15,7 @@ use App\Entity\Config;
 use App\Enum\ConfEnum;
 use App\Repository\ConfigRepository;
 use ArrayAccess;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Exception;
 
 /**
@@ -76,7 +77,14 @@ class Conf implements ArrayAccess
      */
     public function loadFromDB(): void
     {
-        foreach ($this->configRepository->findAll() as $config) {
+        try {
+            $configs = $this->configRepository->findAll();
+        } catch (TableNotFoundException) {
+            // no schema yet (the console on an empty database, a test database being reset): no parameter in database
+            return;
+        }
+
+        foreach ($configs as $config) {
             $this->keys[self::DB_PREFIX . $config->getParam()] = [
                 'value' => $this->dbToConf($config->getValue(), $config->getType()),
                 'type' => $config->getType(),

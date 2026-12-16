@@ -183,7 +183,7 @@ class Updates
             if ($response->getStatusCode() == 200 && $response->getContent()) {
                 $pem_versions = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
             } else {
-                throw new Exception('Reponse from server is not readable');
+                throw new Exception('Response from server is not readable');
             }
 
             $version = $this->core_version;

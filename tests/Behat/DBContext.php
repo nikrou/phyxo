@@ -37,6 +37,7 @@ use Behat\Step\Given;
 use Behat\Step\When;
 use DateTime;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use Phyxo\Conf;
 use Symfony\Component\Filesystem\Filesystem;
@@ -64,6 +65,7 @@ class DBContext implements Context
         private readonly string $mediaCacheDir,
         private readonly string $rootProjectDir,
         private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly EntityManagerInterface $entityManager,
     ) {
     }
 
@@ -269,6 +271,7 @@ class DBContext implements Context
     {
         $this->executeSqlFile($this->sqlInitFile, $this->prefix, 'phyxo_');
         $this->executeSqlFile($this->sqlConfigFile, $this->prefix, 'phyxo_');
+        $this->forgetEntities();
         $this->createGuest();
         $this->cleanUploadAndMediaDirectories();
     }
@@ -278,8 +281,18 @@ class DBContext implements Context
     {
         $this->executeSqlFile($this->sqlCleanupFile, $this->prefix, 'phyxo_');
         $this->executeSqlFile($this->sqlConfigFile, $this->prefix, 'phyxo_');
+        $this->forgetEntities();
         $this->createGuest();
         $this->cleanUploadAndMediaDirectories();
+    }
+
+    /**
+     * The tables were emptied by SQL: the entities of the previous scenario no longer exist. SQLite gives their ids
+     * again to the new rows (MySQL and PostgreSQL do not), which would collide with them in the identity map.
+     */
+    protected function forgetEntities(): void
+    {
+        $this->entityManager->clear();
     }
 
     protected function createGuest(): void

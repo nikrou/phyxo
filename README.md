@@ -66,38 +66,86 @@ a pull request, or feel free to use any other way you'd prefer.
 
 ## Running tests
 
-You must have install phyxo first, and update base_url in behat.yml.dist
+### Unit and functional tests
 
-phyxo is tested using a BDD framework - [Behat](http://www.behat.org).
-To run test:
-
-```
-./bin/behat
-```
-
-But there's also unit tests in phyxo runned with [PHPUnit](https://phpunit.de/).
-To run tests:
+Unit and functional tests are run with [PHPUnit](https://phpunit.de/). They build their own database from the entities:
 
 ```sh
-./bin/simple-phpunit --testdox
+composer phpunit
 ```
 
-or
+You can also get a coverage report by running:
 
 ```sh
-make unit-tests
+composer phpunit -- --coverage-html=coverage
 ```
 
-You can also get coverage report for tests by running:
+### Behat
+
+Phyxo is also tested with a BDD framework, [Behat](https://behat.org), against a running server
+(`base_url` in `behat.dist.php`, `http://localhost:1080/` by default).
+
+`tools/behat.sh` runs the suite on a test database (MySQL, PostgreSQL or SQLite): it drops all the tables of that
+database, creates the schema with the migrations, then runs Behat; the data is inserted by the Behat contexts before
+each scenario. Extra arguments are given to Behat:
 
 ```sh
-./bin/simple-phpunit --testdox --coverage-html=coverage
+tools/behat.sh sqlite
+tools/behat.sh mysql
+tools/behat.sh pgsql features/album.feature
 ```
 
-or
+The databases are read in `.env.test.local` (ignored by git):
+
+| Variable           | Database                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `BEHAT_MYSQL_URL`  | MySQL; `DATABASE_URL` when it is not defined and `DATABASE_URL` is a MySQL one           |
+| `BEHAT_PGSQL_URL`  | PostgreSQL; `DATABASE_URL` when it is not defined and `DATABASE_URL` is a PostgreSQL one |
+| `BEHAT_SQLITE_URL` | SQLite; `db/phyxo_test.db` by default                                                    |
+| `DATABASE_PREFIX`  | prefix of the tables; `phyxo_` by default                                                |
+
+For instance:
 
 ```sh
-make unit-tests-coverage
+BEHAT_MYSQL_URL="mysql://phyxo:phyxo@localhost/phyxo_test?serverVersion=11.8.9-MariaDB"
+BEHAT_PGSQL_URL="pgsql://phyxo:phyxo@localhost/phyxo_test?serverVersion=17"
+```
+
+The databases must exist. As all their tables are dropped, their names (or the name of the SQLite file) must
+contain `test`: otherwise `tools/behat.sh` stops without touching them.
+
+`composer behat` runs the suite on the database of `DATABASE_URL`, as it is.
+
+### Before pushing
+
+All these checks must pass, PHPStan and PHPUnit with each supported PHP version (8.4, 8.5 and 8.6):
+
+```sh
+composer php-cs-fixer -- --dry-run --diff
+composer rector -- --dry-run
+./bin/console lint:twig themes/treflez/template/ admin/theme/template/
+php8.4 bin/phpstan analyse    # then php8.5, php8.6
+php8.4 bin/phpunit            # then php8.5, php8.6
+tools/behat.sh sqlite         # then mysql, pgsql
+```
+
+`make checks` runs them all, in that order, and stops at the first failure; `make lint`, `make phpstan`,
+`make unit-tests` and `make behat` (or `make behat-sqlite`, `behat-mysql`, `behat-pgsql`, with
+`FEATURE=features/web/xxx.feature` to run one feature) run a part of them. A git `pre-push` hook
+(`.git/hooks/pre-push`, executable) can run `make checks` to stop a push when a check fails.
+
+### Continuous integration
+
+[GitHub Actions](https://github.com/nikrou/phyxo/actions/workflows/phyxo.yml) installs Phyxo, then runs PHPStan,
+PHPUnit and Behat with each supported PHP version (8.4, 8.5 and 8.6) and each database: MySQL, PostgreSQL and SQLite
+(`sqlite:///%kernel.project_dir%/db/phyxo.db`). The jobs with PHP 8.6 and the jobs with SQLite are allowed to fail;
+the others must pass.
+
+To run the tests on SQLite as the CI does, without touching another database:
+
+```sh
+DATABASE_URL="sqlite:///$(pwd)/db/phyxo_test.db" php8.4 bin/phpunit
+tools/behat.sh sqlite
 ```
 
 ## Static code analysis

@@ -1,5 +1,13 @@
 # Phyxo 6.0.0 - YYYY-MM-DD
 
+- Use Doctrine migrations to create and upgrade the database schema. Older releases must be upgraded to 5.0 first
+- Fix calendar views with SQLite
+- Fix calendar views when the tables prefix is not phyxo_
+- Fix feeds with SQLite: the uuid column was missing from the SQLite schema
+- Fix installation from the command line with a DATABASE_URL for PostgreSQL (postgresql:// or postgres://) or SQLite
+- Run Behat tests on MySQL, PostgreSQL or SQLite with tools/behat.sh, and all the checks with make checks
+- Continuous integration also runs the tests on SQLite (allowed to fail); PostgreSQL tests must now pass
+
 # Phyxo 5.0.0 - 2026-12-13
 
 - Ignore album with no representative picture
