@@ -15,8 +15,7 @@ use App\Repository\UserFeedRepository;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
-use Ramsey\Uuid\Doctrine\UuidGenerator;
-use Ramsey\Uuid\Uuid;
+use Symfony\Component\Uid\Uuid;
 
 #[ORM\Table(name: 'user_feed')]
 #[ORM\Entity(repositoryClass: UserFeedRepository::class)]
@@ -35,12 +34,11 @@ class UserFeed
     private User $user;
 
     #[ORM\Column(type: Types::STRING, unique: true)]
-    #[ORM\CustomIdGenerator(class: UuidGenerator::class)]
     private string $uuid;
 
     public function __construct()
     {
-        $this->uuid = Uuid::uuid4();
+        $this->uuid = Uuid::v4()->toRfc4122();
     }
 
     public function getId(): ?int

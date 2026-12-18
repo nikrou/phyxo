@@ -38,19 +38,16 @@ class TagController extends AbstractController
     #[Route(
         '/tags/{display_mode}',
         name: 'tags',
-        defaults: ['display_mode' => 'letters'],
+        defaults: ['display_mode' => null],
         requirements: ['display_mode' => 'cloud|letters']
     )]
-    public function list(Request $request, AppUserService $appUserService, TagMapper $tagMapper, Conf $conf, MenuBar $menuBar, TranslatorInterface $translator, array $publicTemplates): Response
+    public function list(AppUserService $appUserService, TagMapper $tagMapper, Conf $conf, MenuBar $menuBar, TranslatorInterface $translator, array $publicTemplates, ?string $display_mode = null): Response
     {
-        $tpl_params = [];
+        $tpl_params = ['tags' => [], 'letters' => []];
 
         $tpl_params['PAGE_TITLE'] = $translator->trans('Tags');
 
-        $display_mode = $conf['tags_default_display_mode'];
-        if ($request->query->get('display_mode')) {
-            $display_mode = $request->query->get('display_mode');
-        }
+        $display_mode ??= $conf['tags_default_display_mode'];
 
         foreach (['cloud', 'letters'] as $mode) {
             $tpl_params['U_' . strtoupper($mode)] = $this->generateUrl('tags', ['display_mode' => $mode]);

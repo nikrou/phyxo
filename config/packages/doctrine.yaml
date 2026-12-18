@@ -1,10 +1,7 @@
 # yaml-language-server: $schema=../schema.json
 doctrine:
   dbal:
-    url: '%env(DATABASE_URL)%'
-
-    types:
-      uuid: Ramsey\Uuid\Doctrine\UuidType
+    url: '%env(project_dir:DATABASE_URL)%'
 
     mapping_types:
       enum: string

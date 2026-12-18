@@ -109,8 +109,8 @@ services:
 
   Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
     arguments:
-      - '%env(DATABASE_URL)%'
-      - { db_table: 'phyxo_sessions' }
+      - '%env(project_dir:DATABASE_URL)%'
+      - { db_table: '%env(DATABASE_PREFIX)%sessions' }
 
   App\Utils\RuntimeTranslator:
     decorates: 'translator'

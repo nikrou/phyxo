@@ -12,6 +12,7 @@
 namespace App\Install;
 
 use App\Doctrine\Migrations\DatabaseMigrator;
+use App\Doctrine\ProjectDirEnvVarProcessor;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
@@ -123,13 +124,13 @@ class PhyxoInstaller
     }
 
     /**
-     * Connection parameters of a database URL (DATABASE_URL), whose %kernel.project_dir% is resolved as Symfony does.
+     * Connection parameters of a database URL (DATABASE_URL), whose %kernel.project_dir% is resolved as Phyxo does (see ProjectDirEnvVarProcessor).
      *
      * @return array{driver: 'pdo_mysql'|'pdo_pgsql'|'pdo_sqlite', host?: string, port?: int, user?: string, password?: string, dbname?: string, path?: string, serverVersion?: string, charset?: string}
      */
     public function getConnectionParamsFromDsn(string $dsn): array
     {
-        $params = new DsnParser(self::SCHEME_DRIVERS)->parse(str_replace('%kernel.project_dir%', $this->rootProjectDir, $dsn));
+        $params = new DsnParser(self::SCHEME_DRIVERS)->parse(str_replace(ProjectDirEnvVarProcessor::PLACEHOLDER, $this->rootProjectDir, $dsn));
 
         $driver = $params['driver'] ?? null;
         if (!is_string($driver) || !isset(self::DRIVER_LAYERS[$driver])) {
