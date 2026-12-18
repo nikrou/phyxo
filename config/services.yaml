@@ -43,6 +43,8 @@ services:
     # services whose classes are instances of AbstractPlugin will be tagged automatically
     Phyxo\Extension\AbstractPlugin:
       tags: ['phyxo.console_command']
+    Phyxo\Extension\AbstractTheme:
+      tags: ['phyxo.theme']
 
   # makes classes in src/ available to be used as services
   # this creates a service per class whose id is the fully-qualified class name
@@ -63,6 +65,10 @@ services:
   App\Controller\:
     resource: '../src/Controller/'
     tags: ['controller.service_arguments']
+
+  # Themes: their class Themes\<id>\<Id> extends AbstractTheme
+  Themes\:
+    resource: '../themes/*/*.php'
 
   # Plugins command
   Plugins\:

@@ -12,11 +12,13 @@
 namespace App\Tests\Phyxo\Theme;
 
 use App\DataMapper\UserMapper;
+use App\Entity\Theme;
 use App\Entity\User;
 use App\Repository\ThemeRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Theme\Themes;
+use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -84,6 +86,49 @@ class ThemesTest extends TestCase
 
         $this->assertEquals($this->getLocalThemes(), $themes->getFsThemes());
         $this->assertEquals($order, array_keys($themes->getFsThemes()));
+    }
+
+    public function testDeactivatingTheDefaultThemeMakesAnotherActiveThemeTheDefault(): void
+    {
+        $userMapper = $this->prophesize(UserMapper::class);
+        $userMapper->getDefaultTheme()->willReturn('theme1');
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1'), new Theme()->setId('theme3')]);
+
+        $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
+        $themes->setRootPath($this->mirrorToWorkspace());
+
+        $this->assertSame('', $themes->performAction('deactivate', 'theme1'));
+        $userMapper->setDefaultTheme('theme3')->shouldHaveBeenCalledOnce();
+        $themeRepository->deleteById('theme1')->shouldHaveBeenCalledOnce();
+    }
+
+    public function testDeactivatingAnotherThemeKeepsTheDefaultTheme(): void
+    {
+        $userMapper = $this->prophesize(UserMapper::class);
+        $userMapper->getDefaultTheme()->willReturn('theme1');
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1'), new Theme()->setId('theme3')]);
+
+        $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
+        $themes->setRootPath($this->mirrorToWorkspace());
+
+        $this->assertSame('', $themes->performAction('deactivate', 'theme3'));
+        $userMapper->setDefaultTheme(Argument::any())->shouldNotHaveBeenCalled();
+        $themeRepository->deleteById('theme3')->shouldHaveBeenCalledOnce();
+    }
+
+    public function testTheLastActiveThemeCannotBeDeactivated(): void
+    {
+        $userMapper = $this->prophesize(UserMapper::class);
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1')]);
+
+        $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
+        $themes->setRootPath($this->mirrorToWorkspace());
+
+        $this->assertNotSame('', $themes->performAction('deactivate', 'theme1'));
+        $themeRepository->deleteById(Argument::any())->shouldNotHaveBeenCalled();
     }
 
     public static function sortThemesDataProvider(): array

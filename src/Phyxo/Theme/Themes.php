@@ -45,26 +45,6 @@ class Themes extends Extensions
     }
 
     /**
-     * Returns the maintain class of a theme
-     * or build a new class with the procedural methods.
-     */
-    private function buildMaintainClass(string $theme_id)
-    {
-        $file_to_include = $this->themes_root_path . '/' . $theme_id . '/admin/maintain.inc.php';
-        $classname = $theme_id . '_maintain';
-
-        if (file_exists($file_to_include)) {
-            include_once $file_to_include;
-
-            if (class_exists($classname)) {
-                return new $classname($theme_id);
-            }
-        }
-
-        return new DummyThemeMaintain($theme_id);
-    }
-
-    /**
      * Perform requested actions.
      */
     public function performAction($action, string $theme_id): string
@@ -80,8 +60,6 @@ class Themes extends Extensions
         if (isset($this->db_themes[$theme_id])) {
             $crt_db_theme = $this->db_themes[$theme_id];
         }
-
-        $theme_maintain = $this->buildMaintainClass($theme_id);
 
         $error = '';
 
@@ -99,7 +77,6 @@ class Themes extends Extensions
                     break;
                 }
 
-                $theme_maintain->activate($this->fs_themes[$theme_id]['version'], $error);
                 $theme = new Theme();
                 $theme->setId($theme_id);
                 $theme->setVersion($this->fs_themes[$theme_id]['version']);
@@ -120,18 +97,10 @@ class Themes extends Extensions
                 }
 
                 if ($this->userMapper->getDefaultTheme() === $theme_id) {
-                    // find a random theme to replace
-                    $random_theme = $this->themeRepository->find($theme_id);
-                    if (is_null($random_theme)) {
-                        $new_theme = 'treflez'; // @TODO: find default theme instead
-                    } else {
-                        $new_theme = $random_theme->getId();
-                    }
-
-                    $this->userMapper->setDefaultTheme($new_theme);
+                    $other_themes = array_filter(array_keys($this->db_themes), fn ($id): bool => (string) $id !== $theme_id);
+                    $this->userMapper->setDefaultTheme((string) reset($other_themes));
                 }
 
-                $theme_maintain->deactivate();
                 $this->themeRepository->deleteById($theme_id);
                 break;
 
@@ -152,7 +121,6 @@ class Themes extends Extensions
                     break;
                 }
 
-                $theme_maintain->delete();
                 $fs = new Filesystem();
                 $fs->remove([$this->themes_root_path . '/' . $theme_id, $this->themes_root_path . '/trash']);
                 break;

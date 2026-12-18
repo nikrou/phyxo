@@ -11,8 +11,10 @@
 
 namespace App;
 
+use App\DependencyInjection\Compiler\ThemeIdPass;
 use Override;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
 class Kernel extends BaseKernel
@@ -30,6 +32,12 @@ class Kernel extends BaseKernel
     public function getCacheDir(): string
     {
         return $this->getProjectDir() . '/var/cache/' . $this->environment . '/main/';
+    }
+
+    #[Override]
+    protected function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new ThemeIdPass());
     }
 
     /**

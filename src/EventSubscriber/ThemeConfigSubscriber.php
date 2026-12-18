@@ -11,8 +11,7 @@
 
 namespace App\EventSubscriber;
 
-use Phyxo\Conf;
-use Phyxo\Extension\AbstractTheme;
+use App\Services\ThemeSettingsManager;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -21,7 +20,7 @@ use Twig\Environment;
 class ThemeConfigSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly Conf $conf,
+        private readonly ThemeSettingsManager $themeSettingsManager,
         private readonly Environment $twig,
         private readonly string $defaultTheme,
     ) {
@@ -33,14 +32,10 @@ class ThemeConfigSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $request = $event->getRequest();
-
-        $theme = $request->getSession()->get('_theme', $this->defaultTheme);
-        $className = AbstractTheme::getClassName($theme);
-        if (class_exists($className)) {
-            $theme_instance = new $className($this->conf);
-            assert($theme_instance instanceof AbstractTheme);
-            $this->twig->addGlobal('theme_config', $theme_instance->getConfig());
+        $theme = $event->getRequest()->getSession()->get('_theme', $this->defaultTheme);
+        $settings = is_string($theme) ? $this->themeSettingsManager->load($theme) : null;
+        if ($settings !== null) {
+            $this->twig->addGlobal('theme_config', $settings);
         }
     }
 

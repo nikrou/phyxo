@@ -11,34 +11,27 @@
 
 namespace Themes\treflez;
 
-use Phyxo\Conf;
+use Override;
 use Phyxo\Extension\AbstractTheme;
-use Symfony\Component\HttpFoundation\Request;
+use Themes\treflez\Form\TreflezSettingsType;
 
 class Treflez extends AbstractTheme
 {
-    private Config $config;
-
-    public function __construct(Conf $conf)
+    #[Override]
+    public function getSettingsClass(): string
     {
-        $this->config = new Config($conf);
+        return TreflezSettings::class;
     }
 
-    public function getConfig(): array
+    #[Override]
+    public function getSettingsFormType(): string
     {
-        return $this->config->getConfig();
+        return TreflezSettingsType::class;
     }
 
+    #[Override]
     public function getAdminTemplate(): string
     {
         return 'admin/template/settings.html.twig';
-    }
-
-    public function handleFormRequest(Request $request): void
-    {
-        if ($request->isMethod('POST')) {
-            $this->config->fromPost($request->request->all());
-            $this->config->save();
-        }
     }
 }

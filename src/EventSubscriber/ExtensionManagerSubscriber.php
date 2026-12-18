@@ -21,6 +21,7 @@ use Phyxo\Extension\ExtensionCollection;
 use Phyxo\Plugin\Plugins;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -40,6 +41,7 @@ class ExtensionManagerSubscriber implements EventSubscriberInterface
         private readonly AssetsManager $assetsManager,
         string $pluginsDir,
         string $pemURL,
+        #[Autowire(service: 'event_dispatcher')]
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ExtensionCollection $extensionCollection,
         private readonly ThemeLoader $themeLoader,

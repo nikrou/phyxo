@@ -11,20 +11,38 @@
 
 namespace Phyxo\Extension;
 
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Form\FormTypeInterface;
 
 abstract class AbstractTheme
 {
-    private const string CLASSNAME_FORMAT = '\\Themes\\%s\\%s';
-
-    public static function getClassName(string $theme_id): string
+    public static function getThemeId(): string
     {
-        return sprintf(self::CLASSNAME_FORMAT, $theme_id, ucfirst($theme_id));
+        $namespace = substr(static::class, 0, (int) strrpos(static::class, '\\'));
+
+        return substr($namespace, (int) strrpos($namespace, '\\') + 1);
     }
 
-    abstract public function getConfig(): mixed;
+    /**
+     * @return class-string<AbstractThemeSettings>|null null when the theme has no settings
+     */
+    public function getSettingsClass(): ?string
+    {
+        return null;
+    }
 
-    abstract public function getAdminTemplate(): string;
+    /**
+     * @return class-string<FormTypeInterface>|null
+     */
+    public function getSettingsFormType(): ?string
+    {
+        return null;
+    }
 
-    abstract public function handleFormRequest(Request $request): void;
+    /**
+     * Template of the settings page, relative to the theme directory; the default one displays the whole form.
+     */
+    public function getAdminTemplate(): string
+    {
+        return 'theme_settings.html.twig';
+    }
 }

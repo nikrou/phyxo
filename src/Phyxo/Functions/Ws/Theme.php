@@ -12,6 +12,8 @@
 namespace Phyxo\Functions\Ws;
 
 use App\Entity\Theme as EntityTheme;
+use App\Services\ThemeSettingsManager;
+use Phyxo\Conf;
 use Phyxo\Theme\Themes;
 use Phyxo\Ws\Error;
 use Phyxo\Ws\Server;
@@ -31,6 +33,9 @@ class Theme
     {
         $themes = new Themes($service->getManagerRegistry()->getRepository(EntityTheme::class), $service->getUserMapper());
         $errors = $themes->performAction($params['action'], $params['theme']);
+        if ($params['action'] === 'delete' && $errors === '' && $service->getConf() instanceof Conf) {
+            ThemeSettingsManager::deleteFromConf($service->getConf(), $params['theme']);
+        }
 
         if ($errors !== '' && $errors !== '0') {
             return new Error(500, $errors);

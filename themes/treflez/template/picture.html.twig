@@ -84,14 +84,6 @@
               {% endif %}
             </a>
           {% endif %}
-          {% if theme_config.social_google_plus %}
-            <a href="https://plus.google.com/share?url=//{{app.request.Host}}{{app.request.uri}}" onclick="window.open(this.href, 'google-plus-share', 'width=490,height=530');return false;" title="Share on Google+" {% if theme_config.social_buttons %} class="btn btn-sm btn-social btn-raised btn-google" {% endif %}>
-              <i class="fa fa-google"></i>
-              {% if theme_config.social_buttons %}
-                Google+
-              {% endif %}
-            </a>
-          {% endif %}
           {% if theme_config.social_pinterest %}
             <a href="https://www.pinterest.com/pin/create/button/?url=//{{app.request.uri}}&media={{ media_path(current.selected_derivative) }}" onclick="window.open(this.href, 'pinterest-share', 'width=490,height=530');return false;" title="Pin on Pinterest" {% if theme_config.social_buttons %} class="btn btn-sm btn-social btn-raised btn-pinterest" {% endif %}>
               <i class="fa fa-pinterest"></i>

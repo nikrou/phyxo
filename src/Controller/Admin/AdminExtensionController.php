@@ -15,9 +15,9 @@ use App\DataMapper\UserMapper;
 use App\Repository\PluginRepository;
 use App\Repository\ThemeRepository;
 use App\Security\AppUserService;
+use App\Services\ThemeSettingsManager;
 use App\Twig\ThemeLoader;
 use Phyxo\Conf;
-use Phyxo\Extension\AbstractTheme;
 use Phyxo\Plugin\Plugins;
 use Phyxo\Theme\Themes;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -39,38 +39,39 @@ class AdminExtensionController extends AbstractController
         ThemeRepository $themeRepository,
         UserMapper $userMapper,
         string $themesDir,
-        Conf $conf,
         ThemeLoader $themeLoader,
+        ThemeSettingsManager $themeSettingsManager,
         TranslatorInterface $translator,
     ): Response {
-        $tpl_params = [];
-        $this->conf = $conf;
-
-        $tpl_params['U_PAGE'] = $this->generateUrl('admin_themes_installed');
-
         $themes = new Themes($themeRepository, $userMapper);
         $themes->setRootPath($themesDir);
         if (!in_array($theme, array_keys($themes->getFsThemes()))) {
             throw $this->createNotFoundException('Invalid theme');
         }
 
-        $className = AbstractTheme::getClassName($theme);
+        $themeService = $themeSettingsManager->getTheme($theme);
+        $settings = $themeSettingsManager->load($theme);
+        $formType = $themeService?->getSettingsFormType();
+        if ($themeService === null || $settings === null || $formType === null) {
+            throw $this->createNotFoundException(sprintf('Theme %s has no settings', $theme));
+        }
 
-        if (!class_exists($className) || !is_subclass_of($className, AbstractTheme::class)) {
-            throw $this->createNotFoundException(sprintf('%s extending AbstractTheme cannot be found for theme %s', $className, $theme));
+        $form = $this->createForm($formType, $settings);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $themeSettingsManager->save($theme, $settings);
+            $this->addFlash('success', $translator->trans('Configuration has been updated'));
+
+            return $this->redirectToRoute('admin_theme', ['theme' => $theme]);
         }
 
         $themeLoader->addPath($themesDir . '/' . $theme);
-        $themeConfig = new $className($this->conf);
 
-        if ($request->isMethod('POST')) {
-            $themeConfig->handleFormRequest($request);
-            $this->addFlash('success', $translator->trans('Configuration has been updated'));
-        }
-
-        $tpl_params['theme_config'] = $themeConfig->getConfig();
-
-        return $this->render($themeConfig->getAdminTemplate(), $tpl_params);
+        return $this->render($themeService->getAdminTemplate(), [
+            'U_PAGE' => $this->generateUrl('admin_themes_installed'),
+            'theme_id' => $theme,
+            'form' => $form,
+        ]);
     }
 
     #[Route('/adminplugin/{plugin}', name: 'admin_plugin')]

@@ -22,7 +22,7 @@ use App\Security\AppUserService;
 use DateInterval;
 use DateTime;
 use Phyxo\Conf;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class CommentMapper
