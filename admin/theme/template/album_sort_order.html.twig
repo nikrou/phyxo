@@ -50,7 +50,7 @@
 	    <div id="image_order_user_define_options">
 		{% for order in image_order %}
 		    <p>
-			<select class="custom-select" name="image_order[]">
+			<select class="form-select" name="image_order[]">
 			    {% for option, label in image_order_options %}
 				<option value="{{option}}" {% if option == order %}selected="selected"{% endif %}>{{label|raw}}</option>
 			    {% endfor %}

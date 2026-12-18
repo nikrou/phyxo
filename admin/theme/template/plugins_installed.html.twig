@@ -88,7 +88,7 @@
 				{% endif %}
 				{% if not plugin_state == 'missing' and not incompatible_plugins[plugin.ID] is defined %}
 				    <p>
-					<button type="button" class="btn btn-link" data-target="#description-{{plugin.ID}}" data-toggle="collapse">
+					<button type="button" class="btn btn-link" data-bs-target="#description-{{plugin.ID}}" data-bs-toggle="collapse">
 					    <i class="fa fa-plus-square-o"></i>
 					    {{'show details'|trans}}
 					</button>

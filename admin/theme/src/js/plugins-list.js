@@ -1,6 +1,5 @@
 import DataTable from 'datatables.net';
-import 'datatables.net-bs4';
-import 'datatables.net-dt';
+import 'datatables.net-bs5'
 import 'datatables.net-select';
 import 'datatables.net-buttons';
 

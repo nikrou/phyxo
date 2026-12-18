@@ -72,7 +72,7 @@
 	    {% if nb_users_granted_indirect is defined and nb_users_granted_indirect|length > 0 %}
 		<p>
 		    {{'{count} users have automatic permission because they belong to a granted group.'|trans({'count': nb_users_granted_indirect})}}
-		    <a class="btn btn-submit" href="#indirectPermissionsDetails" data-toggle="collapse">{{'Show/Hide details'|trans}}</a>
+		    <a class="btn btn-submit" href="#indirectPermissionsDetails" data-bs-toggle="collapse">{{'Show/Hide details'|trans}}</a>
 		</p>
 
 		<ul id="indirectPermissionsDetails" class="collapse">

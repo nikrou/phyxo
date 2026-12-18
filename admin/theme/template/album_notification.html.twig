@@ -24,7 +24,7 @@
 	    {% if group_mail_options is defined %}
 		<p>
 		    <label>{{'Group'|trans}}</label>
-		    <select class="custom-select" name="group">
+		    <select class="form-select" name="group">
 			{% for id, label in group_mail_options %}
 			    <option value="{{id}}">{{label}}</option>
 			{% endfor %}

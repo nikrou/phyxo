@@ -109,7 +109,7 @@
 
 	    <p>
 		<label for="level">{{'Who can see this photo?'|trans}}</label>
-		<select id="level" class="custom-select" name="level" size="1">
+		<select id="level" class="form-select" name="level" size="1">
 		    {% for option, label in level_options %}
 			<option value="{{option}}" {% if option == level_options_selected %}selected="selected"{% endif %}>{{label}}</option>
 		    {% endfor %}

@@ -9,12 +9,12 @@
 {% block content %}
     <form method="post" action="{{F_ACTION}}" class="watermark" enctype="multipart/form-data">
 	<div class="fieldset">
-	    <div class="form-row align-items-center" id="new-watermark">
+	    <div class="row g-2 align-items-center" id="new-watermark">
 		<div class="col-auto">
 		    <label class="col-form-label">{{'Select a file'|trans}}</label>
 		</div>
 		<div class="col-auto">
-		    <select name="watermark[file]" class="custom-select">
+		    <select name="watermark[file]" class="form-select">
 			{% for code, option in watermark_files %}
 			    <option value="{{code}}" {% if option==watermark.file %}selected=selected{% endif %}>{{option}}</option>
 			{% endfor %}
@@ -29,12 +29,10 @@
 		</div>
 	    </div>
 
-	    <div class="form-row align-items-center d-none" id="add-watermark">
+	    <div class="row g-2 align-items-center d-none" id="add-watermark">
 		<div class="col-auto">
-		    <div class="custom-file" id="new-watermark">
-			<input class="custom-file-input" type="file" size="60" id="watermarkImage" name="watermarkImage">
-			<label class="custom-file-label" for="watermarkImage" data-browse="{{'Browse'|trans}}" for="customFile">{{'Choose a file'|trans}} (png)</label>
-		    </div>
+		    <label class="form-label" for="watermarkImage">{{'Choose a file'|trans}} (png)</label>
+		    <input class="form-control" type="file" id="watermarkImage" name="watermarkImage" accept="image/png">
 		</div>
 		<div class="col-auto">
 		    ... {{'or'|trans}}

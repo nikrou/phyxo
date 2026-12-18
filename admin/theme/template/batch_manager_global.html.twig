@@ -95,7 +95,7 @@
             </button>
             <input type="checkbox" name="filter_prefilter_use" class="useFilterCheckbox" {% if filter.prefilter %} checked="checked" {% endif %}>
             {{'Predefined filter'|trans}}
-            <select class="custom-select" name="filter_prefilter">
+            <select class="form-select" name="filter_prefilter">
               {% for prefilter in prefilters %}
                 <option value="{{prefilter.id}}" {% if filter.prefilter and filter.prefilter == prefilter.id %} selected="selected" {% endif %}>{{prefilter.name}}</option>
               {% endfor %}
@@ -150,7 +150,7 @@
             </button>
             <input type="checkbox" name="filter_level_use" class="useFilterCheckbox" {% if filter.level is defined %} checked="checked" {% endif %}>
             {{'Privacy level'|trans}}
-            <select class="custom-select" name="filter_level" size="1">
+            <select class="form-select" name="filter_level" size="1">
               {% for option, label in filter_level_options %}
                 <option value="{{option}}" {% if option == filter_level_options_selected %} selected="selected" {% endif %}>{{label}}</option>
               {% endfor %}
@@ -273,7 +273,7 @@
         </ul>
 
         <p class="actionButtons">
-          <select class="custom-select" id="addFilter">
+          <select class="form-select" id="addFilter">
             <option value="-1">{{'Add a filter'|trans}}</option>
             <option disabled="disabled">------------------</option>
             <option value="filter_prefilter" {% if filter.prefilter is defined %} disabled="disabled" {% endif %}>{{'Predefined filter'|trans}}</option>
@@ -369,7 +369,7 @@
         <div id="forbidAction" {% if not selection %} style="display:none" {% endif %}>{{'No photo selected, no action possible.'|trans}}</div>
         <div id="permitAction" {% if not selection %} style="display:none" {% endif %}>
           <p>
-            <select class="custom-select" name="selectAction">
+            <select class="form-select" name="selectAction">
               <option value="-1">{{'Choose an action'|trans}}</option>
               <option disabled="disabled">------------------</option>
               <option value="rotate_image">{{'Rotate images'|trans}}</option>
@@ -426,9 +426,9 @@
 
           <!-- delete -->
           <div id="action_delete">
-            <p class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" id="confirm-deletion" name="confirm_deletion" value="1">
-              <label class="custom-control-label" for="confirm-deletion">{{'Are you sure?'|trans}}</label>
+            <p class="form-check">
+              <input class="form-check-input" type="checkbox" id="confirm-deletion" name="confirm_deletion" value="1">
+              <label class="form-check-label" for="confirm-deletion">{{'Are you sure?'|trans}}</label>
             </p>
           </div>
 
@@ -485,9 +485,9 @@
 
           <!-- author -->
           <div id="action_author">
-            <p class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" id="remove_author" name="remove_author" value="1">
-              <label class="custom-control-label" for="remove_author">{{'remove author'|trans}}</label>
+            <p class="form-check">
+              <input class="form-check-input" type="checkbox" id="remove_author" name="remove_author" value="1">
+              <label class="form-check-label" for="remove_author">{{'remove author'|trans}}</label>
             </p>
             {% set authorDefaultValue = 'Type here the author name'|trans %}
             <p>
@@ -497,9 +497,9 @@
 
           <!-- title -->
           <div id="action_title">
-            <p class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" name="remove_title">
-              <label class="custom-control-label" for="remove_title">{{'remove title'|trans}}</label>
+            <p class="form-check">
+              <input class="form-check-input" type="checkbox" name="remove_title">
+              <label class="form-check-label" for="remove_title">{{'remove title'|trans}}</label>
             </p>
             {% set titleDefaultValue = 'Type here the title'|trans %}
             <p>
@@ -509,9 +509,9 @@
 
           <!-- date_creation -->
           <div id="action_date_creation">
-            <p class="custom-control custom-checkbox">
-              <input class="custom-control-input" type="checkbox" name="remove_date_creation">
-              <label class="custom-control-label" for="remove_date_creation">{{'remove creation date'|trans}}</label>
+            <p class="form-check">
+              <input class="form-check-input" type="checkbox" name="remove_date_creation">
+              <label class="form-check-label" for="remove_date_creation">{{'remove creation date'|trans}}</label>
             </p>
             <div id="set_date_creation">
               <label>
@@ -523,7 +523,7 @@
 
           <!-- level -->
           <div id="action_level">
-            <select class="custom-select" name="level" size="1">
+            <select class="form-select" name="level" size="1">
               {% for option, label in level_options %}
                 <option value="{{option}}" {% if option == level_options_selected %} selected="selected" {% endif %}>{{label}}</option>
               {% endfor %}
@@ -540,9 +540,9 @@
               <a href="javascript:selectGenerateDerivNone()">{{'None'|trans}}</a>
             </p>
             {% for type, disp in generate_derivatives_types %}
-              <p class="custom-control custom-checkbox">
-                <input class="custom-control-input" type="checkbox" id="generate_derivatives_type_{{type}}" name="generate_derivatives_type[]" value="{{type}}">
-                <label class="custom-control-label" for="generate_derivatives_type_{{type}}">{{disp}}</label>
+              <p class="form-check">
+                <input class="form-check-input" type="checkbox" id="generate_derivatives_type_{{type}}" name="generate_derivatives_type[]" value="{{type}}">
+                <label class="form-check-label" for="generate_derivatives_type_{{type}}">{{disp}}</label>
               </p>
             {% endfor %}
           </div>
@@ -555,9 +555,9 @@
             </p>
 
             {% for type, disp in generate_derivatives_types %}
-              <p class="custom-control custom-checkbox">
-                <input class="custom-control-input" type="checkbox" id="del_derivatives_type_{{type}}" name="del_derivatives_type[]" value="{{type}}">
-                <label class="custom-control-label" for="del_derivatives_type_{{type}}">{{disp}}</label>
+              <p class="form-check">
+                <input class="form-check-input" type="checkbox" id="del_derivatives_type_{{type}}" name="del_derivatives_type[]" value="{{type}}">
+                <label class="form-check-label" for="del_derivatives_type_{{type}}">{{disp}}</label>
               </p>
             {% endfor %}
           </div>

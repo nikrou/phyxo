@@ -117,7 +117,6 @@ module.exports = {
       jQuery: 'jquery',
       'window.jQuery': 'jquery',
       'window.$': 'jquery',
-      Popper: ['popper.js', 'default'],
     }),
 
     new MiniCssExtractPlugin({

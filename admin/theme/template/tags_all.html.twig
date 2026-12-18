@@ -18,7 +18,7 @@
 
 {% block content %}
     <p>
-	<a href="#add-tag" data-toggle="collapse" class="btn btn-submit">
+	<a href="#add-tag" data-bs-toggle="collapse" class="btn btn-submit">
 	    <i class="fa fa-plus-circle"></i>
 	    {{'Add a tag'|trans}}</a>
     </p>
@@ -35,7 +35,7 @@
 
 		<p>
 		    <input class="btn btn-submit" type="submit" name="add" value="{{'Submit'|trans}}">
-		    <a href="#add-tag" class="btn btn-cancel" data-toggle="collapse">{{'Cancel'|trans}}</a>
+		    <a href="#add-tag" class="btn btn-cancel" data-bs-toggle="collapse">{{'Cancel'|trans}}</a>
 		</p>
 	    </div>
 	</form>
@@ -80,7 +80,7 @@
 	    <div id="no-tag-selected">{{'No tags selected, no action possible.'|trans}}</div>
 
 	    <p class="d-none" id="selectAction">
-		<select class="custom-select" name="action">
+		<select class="form-select" name="action">
 		    <option value="">{{'Choose an action'|trans}}</option>
 		    <option value="edit">{{'Edit selected tags'|trans}}</option>
 		    <option value="duplicate">{{'Duplicate selected tags'|trans}}</option>
@@ -159,9 +159,9 @@
 		</div>
 	    </div>
 
-	    <p id="action-delete" class="action custom-control custom-checkbox d-none">
-		<input class="custom-control-input" type="checkbox" id="confirm-deletion" name="confirm_deletion" value="1">
-		<label class="custom-control-label" for="confirm-deletion">{{'Are you sure?'|trans}}</label>
+	    <p id="action-delete" class="action form-check d-none">
+		<input class="form-check-input" type="checkbox" id="confirm-deletion" name="confirm_deletion" value="1">
+		<label class="form-check-label" for="confirm-deletion">{{'Are you sure?'|trans}}</label>
 	    </p>
 
 	    <p id="applyAction" class="d-none">

@@ -15,7 +15,7 @@
 
       <label>
         {{'Albums to move'|trans}}
-        <select class="custom-select" name="selection[]" multiple="multiple">
+        <select class="form-select" name="selection[]" multiple="multiple">
           {% for id, label in album_to_move_options %}
             <option value="{{id}}">{{label}}</option>
           {% endfor %}
@@ -24,7 +24,7 @@
 
       <label>
         {{'New parent album'|trans}}
-        <select class="custom-select" name="parent">
+        <select class="form-select" name="parent">
           <option value="0">------------</option>
           {% for id, label in album_parent_options %}
             <option value="{{id}}">{{label}}</option>

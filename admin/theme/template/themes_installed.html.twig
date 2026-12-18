@@ -28,7 +28,7 @@
 		<h3>{{'Inactive Themes'|trans}}</h3>
 		{% endif %}
 
-		<div class="card-deck">
+		<div class="d-flex flex-wrap">
 		    {% for theme in themes %}
 			{% if theme.state == theme_state %}
 			    {% if theme.VISIT_URL %}

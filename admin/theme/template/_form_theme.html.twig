@@ -1,0 +1,13 @@
+{# Form theme of the admin area: the global form themes (config/packages/twig.yaml) are those of the public themes #}
+{% use 'bootstrap_5_layout.html.twig' %}
+
+{% block form_group_widget %}
+    <div class="card mb-3">
+        {% if title is defined and title is not empty %}
+	    <h4 class="card-header">{{ title|trans({}, translation_domain) }}</h4>
+        {% endif %}
+	<div class="card-body" {{ block('widget_container_attributes') }}>
+	    {{ form_widget(form) }}
+	</div>
+    </div>
+{% endblock %}

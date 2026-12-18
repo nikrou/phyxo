@@ -13,7 +13,7 @@
 	    <div>
 		<label class="font-checkbox">
 		    <i class="fa fa-check-square"></i>
-		    <input type="checkbox" name="original_resize" {% if sizes.original_resize %} checked="checked" {% endif %} data-toggle="collapse" data-target="#resize-original"> {{'Resize after upload'|trans}}
+		    <input type="checkbox" name="original_resize" {% if sizes.original_resize %} checked="checked" {% endif %} data-bs-toggle="collapse" data-bs-target="#resize-original"> {{'Resize after upload'|trans}}
 		</label>
 	    </div>
 
@@ -74,7 +74,7 @@
 			</td>
 
 			<td>
-			    <button type="button" class="btn btn-submit" data-target="#sizeEdit-{{type}}" data-toggle="collapse">{{'edit'|trans}}</button>
+			    <button type="button" class="btn btn-submit" data-bs-target="#sizeEdit-{{type}}" data-bs-toggle="collapse">{{'edit'|trans}}</button>
 			</td>
 		    </tr>
 		    <tr id="sizeEdit-{{type}}" class="collapse">

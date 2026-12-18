@@ -1,5 +1,6 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
+{% form_theme history_search_form '_form_theme.html.twig' %}
 
 {% block breadcrumb_items %}
     <li class="breadcrumb-item"><a href="{{ path('admin_history_search') }}">{{'History'|trans}}</a></li>
@@ -8,7 +9,7 @@
 
 {% block content %}
     {{ form_start(history_search_form) }}
-	<p><button type="button" class="btn btn-submit" data-toggle="collapse" data-target="#filter">{{'Search filter'|trans}}</button></p>
+	<p><button type="button" class="btn btn-submit" data-bs-toggle="collapse" data-bs-target="#filter">{{'Search filter'|trans}}</button></p>
 
 	<div class="fieldset collapse" id="filter">
 	    <h3>{{'Filter'|trans}}</h3>

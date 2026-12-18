@@ -43,7 +43,7 @@
 	<form method="POST" action="{{INSTALL_ACTION}}" name="install_form" id="install-form">
 	    <p>
 		<label for="language">{{'Default gallery language'|trans}}</label>
-		<select class="custom-select" id="language" name="language">
+		<select class="form-select" id="language" name="language">
 		    {% for option, label in LANGUAGES %}
 			<option value="{{option}}" {% if option == LANGUAGE %}selected="selected"{% endif %}>{{label}}</option>
 		    {% endfor %}
@@ -135,7 +135,7 @@
 		<p>
 		    {% if DB_ENGINES|length > 1 %}
 			<label for="dblayer">{{'Database type'|trans}}</label>
-			<select name="db_layer" id="dblayer" class="custom-select is-valid">
+			<select name="db_layer" id="dblayer" class="form-select is-valid">
 			    {% for option, label in DB_ENGINES %}
 				<option value="{{option}}" {% if option == db_layer %}selected="selected"{% endif %}>{{label}}</option>
 			    {% endfor %}

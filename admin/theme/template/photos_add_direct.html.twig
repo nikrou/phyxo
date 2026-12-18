@@ -98,12 +98,12 @@
 
       <div class="hide-after-upload show-before-upload">
         <p class="showFieldset">
-          <a href="#permissions" class="btn btn-success" data-toggle="collapse">{{'Manage Permissions'|trans}}</a>
+          <a href="#permissions" class="btn btn-success" data-bs-toggle="collapse">{{'Manage Permissions'|trans}}</a>
         </p>
         <div class="fieldset collapse" id="permissions">
           <h3>{{'Who can see these photos?'|trans}}</h3>
 
-          <select class="custom-select" name="level" size="1">
+          <select class="form-select" name="level" size="1">
             {% for option, label in level_options %}
               <option value="{{option}}" {% if option == level_options_selected %} selected="selected" {% endif %}>{{label}}</option>
             {% endfor %}

@@ -1,5 +1,6 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
+{% form_theme form '_form_theme.html.twig' %}
 
 {% block stylesheets %}
   {{parent()}}
@@ -49,7 +50,7 @@
     </div>
     <div class="fieldset">
       <h3>{{'Page header'|trans}}</h3>
-      {% set fancy_class = form.page_header.vars.value == 'fancy' ? 'fancy' : 'fancy d-none' %}
+      {% set fancy_class = form.page_header.vars.value == 'fancy' ? 'fancy mb-3' : 'fancy mb-3 d-none' %}
       {{ form_row(form.page_header) }}
       {{ form_row(form.page_header_image, {row_attr: {class: fancy_class}}) }}
       {{ form_row(form.page_header_both_navs) }}
@@ -99,7 +100,7 @@
   <div id="social-integration" class="tab-content">
     <div class="fieldset">
       <h3>{{'Social integration'|trans}}</h3>
-      {% set social_class = form.social_enabled.vars.data ? 'social' : 'social d-none' %}
+      {% set social_class = form.social_enabled.vars.data ? 'social mb-3' : 'social mb-3 d-none' %}
       {{ form_row(form.social_enabled) }}
       {{ form_row(form.social_twitter, {row_attr: {class: social_class}}) }}
       {{ form_row(form.social_facebook, {row_attr: {class: social_class}}) }}

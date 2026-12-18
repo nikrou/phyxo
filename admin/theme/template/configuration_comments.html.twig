@@ -12,7 +12,7 @@
 	    <p>
 		<label class="font-checkbox">
 		    <i class="fa fa-check-square"></i>
-		    <input type="checkbox" name="activate_comments" id="activate_comments"{% if comments.activate_comments %} checked="checked"{% endif %} data-toggle="collapse" data-target="#comments-params">
+		    <input type="checkbox" name="activate_comments" id="activate_comments"{% if comments.activate_comments %} checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#comments-params">
 		    {{'Activate comments'|trans}}
 		</label>
 	    </p>
@@ -36,7 +36,7 @@
 		<p>
 		    <label>
 			{{'Default comments order'|trans}}
-			<select name="comments_order" class="custom-select">
+			<select name="comments_order" class="form-select">
 			    {% for value, label in comments.comments_order_options %}
 				<option value="{{value}}" {% if value == comments.comments_order %}selected="selected"{% endif %}>{{label}}</option>
 			    {% endfor %}
@@ -47,7 +47,7 @@
 		<p>
 		    <label class="font-checkbox">
 			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_validation" {% if comments.comments_validation %}checked="checked"{% endif %} data-toggle="collapse" data-target="#admin-comment-validation">
+			<input type="checkbox" name="comments_validation" {% if comments.comments_validation %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-comment-validation">
 			{{'Validation'|trans}}
 		    </label>
 		</p>
@@ -79,7 +79,7 @@
 		<p>
 		    <label class="font-checkbox">
 			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="user_can_edit_comment" {% if comments.user_can_edit_comment %}checked="checked"{% endif %} data-toggle="collapse" data-target="#admin-edit-comment">
+			<input type="checkbox" name="user_can_edit_comment" {% if comments.user_can_edit_comment %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-edit-comment">
 			{{'Allow users to edit their own comments'|trans}}
 		    </label>
 		</p>
@@ -87,7 +87,7 @@
 		<p>
 		    <label class="font-checkbox">
 			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="user_can_delete_comment" {% if comments.user_can_delete_comment %}checked="checked"{% endif %} data-toggle="collapse" data-target="#admin-delete-comment">
+			<input type="checkbox" name="user_can_delete_comment" {% if comments.user_can_delete_comment %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-delete-comment">
 			{{'Allow users to delete their own comments'|trans}}
 		    </label>
 		</p>

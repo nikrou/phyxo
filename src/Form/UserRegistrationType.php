@@ -33,7 +33,7 @@ class UserRegistrationType extends AbstractType
     {
         $emailConstraints = [];
         if ($this->conf['obligatory_user_mail_address']) {
-            $emailConstraints = [new NotBlank(['message' => 'Please enter your email'])];
+            $emailConstraints = [new NotBlank(message: 'Please enter your email')];
         }
 
         $builder

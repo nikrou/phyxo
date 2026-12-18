@@ -1,5 +1,6 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
+{% form_theme form '_form_theme.html.twig' %}
 
 {% block breadcrumb_items %}
     <li class="breadcrumb-item"><a href="{{ path('admin_tags') }}">{{'Tags'|trans}}</a></li>

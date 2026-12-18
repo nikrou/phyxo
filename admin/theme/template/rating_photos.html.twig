@@ -12,11 +12,11 @@
 {% block content %}
     <form action="{{F_ACTION}}" method="GET">
 	<p>
-	    <a class="btn btn-submit" href="#form-filter" data-toggle="collapse">{{'Show/Hide form filter'|trans}}</a>
+	    <a class="btn btn-submit" href="#form-filter" data-bs-toggle="collapse">{{'Show/Hide form filter'|trans}}</a>
 	</p>
 	<div class="form-filter collapse" id="form-filter">
 	    <h3>{{'Filter'|trans}}</h3>
-	    <div class="form-group">
+	    <div class="mb-3">
 		<label for="order-by">{{'Sort by'|trans}}</label>
 		<select name="order_by" id="order-by" class="form-control">
 		    {% for option, label in order_by_options %}
@@ -25,7 +25,7 @@
 		</select>
 	    </div>
 
-	    <div class="form-group">
+	    <div class="mb-3">
 		<label for="users">{{'Users'|trans}}</label>
 		<select name="users" id="users" class="form-control">
 		    {% for option, label in user_options %}
@@ -34,7 +34,7 @@
 		</select>
 	    </div>
 
-	    <div class="form-group">
+	    <div class="mb-3">
 		<label for="display">{{'Number of items'|trans}}</label>
 		<input type="text" class="form-control" name="display" id="display" size="2" value="{{DISPLAY}}">
 	    </div>
@@ -90,7 +90,7 @@
 				    </td>
 				    <td>{{rate.date|date}}</td>
 				    <td>
-					<button data-confirm="{{'Are you sure?'|trans}}" data-action="{{WS_RATES_DELETE}}" data-data="{'image_id': {{image.id}},'user_id': {{rate.user_id}}{% if rate.anonymous_id %},'anonymous_id': '{{rate.anonymous_id}}'{% endif %}}" data-method="POST" data-delete="#rate-{{rate.md5sum}}" data-toggle="modal" data-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
+					<button data-confirm="{{'Are you sure?'|trans}}" data-action="{{WS_RATES_DELETE}}" data-data="{'image_id': {{image.id}},'user_id': {{rate.user_id}}{% if rate.anonymous_id %},'anonymous_id': '{{rate.anonymous_id}}'{% endif %}}" data-method="POST" data-delete="#rate-{{rate.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
 				    </td>
 				</tr>
 			    {% endfor %}

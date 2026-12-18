@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-    <p><a class="btn btn-submit" data-toggle="collapse" href="#add-group"><i class="fa fa-plus-circle"></i> {{'Add group'|trans}}</a></p>
+    <p><a class="btn btn-submit" data-bs-toggle="collapse" href="#add-group"><i class="fa fa-plus-circle"></i> {{'Add group'|trans}}</a></p>
 
     <form method="post" action="{{path('admin_groups')}}">
 	<div class="fieldset collapse" id="add-group">
@@ -20,7 +20,7 @@
 
 	    <p>
 		<input class="btn btn-submit" name="submit_add" type="submit" value="{{'Add'|trans}}">
-		<a class="btn btn-cancel" href="#add-group" data-toggle="collapse">{{'Cancel'|trans}}</a>
+		<a class="btn btn-cancel" href="#add-group" data-bs-toggle="collapse">{{'Cancel'|trans}}</a>
 	    </p>
 	</div>
     </form>
@@ -66,7 +66,7 @@
 	    <h3>{{'Action'|trans}}</h3>
 	    <div id="forbidAction">{{'No group selected, no action possible.'|trans}}</div>
 	    <div id="permitAction" class="d-none">
-		<select class="custom-select" name="selectAction">
+		<select class="form-select" name="selectAction">
 		    <option value="-1">{{'Choose an action'|trans}}</option>
 		    <option disabled="disabled">------------------</option>
 		    <option value="rename">{{'Rename'|trans}}</option>
