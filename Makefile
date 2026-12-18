@@ -15,7 +15,7 @@ DEV_PATH=$(DIST)/$(APP_NAME)
 ADMIN_THEME_PATH=admin/theme
 PUBLIC_THEME_PATH=themes/treflez
 
-ADMIN_MANIFEST=$(ADMIN_THEME_PATH)/build/manifest.json
+ADMIN_MANIFEST=public/$(ADMIN_THEME_PATH)/build/manifest.json
 PUBLIC_MANIFEST=$(PUBLIC_THEME_PATH)/build/manifest.json
 
 .DEFAULT_GOAL := help
@@ -28,13 +28,23 @@ PUBLIC_MANIFEST=$(PUBLIC_THEME_PATH)/build/manifest.json
 
 config: clean ## prepare environment for building archive
 	mkdir -p $(DIST)/$(APP_NAME)/bin
-	cp -pr .env public include install templates translations config src \
+	cp -pr .env include install templates translations config src \
 	CHANGELOG.md LICENSE README.md $(DIST)/$(APP_NAME)/
+	# only the files of public/ that belong to the release: a working copy also holds old builds and symlinks
+	mkdir -p $(DIST)/$(APP_NAME)/public
+	cp -pr public/index.php public/imgs $(DIST)/$(APP_NAME)/public/
 	cp -p tools/.htaccess $(DIST)/$(APP_NAME)/
 
 	cp -p composer.* symfony.lock $(DIST)/$(APP_NAME)/
 	cp -p bin/console $(DIST)/$(APP_NAME)/bin/
 	$(COMPOSER) install --no-dev -o -d $(DIST)/$(APP_NAME) --no-scripts
+
+	# API Platform documentation assets: moved rather than linked from public/bundles, otherwise zip stores them twice;
+	# ReDoc is disabled (api_platform.enable_re_doc) and there is no GraphQL
+	mkdir -p $(DIST)/$(APP_NAME)/public/bundles
+	mv $(DIST)/$(APP_NAME)/vendor/api-platform/symfony/Bundle/Resources/public $(DIST)/$(APP_NAME)/public/bundles/apiplatform
+	rm -fr $(DIST)/$(APP_NAME)/public/bundles/apiplatform/redoc $(DIST)/$(APP_NAME)/public/bundles/apiplatform/init-redoc-ui.js \
+		$(DIST)/$(APP_NAME)/public/bundles/apiplatform/graphiql-style.css $(DIST)/$(APP_NAME)/public/bundles/apiplatform/init-graphiql.js
 
 	rm -f $(DIST)/$(APP_NAME)/bin/phpunit $(DIST)/$(APP_NAME)/bin/simple-phpunit $(DIST)/$(APP_NAME)/phpunit.xml.dist
 	rm -fr $(DIST)/$(APP_NAME)/config/packages/dev $(DIST)/$(APP_NAME)/config/packages/test
@@ -67,7 +77,9 @@ config: clean ## prepare environment for building archive
 		$(DIST)/$(APP_NAME)/vendor/symfony/intl/Resources/data/currencies		\
 		$(DIST)/$(APP_NAME)/vendor/symfony/intl/Resources/data/timezones
 
-	find $(DIST)/$(APP_NAME)/vendor/symfony/intl/Resources/data/locales/* | grep -v '(fr|en)' | xargs rm -fr ;
+	# licenses must be redistributed with the packages
+	find $(DIST)/$(APP_NAME)/vendor -type f \( -iname '*.md' -o -iname '*.rst' \) ! -iname 'LICENSE*' ! -iname 'COPYING*' -delete
+	find $(DIST) -type f \( -name '*.js.map' -o -name '*.css.map' \) -delete
 
 	# empty dirs
 	mkdir -p $(DIST)/$(APP_NAME)/upload $(DIST)/$(APP_NAME)/media							\
@@ -95,6 +107,8 @@ config_assets:
 
 	# copy admin theme
 	cp -pr admin $(DIST)/$(APP_NAME)/
+	mkdir -p $(DIST)/$(APP_NAME)/public/admin/theme
+	cp -pr public/admin/theme/build $(DIST)/$(APP_NAME)/public/admin/theme/
 
 	# remove node_modules and other stuff for dev
 	rm -fr $(DIST)/$(APP_NAME)/themes/treflez/src $(DIST)/$(APP_NAME)/themes/treflez/node_modules \
@@ -112,14 +126,14 @@ dist: build dist-tgz dist-zip ## create compressed archives (zip and tgz) for Ph
 dist-tgz: config $(ADMIN_MANIFEST) $(PUBLIC_MANIFEST) config_assets ## build tgz archive for Phyxo
 	cd $(DIST); \
 	mkdir -p $(TARGET); \
-	tar zcvf $(TARGET)/$(APP_NAME)-$(APP_VERSION).tgz $(APP_NAME) ; \
+	tar cvf - $(APP_NAME) | gzip -9 > $(TARGET)/$(APP_NAME)-$(APP_VERSION).tgz ; \
 	cd ..
 
 dist-zip: config $(ADMIN_MANIFEST) $(PUBLIC_MANIFEST) config_assets ## build zip archive for Phyxo
 	cd $(DIST); \
 	mkdir -p $(TARGET); \
 	rm -f $(TARGET)/$(APP_NAME)-$(APP_VERSION).zip ; \
-	zip -v -r9 $(TARGET)/$(APP_NAME)-$(APP_VERSION).zip $(APP_NAME) ; \
+	zip -v -r9 -X $(TARGET)/$(APP_NAME)-$(APP_VERSION).zip $(APP_NAME) ; \
 	cd ..
 
 version:
@@ -133,10 +147,9 @@ version:
 # admin theme
 build-admin-assets: $(ADMIN_MANIFEST) ## build admin theme
 
-admin_js_files := $(wildcard admin/theme/src/*/*.js)
-admin_scss_files := $(wildcard admin/theme/src/*/*.scss)
+admin_src_files := $(shell find $(ADMIN_THEME_PATH)/src -type f)
 
-$(ADMIN_MANIFEST): $(admin_js_files) $(admin_scss_files) $(ADMIN_THEME_PATH)/webpack.config.js $(ADMIN_THEME_PATH)/node_modules
+$(ADMIN_MANIFEST): $(admin_src_files) $(ADMIN_THEME_PATH)/webpack.config.js $(ADMIN_THEME_PATH)/node_modules
 	cd $(ADMIN_THEME_PATH) ;		\
 	npm run build ;				\
 	cd -
@@ -150,10 +163,9 @@ $(ADMIN_THEME_PATH)/node_modules: $(ADMIN_THEME_PATH)/package-lock.json
 # public theme
 build-public-assets: $(PUBLIC_MANIFEST) ## build public theme
 
-public_js_files := $(wildcard themes/trelfez/src/*/*.js)
-public_scss_files := $(wildcard themes/treflez/src/*/*.scss)
+public_src_files := $(shell find $(PUBLIC_THEME_PATH)/src -type f)
 
-$(PUBLIC_MANIFEST): $(public_js_files) $(public_scss_files) $(PUBLIC_THEME_PATH)/webpack.config.js $(PUBLIC_THEME_PATH)/node_modules
+$(PUBLIC_MANIFEST): $(public_src_files) $(PUBLIC_THEME_PATH)/webpack.config.js $(PUBLIC_THEME_PATH)/node_modules
 	cd $(PUBLIC_THEME_PATH) ;		\
 	npm run build ;				\
 	cd -

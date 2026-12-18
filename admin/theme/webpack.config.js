@@ -11,7 +11,7 @@
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const path = require('path')
 const webpack = require('webpack')
-const WebpackAssetsManifest = require('webpack-assets-manifest')
+const { WebpackAssetsManifest } = require('webpack-assets-manifest')
 
 const HOST = process.env.HOST ? process.env.HOST : 'localhost'
 const PORT = process.env.PORT ? process.env.PORT : 8080
@@ -79,7 +79,9 @@ module.exports = {
           {
             loader: 'sass-loader',
             options: {
-              implementation: require('dart-sass'),
+              implementation: require('sass'),
+              // Bootstrap 4 and Font Awesome 4 use Sass features deprecated since Dart Sass 1.80; they cannot be changed here
+              sassOptions: { quietDeps: true },
             },
           },
         ],
