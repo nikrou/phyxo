@@ -133,15 +133,21 @@ class RateRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<array{image: int, avg: numeric-string}>
+     * @return list<array{image: int, avg: float}>
      */
-    public function calculateAverageByImage()
+    public function calculateAverageByImage(): array
     {
         $qb = $this->createQueryBuilder('r');
         $qb->select('IDENTITY(r.image) AS image, AVG(r.rate) AS avg');
         $qb->groupBy('r.image');
 
-        return $qb->getQuery()->getResult();
+        // drivers do not return the average the same way: a string with MySQL and PostgreSQL, a float with SQLite
+        $averages = [];
+        foreach ($qb->getQuery()->getResult() as $row) {
+            $averages[] = ['image' => $row['image'], 'avg' => (float) $row['avg']];
+        }
+
+        return $averages;
     }
 
     public function delete(Rate $rate): void

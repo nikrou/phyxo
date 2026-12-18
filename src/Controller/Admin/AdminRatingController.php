@@ -265,7 +265,7 @@ class AdminRatingController extends AbstractController
         // all image averages
         $all_img_sum = [];
         foreach ($rateRepository->calculateAverageByImage() as $rate) {
-            $all_img_sum[$rate['image']] = ['avg' => (float) $rate['avg']];
+            $all_img_sum[$rate['image']] = ['avg' => $rate['avg']];
         }
 
         $best_rated = [];
