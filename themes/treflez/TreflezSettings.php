@@ -11,10 +11,10 @@
 
 namespace Themes\treflez;
 
-use Phyxo\Extension\AbstractThemeSettings;
+use Phyxo\Extension\AbstractExtensionSettings;
 use Symfony\Component\Validator\Constraints as Assert;
 
-class TreflezSettings extends AbstractThemeSettings
+class TreflezSettings extends AbstractExtensionSettings
 {
     public const ?string LEGACY_CONF_PARAM = 'treflez';
 

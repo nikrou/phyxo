@@ -867,4 +867,13 @@ return [
     'Add write access to the "{directory}" directory' => 'Donner les droits d\'écriture au répertoire "{directory}"',
     'A comment has been edited' => 'Un commentaire a été modifié',
     'Comment by %by%' => 'Commentaire par %by%',
+    'No plugin' => 'Aucun plugin',
+    'Settings' => 'Réglages',
+    'Plugin {plugin} has been activated' => 'Le plugin {plugin} a été activé',
+    'Plugin {plugin} has been deactivated' => 'Le plugin {plugin} a été désactivé',
+    'Plugin {plugin} has been uninstalled' => 'Le plugin {plugin} a été désinstallé',
+    'Plugin {plugin} has been restored' => 'Le plugin {plugin} a été restauré',
+    'Plugin {plugin} has been deleted' => 'Le plugin {plugin} a été supprimé',
+    'All plugins have been deactivated' => 'Tous les plugins ont été désactivés',
+    'Invalid security token, please try again' => 'Jeton de sécurité invalide, veuillez réessayer',
 ];

@@ -11,8 +11,6 @@
 
 namespace Phyxo\Functions\Ws;
 
-use App\Entity\Plugin as EntityPlugin;
-use Phyxo\Plugin\Plugins;
 use Phyxo\Ws\Error;
 use Phyxo\Ws\Server;
 
@@ -26,13 +24,12 @@ class Plugin
      */
     public static function getList($params, Server $service)
     {
-        $plugins = new Plugins($service->getManagerRegistry()->getRepository(EntityPlugin::class), $service->getUserMapper());
-        $plugins->setRootPath($service->getParams()->get('plugins_dir'));
+        $plugins = $service->getPlugins();
         $plugins->sortFsPlugins('name');
         $plugin_list = [];
 
         foreach ($plugins->getFsPlugins() as $plugin_id => $fs_plugin) {
-            $state = isset($plugins->getDbPlugins()[$plugin_id]) ? $plugins->getDbPlugins()[$plugin_id]['state'] : 'uninstalled';
+            $state = isset($plugins->getDbPlugins()[$plugin_id]) ? $plugins->getDbPlugins()[$plugin_id]->getState()->value : 'uninstalled';
 
             $plugin_list[] = [
                 'id' => $plugin_id,
@@ -57,11 +54,9 @@ class Plugin
      */
     public static function performAction($params, Server $service)
     {
-        $plugins = new Plugins($service->getManagerRegistry()->getRepository(EntityPlugin::class), $service->getUserMapper());
-        $plugins->setRootPath($service->getParams()->get('plugins_dir'));
-        $error = $plugins->performAction($params['action'], $params['plugin']);
+        $error = $service->getPlugins()->performAction($params['action'], $params['plugin']);
 
-        if ($error !== '' && $error !== '0') {
+        if ($error !== '') {
             return new Error(500, $error);
         }
 

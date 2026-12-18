@@ -85,11 +85,14 @@ class PluginRepository extends ServiceEntityRepository
 
     public function deleteById(string $plugin_id): void
     {
-        $qb = $this->createQueryBuilder('p');
-        $qb->where('p.id = :id');
-        $qb->setParameter('id', $plugin_id);
-        $qb->delete();
+        // not a DQL DELETE: the loaded entity would stay in the identity map, and installing the plugin again
+        // in the same request (restore) would fail
+        $plugin = $this->find($plugin_id);
+        if ($plugin === null) {
+            return;
+        }
 
-        $qb->getQuery()->getResult();
+        $this->getEntityManager()->remove($plugin);
+        $this->getEntityManager()->flush();
     }
 }

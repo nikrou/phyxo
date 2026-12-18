@@ -856,4 +856,13 @@ return [
     'A comment has been edited' => 'A comment has been edited',
     'Comment by %by%' => 'Comment by %by%',
     '[{title}] Visit album {album}' => '[{title}] Visit album {album}',
+    'No plugin' => 'No plugin',
+    'Settings' => 'Settings',
+    'Plugin {plugin} has been activated' => 'Plugin {plugin} has been activated',
+    'Plugin {plugin} has been deactivated' => 'Plugin {plugin} has been deactivated',
+    'Plugin {plugin} has been uninstalled' => 'Plugin {plugin} has been uninstalled',
+    'Plugin {plugin} has been restored' => 'Plugin {plugin} has been restored',
+    'Plugin {plugin} has been deleted' => 'Plugin {plugin} has been deleted',
+    'All plugins have been deactivated' => 'All plugins have been deactivated',
+    'Invalid security token, please try again' => 'Invalid security token, please try again',
 ];

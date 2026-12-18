@@ -13,25 +13,72 @@ namespace Phyxo\Extension;
 
 use App\Services\AssetsManager;
 use App\Twig\ThemeLoader;
+use Override;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
-abstract class AbstractPlugin implements EventSubscriberInterface
+/**
+ * Class Plugins\<id>\<id> of a plugin, a service of the container. A plugin made only of console commands
+ * (in Plugins\<id>\Command) does not need one.
+ *
+ * Its listeners (getSubscribedEvents()) are called only while the plugin is active.
+ */
+abstract class AbstractPlugin implements EventSubscriberInterface, ConfigurableExtensionInterface
 {
-    private const string CLASSNAME_FORMAT = '\\Plugins\\%s\\%s';
-    private const string COMMAND_CLASSNAME_FORMAT = 'Plugins\%s\Command';
-
     public function __construct(protected AssetsManager $assetsManager, private readonly ThemeLoader $themeLoader)
     {
     }
 
-    public static function getClassName(string $plugin_id): string
+    public static function getPluginId(): string
     {
-        return sprintf(self::CLASSNAME_FORMAT, $plugin_id, ucfirst($plugin_id));
+        $namespace = substr(static::class, 0, (int) strrpos(static::class, '\\'));
+
+        return substr($namespace, (int) strrpos($namespace, '\\') + 1);
     }
 
-    public static function getCommandClassName(string $plugin_id): string
+    #[Override]
+    public static function getSubscribedEvents(): array
     {
-        return sprintf(self::COMMAND_CLASSNAME_FORMAT, $plugin_id);
+        return [];
+    }
+
+    /**
+     * Called when the plugin is installed, before its first activation. An exception stops the installation, and its
+     * message is displayed.
+     */
+    public function install(): void
+    {
+    }
+
+    /**
+     * Called when the files of the plugin have been replaced by a new version. An exception is displayed.
+     */
+    public function update(string $previousVersion, string $newVersion): void
+    {
+    }
+
+    /**
+     * Called when the plugin is uninstalled, to remove what install() created; its settings are removed by Phyxo.
+     */
+    public function uninstall(): void
+    {
+    }
+
+    #[Override]
+    public function getSettingsClass(): ?string
+    {
+        return null;
+    }
+
+    #[Override]
+    public function getSettingsFormType(): ?string
+    {
+        return null;
+    }
+
+    #[Override]
+    public function getAdminTemplate(): string
+    {
+        return 'extension_settings.html.twig';
     }
 
     public function addPluginCss(string $plugin_id, string $css): void

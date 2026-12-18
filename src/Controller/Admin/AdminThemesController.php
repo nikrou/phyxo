@@ -12,9 +12,10 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
+use App\Enum\ExtensionType;
 use App\Repository\ThemeRepository;
 use App\Repository\UserInfosRepository;
-use App\Services\ThemeSettingsManager;
+use App\Services\ExtensionSettingsManager;
 use App\Utils\DirectoryManager;
 use DateTime;
 use Exception;
@@ -267,7 +268,7 @@ class AdminThemesController extends AbstractController
         } else {
             $error = $themes->performAction($action, $theme);
             if ($action === 'delete' && $error === '') {
-                ThemeSettingsManager::deleteFromConf($conf, $theme);
+                ExtensionSettingsManager::deleteFromConf($conf, ExtensionType::THEME, $theme);
             }
 
             if ($action === 'activate' && is_dir($originDir = $themesDir . '/' . $theme . '/build')) {

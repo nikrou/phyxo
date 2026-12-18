@@ -11,97 +11,56 @@
 
 namespace App\EventSubscriber;
 
-use App\DataMapper\UserMapper;
-use App\Enum\ExtensionStateType;
-use App\Repository\PluginRepository;
-use App\Services\AssetsManager;
-use App\Twig\ThemeLoader;
-use Phyxo\Extension\AbstractPlugin;
-use Phyxo\Extension\ExtensionCollection;
-use Phyxo\Plugin\Plugins;
+use App\Services\ActivePlugins;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\KernelEvents;
 
+/**
+ * The console commands of a plugin (Plugins\<id>\Command\...) are services like the others: they are hidden from
+ * the list and cannot be run while the plugin is not active.
+ */
 class ExtensionManagerSubscriber implements EventSubscriberInterface
 {
-    private readonly Plugins $plugins;
-
-    /**
-     * @TODO: change Plugins interface to only accept language instead of UserMapper
-     * event better : make Plugins a service
-     */
-    public function __construct(
-        PluginRepository $pluginRepository,
-        UserMapper $userMapper,
-        private readonly AssetsManager $assetsManager,
-        string $pluginsDir,
-        string $pemURL,
-        #[Autowire(service: 'event_dispatcher')]
-        private readonly EventDispatcherInterface $eventDispatcher,
-        private readonly ExtensionCollection $extensionCollection,
-        private readonly ThemeLoader $themeLoader,
-    ) {
-        $this->plugins = new Plugins($pluginRepository, $userMapper);
-        $this->plugins->setRootPath($pluginsDir);
-        $this->plugins->setExtensionsURL($pemURL);
+    public function __construct(private readonly ActivePlugins $activePlugins)
+    {
     }
 
     public static function getSubscribedEvents(): array
     {
         return [
-            KernelEvents::REQUEST => ['registerPlugins'],
             ConsoleEvents::COMMAND => ['checkAvailability'],
         ];
-    }
-
-    public function registerPlugins(RequestEvent $event): void
-    {
-        if ($event->isMainRequest() === false) {
-            return;
-        }
-
-        $request = $event->getRequest();
-        if ($request->attributes->get('_route') === 'admin_plugins_installed') {
-            return;
-        }
-
-        foreach ($this->plugins->getDbPlugins(ExtensionStateType::ACTIVE) as $plugin) {
-            $className = AbstractPlugin::getClassName($plugin->getId());
-
-            if (class_exists($className) && method_exists($className, 'getSubscribedEvents')) {
-                $subscriber = new $className($this->assetsManager, $this->themeLoader);
-                if ($subscriber instanceof EventSubscriberInterface) {
-                    $this->eventDispatcher->addSubscriber($subscriber);
-                }
-            }
-        }
     }
 
     public function checkAvailability(ConsoleCommandEvent $event): void
     {
         $command = $event->getCommand();
-        $application = $command->getApplication();
+        if ($command === null) {
+            return;
+        }
 
-        if ($command->getName() === 'list') {
-            foreach ($this->plugins->getDbPlugins(ExtensionStateType::INACTIVE) as $plugin) {
-                if ($this->extensionCollection->getExtensionsByClass()) {
-                    /* @phpstan-ignore-next-line */
-                    foreach ($this->extensionCollection->getExtensionsByClass()[$plugin->getId()] as $command_name) {
-                        $application->get($command_name)->setHidden(true);
-                    }
+        if ($command->getName() === 'list' && $command->getApplication() !== null) {
+            foreach ($command->getApplication()->all() as $applicationCommand) {
+                if (!$this->isAvailable($applicationCommand)) {
+                    $applicationCommand->setHidden(true);
                 }
             }
-        } elseif (isset($this->extensionCollection->getExtensionsByName()[$command->getName()])) {
-            $command_name = $this->extensionCollection->getExtensionsByName()[$command->getName()];
-            $pluginsForCommand = array_filter($this->plugins->getDbPlugins(ExtensionStateType::INACTIVE), fn ($p): bool => $p->getId() === $command_name);
-            if ($pluginsForCommand !== []) {
-                $event->disableCommand();
-            }
+        } elseif (!$this->isAvailable($command)) {
+            $event->disableCommand();
         }
+    }
+
+    private function isAvailable(Command $command): bool
+    {
+        $pluginId = self::getPluginId($command);
+
+        return $pluginId === null || $this->activePlugins->isActive($pluginId);
+    }
+
+    public static function getPluginId(Command $command): ?string
+    {
+        return preg_match('`^Plugins\\\\([^\\\\]+)\\\\Command\\\\`', $command::class, $matches) ? $matches[1] : null;
     }
 }

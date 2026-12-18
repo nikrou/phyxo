@@ -25,6 +25,7 @@ use Exception;
 use Imagine\Image\ImagineInterface;
 use Phyxo\Conf;
 use Phyxo\Image\ImageStandardParams;
+use Phyxo\Plugin\Plugins;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -44,6 +45,7 @@ class Server
     private ?ImageMapper $imageMapper = null;
     private ?string $phyxoVersion = null;
     private ?Conf $conf = null;
+    private Plugins $plugins;
     private ?RouterInterface $router = null;
     private ?ImageStandardParams $image_std_params = null;
     private ?UserPasswordHasherInterface $passwordHasher = null;
@@ -186,6 +188,16 @@ class Server
     public function getCoreVersion(): ?string
     {
         return $this->phyxoVersion;
+    }
+
+    public function setPlugins(Plugins $plugins): void
+    {
+        $this->plugins = $plugins;
+    }
+
+    public function getPlugins(): Plugins
+    {
+        return $this->plugins;
     }
 
     public function setConf(Conf $conf): void

@@ -11,9 +11,9 @@
 
 namespace Phyxo\Extension;
 
-use Symfony\Component\Form\FormTypeInterface;
+use Override;
 
-abstract class AbstractTheme
+abstract class AbstractTheme implements ConfigurableExtensionInterface
 {
     public static function getThemeId(): string
     {
@@ -22,27 +22,21 @@ abstract class AbstractTheme
         return substr($namespace, (int) strrpos($namespace, '\\') + 1);
     }
 
-    /**
-     * @return class-string<AbstractThemeSettings>|null null when the theme has no settings
-     */
+    #[Override]
     public function getSettingsClass(): ?string
     {
         return null;
     }
 
-    /**
-     * @return class-string<FormTypeInterface>|null
-     */
+    #[Override]
     public function getSettingsFormType(): ?string
     {
         return null;
     }
 
-    /**
-     * Template of the settings page, relative to the theme directory; the default one displays the whole form.
-     */
+    #[Override]
     public function getAdminTemplate(): string
     {
-        return 'theme_settings.html.twig';
+        return 'extension_settings.html.twig';
     }
 }

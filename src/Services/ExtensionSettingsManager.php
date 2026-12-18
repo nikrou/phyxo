@@ -11,11 +11,12 @@
 
 namespace App\Services;
 
-use App\DependencyInjection\Compiler\ThemeIdPass;
+use App\DependencyInjection\Compiler\ExtensionPass;
 use App\Enum\ConfEnum;
+use App\Enum\ExtensionType;
 use Phyxo\Conf;
-use Phyxo\Extension\AbstractTheme;
-use Phyxo\Extension\AbstractThemeSettings;
+use Phyxo\Extension\AbstractExtensionSettings;
+use Phyxo\Extension\ConfigurableExtensionInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -25,16 +26,20 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-class ThemeSettingsManager
+/**
+ * Settings of the themes and plugins, stored as JSON in the configuration parameter "<type>_<id>".
+ */
+class ExtensionSettingsManager
 {
-    private const string CONF_PREFIX = 'theme_';
-
     /**
-     * @param ServiceLocator<AbstractTheme> $themes
+     * @param ServiceLocator<ConfigurableExtensionInterface> $themes
+     * @param ServiceLocator<ConfigurableExtensionInterface> $plugins
      */
     public function __construct(
-        #[AutowireLocator(ThemeIdPass::TAG, indexAttribute: ThemeIdPass::ID_ATTRIBUTE)]
+        #[AutowireLocator(ExtensionPass::THEME_TAG, indexAttribute: ExtensionPass::ID_ATTRIBUTE)]
         private readonly ServiceLocator $themes,
+        #[AutowireLocator(ExtensionPass::PLUGIN_TAG, indexAttribute: ExtensionPass::ID_ATTRIBUTE)]
+        private readonly ServiceLocator $plugins,
         private readonly Conf $conf,
         #[Autowire(service: 'serializer')]
         private readonly NormalizerInterface&DenormalizerInterface $serializer,
@@ -42,27 +47,29 @@ class ThemeSettingsManager
     ) {
     }
 
-    public function getTheme(string $themeId): ?AbstractTheme
+    public function getExtension(ExtensionType $type, string $id): ?ConfigurableExtensionInterface
     {
-        return $this->themes->has($themeId) ? $this->themes->get($themeId) : null;
+        $extensions = $type === ExtensionType::THEME ? $this->themes : $this->plugins;
+
+        return $extensions->has($id) ? $extensions->get($id) : null;
     }
 
-    public function hasSettings(string $themeId): bool
+    public function hasSettings(ExtensionType $type, string $id): bool
     {
-        return $this->getTheme($themeId)?->getSettingsClass() !== null;
+        return $this->getExtension($type, $id)?->getSettingsClass() !== null;
     }
 
     /**
      * Settings as stored, completed by the default values; a stored value that is no longer valid is replaced by its default.
      */
-    public function load(string $themeId): ?AbstractThemeSettings
+    public function load(ExtensionType $type, string $id): ?AbstractExtensionSettings
     {
-        $settingsClass = $this->getTheme($themeId)?->getSettingsClass();
+        $settingsClass = $this->getExtension($type, $id)?->getSettingsClass();
         if ($settingsClass === null) {
             return null;
         }
 
-        $stored = $this->conf[self::confParam($themeId)];
+        $stored = $this->conf[self::confParam($type, $id)];
         if (is_array($stored) && isset($stored['version'], $stored['values']) && is_array($stored['values'])) {
             $version = (int) $stored['version'];
             $values = $stored['values'];
@@ -91,10 +98,10 @@ class ThemeSettingsManager
         return $settings;
     }
 
-    public function save(string $themeId, AbstractThemeSettings $settings): void
+    public function save(ExtensionType $type, string $id, AbstractExtensionSettings $settings): void
     {
         $this->conf->addOrUpdateParam(
-            self::confParam($themeId),
+            self::confParam($type, $id),
             ['version' => $settings::VERSION, 'values' => $this->serializer->normalize($settings)],
             ConfEnum::JSON
         );
@@ -105,19 +112,19 @@ class ThemeSettingsManager
     }
 
     /**
-     * Called once the theme files are deleted, when its class can no longer be loaded.
+     * Static, to be usable once the files of the extension are deleted and its class can no longer be loaded.
      */
-    public static function deleteFromConf(Conf $conf, string $themeId): void
+    public static function deleteFromConf(Conf $conf, ExtensionType $type, string $id): void
     {
-        unset($conf[self::confParam($themeId)]);
+        unset($conf[self::confParam($type, $id)]);
     }
 
-    private static function confParam(string $themeId): string
+    private static function confParam(ExtensionType $type, string $id): string
     {
-        return self::CONF_PREFIX . $themeId;
+        return $type->value . '_' . $id;
     }
 
-    private function resetInvalidValues(AbstractThemeSettings $settings): void
+    private function resetInvalidValues(AbstractExtensionSettings $settings): void
     {
         $violations = $this->validator->validate($settings);
         if (count($violations) === 0) {

@@ -62,21 +62,6 @@ export const updateIgnore = ({
     .catch((err) => console.error(err))
 }
 
-export const performAction = (plugin, action) => {
-  const fetch_url = `${ws_url}?method=pwg.plugins.performAction`
-  const params = {
-    plugin,
-    action,
-  }
-
-  return fetch(fetch_url, {
-    ...POST_PARAMS,
-    ...encodeParamsToBody(params),
-  })
-    .then((response) => response)
-    .catch((err) => console.error(err))
-}
-
 export const checkUpdates = () => {
   const fetch_url = `${ws_url}?pwg.extensions.checkUpdates`
 

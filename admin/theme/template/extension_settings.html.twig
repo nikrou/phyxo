@@ -4,9 +4,9 @@
 
 {% block breadcrumb_items %}
   <li class="breadcrumb-item">
-    <a href="{{U_PAGE}}">{{'Themes'|trans}}</a>
+    <a href="{{U_PAGE}}">{{section_title|trans}}</a>
   </li>
-  <li class="breadcrumb-item">{{theme_id}}</li>
+  <li class="breadcrumb-item">{{extension_id}}</li>
 {% endblock %}
 
 {% block content %}

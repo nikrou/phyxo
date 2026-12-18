@@ -12,11 +12,15 @@
 namespace App\Tests\Services;
 
 use App\Enum\ConfEnum;
-use App\Services\ThemeSettingsManager;
+use App\Enum\ExtensionType;
+use App\Services\AssetsManager;
+use App\Services\ExtensionSettingsManager;
+use App\Twig\ThemeLoader;
 use Override;
 use Phyxo\Conf;
+use Phyxo\Extension\AbstractExtensionSettings;
+use Phyxo\Extension\AbstractPlugin;
 use Phyxo\Extension\AbstractTheme;
-use Phyxo\Extension\AbstractThemeSettings;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -26,7 +30,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Themes\treflez\TreflezSettings;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
-class ThemeSettingsManagerTest extends KernelTestCase
+class ExtensionSettingsManagerTest extends KernelTestCase
 {
     use ResetDatabase;
 
@@ -45,15 +49,15 @@ class ThemeSettingsManagerTest extends KernelTestCase
     {
         $manager = $this->createManager(['plain' => new PlainTheme()]);
 
-        $this->assertFalse($manager->hasSettings('plain'));
-        $this->assertNull($manager->load('plain'));
-        $this->assertNull($manager->getTheme('unknown'));
-        $this->assertNull($manager->load('unknown'));
+        $this->assertFalse($manager->hasSettings(ExtensionType::THEME, 'plain'));
+        $this->assertNull($manager->load(ExtensionType::THEME, 'plain'));
+        $this->assertNull($manager->getExtension(ExtensionType::THEME, 'unknown'));
+        $this->assertNull($manager->load(ExtensionType::THEME, 'unknown'));
     }
 
     public function testDefaultValuesWhenNothingIsStored(): void
     {
-        $settings = $this->createManager()->load('example');
+        $settings = $this->createManager()->load(ExtensionType::THEME, 'example');
 
         $this->assertEquals(new ExampleSettings(), $settings);
     }
@@ -67,7 +71,7 @@ class ThemeSettingsManagerTest extends KernelTestCase
             'removed_option' => true,
         ]], ConfEnum::JSON);
 
-        $settings = $this->createManager()->load('example');
+        $settings = $this->createManager()->load(ExtensionType::THEME, 'example');
 
         $this->assertInstanceOf(ExampleSettings::class, $settings);
         $this->assertSame('grid', $settings->layout);
@@ -80,7 +84,7 @@ class ThemeSettingsManagerTest extends KernelTestCase
     {
         $this->conf->addOrUpdateParam('theme_example', ['version' => 1, 'values' => ['nb_columns' => 6]], ConfEnum::JSON);
 
-        $settings = $this->createManager()->load('example');
+        $settings = $this->createManager()->load(ExtensionType::THEME, 'example');
 
         $this->assertInstanceOf(ExampleSettings::class, $settings);
         $this->assertSame(6, $settings->columns);
@@ -92,13 +96,13 @@ class ThemeSettingsManagerTest extends KernelTestCase
         $settings = new ExampleSettings();
         $settings->title = 'Saved';
 
-        $manager->save('example', $settings);
+        $manager->save(ExtensionType::THEME, 'example', $settings);
 
         $this->assertSame(
             ['version' => 2, 'values' => ['layout' => 'grid', 'columns' => 4, 'title' => 'Saved', 'captions' => true]],
             $this->conf['theme_example']
         );
-        $this->assertEquals($settings, $manager->load('example'));
+        $this->assertEquals($settings, $manager->load(ExtensionType::THEME, 'example'));
     }
 
     public function testTreflezSettingsStoredBeforeVersioningAreReadThenReplaced(): void
@@ -110,10 +114,10 @@ class ThemeSettingsManagerTest extends KernelTestCase
             'picture_info' => 'removed-position',
             'social_google_plus' => true,
         ], ConfEnum::JSON);
-        $manager = self::getContainer()->get(ThemeSettingsManager::class);
-        $this->assertInstanceOf(ThemeSettingsManager::class, $manager);
+        $manager = self::getContainer()->get(ExtensionSettingsManager::class);
+        $this->assertInstanceOf(ExtensionSettingsManager::class, $manager);
 
-        $settings = $manager->load('treflez');
+        $settings = $manager->load(ExtensionType::THEME, 'treflez');
 
         $this->assertInstanceOf(TreflezSettings::class, $settings);
         $this->assertTrue($settings->fluid_width);
@@ -121,7 +125,7 @@ class ThemeSettingsManagerTest extends KernelTestCase
         $this->assertSame('', $settings->page_header_image);
         $this->assertSame('cards', $settings->picture_info);
 
-        $manager->save('treflez', $settings);
+        $manager->save(ExtensionType::THEME, 'treflez', $settings);
 
         $this->assertFalse(isset($this->conf['treflez']));
         $this->assertIsArray($this->conf['theme_treflez']);
@@ -130,17 +134,37 @@ class ThemeSettingsManagerTest extends KernelTestCase
     public function testSettingsOfADeletedThemeAreRemoved(): void
     {
         $manager = $this->createManager();
-        $manager->save('example', new ExampleSettings());
+        $manager->save(ExtensionType::THEME, 'example', new ExampleSettings());
 
-        ThemeSettingsManager::deleteFromConf($this->conf, 'example');
+        ExtensionSettingsManager::deleteFromConf($this->conf, ExtensionType::THEME, 'example');
 
         $this->assertFalse(isset($this->conf['theme_example']));
     }
 
+    public function testPluginSettingsAreStoredApartFromThemeSettings(): void
+    {
+        $plugin = new ExamplePlugin($this->createStub(AssetsManager::class), $this->createStub(ThemeLoader::class));
+        $manager = $this->createManager(plugins: ['example' => $plugin]);
+        $this->assertTrue($manager->hasSettings(ExtensionType::PLUGIN, 'example'));
+        $this->assertNull($manager->load(ExtensionType::PLUGIN, 'unknown'));
+
+        $settings = new ExampleSettings();
+        $settings->columns = 2;
+        $manager->save(ExtensionType::PLUGIN, 'example', $settings);
+
+        $this->assertEquals($settings, $manager->load(ExtensionType::PLUGIN, 'example'));
+        $this->assertEquals(new ExampleSettings(), $manager->load(ExtensionType::THEME, 'example'));
+        $this->assertIsArray($this->conf['plugin_example']);
+
+        ExtensionSettingsManager::deleteFromConf($this->conf, ExtensionType::PLUGIN, 'example');
+        $this->assertFalse(isset($this->conf['plugin_example']));
+    }
+
     /**
-     * @param array<string, AbstractTheme> $themes
+     * @param array<string, AbstractTheme>  $themes
+     * @param array<string, AbstractPlugin> $plugins
      */
-    private function createManager(array $themes = ['example' => new ExampleTheme()]): ThemeSettingsManager
+    private function createManager(array $themes = ['example' => new ExampleTheme()], array $plugins = []): ExtensionSettingsManager
     {
         $serializer = self::getContainer()->get('serializer');
         $this->assertInstanceOf(NormalizerInterface::class, $serializer);
@@ -148,8 +172,9 @@ class ThemeSettingsManagerTest extends KernelTestCase
         $validator = self::getContainer()->get(ValidatorInterface::class);
         $this->assertInstanceOf(ValidatorInterface::class, $validator);
 
-        return new ThemeSettingsManager(
+        return new ExtensionSettingsManager(
             new ServiceLocator(array_map(static fn (AbstractTheme $theme): callable => static fn (): AbstractTheme => $theme, $themes)),
+            new ServiceLocator(array_map(static fn (AbstractPlugin $plugin): callable => static fn (): AbstractPlugin => $plugin, $plugins)),
             $this->conf,
             $serializer,
             $validator
@@ -157,7 +182,7 @@ class ThemeSettingsManagerTest extends KernelTestCase
     }
 }
 
-class ExampleSettings extends AbstractThemeSettings
+class ExampleSettings extends AbstractExtensionSettings
 {
     public const int VERSION = 2;
 
@@ -194,4 +219,13 @@ class ExampleTheme extends AbstractTheme
 
 class PlainTheme extends AbstractTheme
 {
+}
+
+class ExamplePlugin extends AbstractPlugin
+{
+    #[Override]
+    public function getSettingsClass(): string
+    {
+        return ExampleSettings::class;
+    }
 }

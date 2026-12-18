@@ -164,7 +164,9 @@ class AdminPhotosController extends AbstractController
     public function batch(Request $request, AppUserService $appUserService, ImageRepository $imageRepository, CaddieRepository $caddieRepository): Response
     {
         $caddieRepository->emptyCaddies($appUserService->getUser()->getId());
-        foreach ($imageRepository->findBy(['id' => explode(',', $request->request->getString('batch'))]) as $image) {
+        // an empty id would make PostgreSQL reject the query: it does not cast '' to an integer as MySQL and SQLite do
+        $image_ids = array_filter(array_map(intval(...), explode(',', $request->request->getString('batch'))));
+        foreach ($image_ids === [] ? [] : $imageRepository->findBy(['id' => $image_ids]) as $image) {
             $caddie = new Caddie();
             $caddie->setImage($image);
             $caddie->setUser($appUserService->getUser());

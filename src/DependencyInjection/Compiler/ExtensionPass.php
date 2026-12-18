@@ -1,0 +1,109 @@
+<?php
+/*
+ * This file is part of Phyxo package
+ *
+ * Copyright(c) Nicolas Roudaire  https://www.phyxo.net/
+ * Licensed under the GPL version 2.0 license.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\DependencyInjection\Compiler;
+
+use App\EventListener\PluginEventListener;
+use App\Services\ActivePlugins;
+use Override;
+use Phyxo\Extension\AbstractPlugin;
+use Phyxo\Extension\AbstractTheme;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
+
+/**
+ * Indexes the theme and plugin services by their id, taken from their namespace, so that an extension does not have
+ * to repeat it in an #[AsTaggedItem] attribute (index methods of tagged locators are deprecated since Symfony 8.1).
+ *
+ * The events a plugin subscribes to are registered in the container, as adding listeners at runtime is deprecated
+ * since Symfony 8.2, through listeners that call the plugin only while it is active.
+ */
+class ExtensionPass implements CompilerPassInterface
+{
+    public const string THEME_TAG = 'phyxo.theme';
+    public const string PLUGIN_TAG = 'phyxo.plugin';
+    public const string ID_ATTRIBUTE = 'id';
+
+    #[Override]
+    public function process(ContainerBuilder $container): void
+    {
+        foreach ($this->findExtensions($container, self::THEME_TAG, AbstractTheme::class) as $serviceId => $class) {
+            $this->setId($container->getDefinition($serviceId), self::THEME_TAG, $class::getThemeId());
+        }
+
+        foreach ($this->findExtensions($container, self::PLUGIN_TAG, AbstractPlugin::class) as $serviceId => $class) {
+            $pluginId = $class::getPluginId();
+            $definition = $container->getDefinition($serviceId);
+            $this->setId($definition, self::PLUGIN_TAG, $pluginId);
+
+            $definition->clearTag('kernel.event_subscriber');
+            foreach (self::getListeners($class::getSubscribedEvents()) as [$eventName, $method, $priority]) {
+                $container->register(sprintf('phyxo.plugin_listener.%s.%s.%s', $pluginId, $eventName, $method), PluginEventListener::class)
+                    ->setArguments([$pluginId, new ServiceClosureArgument(new Reference($serviceId)), $method, new Reference(ActivePlugins::class)])
+                    ->addTag('kernel.event_listener', ['event' => $eventName, 'method' => '__invoke', 'priority' => $priority]);
+            }
+        }
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $baseClass
+     *
+     * @return array<string, class-string<T>>
+     */
+    private function findExtensions(ContainerBuilder $container, string $tag, string $baseClass): array
+    {
+        $extensions = [];
+        foreach (array_keys($container->findTaggedServiceIds($tag)) as $serviceId) {
+            $class = $container->getParameterBag()->resolveValue($container->getDefinition($serviceId)->getClass() ?? $serviceId);
+            if (is_string($class) && is_subclass_of($class, $baseClass)) {
+                $extensions[$serviceId] = $class;
+            }
+        }
+
+        return $extensions;
+    }
+
+    private function setId(Definition $definition, string $tag, string $id): void
+    {
+        $definition->clearTag($tag);
+        $definition->addTag($tag, [self::ID_ATTRIBUTE => $id]);
+    }
+
+    /**
+     * Reads the forms getSubscribedEvents() can return: "method", ["method", priority], a list of them, or the named
+     * keys of Symfony 8.2 (["method" => "onEvent", "priority" => 10]).
+     *
+     * @param array<string, mixed> $subscribedEvents
+     *
+     * @return list<array{string, string, int}>
+     */
+    public static function getListeners(array $subscribedEvents): array
+    {
+        $listeners = [];
+        foreach ($subscribedEvents as $eventName => $params) {
+            $definitions = is_string($params) || isset($params['method']) || (is_array($params) && is_string($params[0] ?? null)) ? [$params] : $params;
+            foreach ((array) $definitions as $listener) {
+                if (is_string($listener)) {
+                    $listeners[] = [$eventName, $listener, 0];
+                } elseif (is_array($listener)) {
+                    $listeners[] = [$eventName, (string) ($listener['method'] ?? $listener[0]), (int) ($listener['priority'] ?? $listener[1] ?? 0)];
+                }
+            }
+        }
+
+        return $listeners;
+    }
+}

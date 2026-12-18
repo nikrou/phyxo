@@ -7,6 +7,10 @@ parameters:
   default_date_type: 'created'
   api_base_url: '%env(string:API_BASE_URL)%'
 
+  # the tests must not call the extensions and versions sites: a closed local port fails at once
+  pem_url: 'http://127.0.0.1:9'
+  update_url: 'http://127.0.0.1:9/versions'
+
   # cookies
   main_cookie: phyxo_id
   remember_cookie: phyxo_remember_me

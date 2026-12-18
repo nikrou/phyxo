@@ -12,12 +12,11 @@
 namespace Phyxo\Functions\Ws;
 
 use App\Entity\Language;
-use App\Entity\Plugin;
 use App\Entity\Theme;
+use App\Enum\ExtensionStateType;
 use Exception;
 use Phyxo\Extension\Extensions;
 use Phyxo\Language\Languages;
-use Phyxo\Plugin\Plugins;
 use Phyxo\Theme\Themes;
 use Phyxo\Update\Updates;
 use Phyxo\Ws\Error;
@@ -48,7 +47,7 @@ class Extension
 
         $type = $params['type'];
         if ($type === 'plugins') {
-            $extension = new Plugins($service->getManagerRegistry()->getRepository(Plugin::class), $service->getUserMapper());
+            $extension = $service->getPlugins();
         } elseif ($type === 'languages') {
             $extension = new Languages($service->getManagerRegistry()->getRepository(Language::class), $service->getUserMapper());
         } else { // themes
@@ -63,7 +62,7 @@ class Extension
 
         try {
             if ($type === 'plugins') {
-                if (isset($extension->getDbPlugins()[$extension_id]) && $extension->getDbPlugins()[$extension_id]->getState() === Plugin::ACTIVE) {
+                if (isset($extension->getDbPlugins()[$extension_id]) && $extension->getDbPlugins()[$extension_id]->getState() === ExtensionStateType::ACTIVE) {
                     $extension->performAction('deactivate', $extension_id);
 
                     return null;
@@ -149,7 +148,7 @@ class Extension
     public static function checkupdates($params, Server $service)
     {
         $result = [];
-        $plugins = new Plugins($service->getManagerRegistry()->getRepository(Plugin::class), $service->getUserMapper());
+        $plugins = $service->getPlugins();
         $languages = new Languages($service->getManagerRegistry()->getRepository(Language::class), $service->getUserMapper());
         $themes = new Themes($service->getManagerRegistry()->getRepository(Theme::class), $service->getUserMapper());
 

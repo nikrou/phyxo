@@ -88,21 +88,22 @@ the translations of Phyxo for the current theme.
 
 ## Settings
 
-A theme with settings needs three classes. The namespace is `Themes\<theme id>` and the theme class is named after
+Plugins have settings too, in the same way (see [`plugins/README.md`](../plugins/README.md)). A theme with settings
+needs three classes. The namespace is `Themes\<theme id>` and the theme class is named after
 the theme id with an uppercase first letter: `Themes\mytheme\Mytheme`.
 
 ### The settings class
 
-It extends `Phyxo\Extension\AbstractThemeSettings`. Each setting is a public typed property with its default value;
+It extends `Phyxo\Extension\AbstractExtensionSettings`. Each setting is a public typed property with its default value;
 [Validator constraints](https://symfony.com/doc/current/reference/constraints.html) give the allowed values.
 
 ```php
 namespace Themes\mytheme;
 
-use Phyxo\Extension\AbstractThemeSettings;
+use Phyxo\Extension\AbstractExtensionSettings;
 use Symfony\Component\Validator\Constraints as Assert;
 
-class MythemeSettings extends AbstractThemeSettings
+class MythemeSettings extends AbstractExtensionSettings
 {
     public bool $fluid_width = false;
 
@@ -213,12 +214,14 @@ public function getAdminTemplate(): string
 }
 ```
 
-The template extends the layout of the admin area and receives the form in `form` (`U_PAGE` is the URL of the
-themes list):
+The template extends the layout of the admin area, which uses Bootstrap 5, and receives the form in `form` (`U_PAGE`
+is the URL of the themes list). Apply the form theme of the admin area, `_form_theme.html.twig`: the default form
+theme is the one of the public themes.
 
 ```twig
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
+{% form_theme form '_form_theme.html.twig' %}
 
 {% block content %}
   {{ form_start(form) }}

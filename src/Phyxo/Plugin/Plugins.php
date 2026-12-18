@@ -12,13 +12,22 @@
 namespace Phyxo\Plugin;
 
 use App\DataMapper\UserMapper;
+use App\DependencyInjection\Compiler\ExtensionPass;
 use App\Entity\Plugin;
 use App\Enum\ExtensionStateType;
+use App\Enum\ExtensionType;
 use App\Repository\PluginRepository;
+use App\Services\ExtensionSettingsManager;
 use Exception;
 use Override;
+use Phyxo\Conf;
+use Phyxo\Extension\AbstractPlugin;
 use Phyxo\Extension\Extensions;
 use Phyxo\Functions\Utils;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
 
@@ -34,8 +43,32 @@ class Plugins extends Extensions
     private array $default_plugins = [];
     private ?string $plugins_root_path = null;
 
-    public function __construct(private readonly PluginRepository $pluginRepository, private readonly UserMapper $userMapper)
+    /**
+     * @param ContainerInterface $pluginServices classes of the plugins (AbstractPlugin), by plugin id
+     */
+    public function __construct(
+        private readonly PluginRepository $pluginRepository,
+        private readonly UserMapper $userMapper,
+        #[AutowireLocator(ExtensionPass::PLUGIN_TAG, indexAttribute: ExtensionPass::ID_ATTRIBUTE)]
+        private readonly ContainerInterface $pluginServices = new ServiceLocator([]),
+        private readonly ?Conf $conf = null,
+        #[Autowire('%plugins_dir%')]
+        ?string $pluginsDir = null,
+        #[Autowire('%pem_url%')]
+        string $pemUrl = '',
+    ) {
+        $this->plugins_root_path = $pluginsDir;
+        $this->pem_url = $pemUrl;
+    }
+
+    /**
+     * Null for a plugin made only of commands, or whose files were added after the container was built.
+     */
+    public function getPluginService(string $plugin_id): ?AbstractPlugin
     {
+        $plugin = $this->pluginServices->has($plugin_id) ? $this->pluginServices->get($plugin_id) : null;
+
+        return $plugin instanceof AbstractPlugin ? $plugin : null;
     }
 
     public function setRootPath(string $plugins_root_path): void
@@ -44,33 +77,8 @@ class Plugins extends Extensions
     }
 
     /**
-     * Returns the maintain class of a plugin
-     * or build a new class with the procedural methods.
-     */
-    private function buildMaintainClass(string $plugin_id)
-    {
-        $file_to_include = $this->plugins_root_path . '/' . $plugin_id . '/maintain';
-        $classname = $plugin_id . '_maintain';
-
-        if (is_readable($file_to_include . '.class.php')) {
-            include_once $file_to_include . '.class.php';
-
-            return new $classname($plugin_id);
-        }
-
-        if (is_readable($file_to_include . '.inc.php')) {
-            include_once $file_to_include . '.inc.php';
-
-            if (class_exists($classname)) {
-                return new $classname($plugin_id);
-            }
-        }
-
-        return new DummyPluginMaintain($plugin_id);
-    }
-
-    /**
-     * Perform requested actions.
+     * Performs an action (install, activate, deactivate, uninstall, restore, delete, update) on a plugin, calling its
+     * install(), update() and uninstall() methods; returns the error message, empty on success.
      */
     public function performAction(string $action, string $plugin_id, ?int $revision = null): string
     {
@@ -82,91 +90,92 @@ class Plugins extends Extensions
             $this->getFsPlugins();
         }
 
-        if (isset($this->db_plugins[$plugin_id])) {
-            $crt_db_plugin = $this->db_plugins[$plugin_id];
-        }
-
-        $plugin_maintain = $this->buildMaintainClass($plugin_id);
+        $crt_db_plugin = $this->db_plugins[$plugin_id] ?? null;
         $error = '';
 
-        switch ($action) {
-            case 'install':
-                if (!empty($crt_db_plugin) || !isset($this->fs_plugins[$plugin_id])) {
+        try {
+            switch ($action) {
+                case 'install':
+                    if ($crt_db_plugin !== null || !isset($this->fs_plugins[$plugin_id])) {
+                        break;
+                    }
+
+                    $this->getPluginService($plugin_id)?->install();
+                    $plugin = new Plugin();
+                    $plugin->setId($plugin_id);
+                    $plugin->setVersion($this->fs_plugins[$plugin_id]['version']);
+                    $this->pluginRepository->addPlugin($plugin);
+                    $this->db_plugins[$plugin_id] = $plugin;
                     break;
-                }
 
-                $plugin_maintain->install($this->fs_plugins[$plugin_id]['version'], $error);
-                $plugin = new Plugin();
-                $plugin->setId($plugin_id);
-                $plugin->setVersion($this->fs_plugins[$plugin_id]['version']);
-                $this->pluginRepository->addPlugin($plugin);
-                break;
-
-            case 'update':
-                $previous_version = $this->fs_plugins[$plugin_id]['version'];
-                try {
-                    $this->extractPluginFiles('upgrade', $revision);
-
-                    $this->getFsPlugin($plugin_id); // refresh plugins list
+                case 'update':
+                    $previous_version = $this->fs_plugins[$plugin_id]['version'];
+                    $this->extractPluginFiles('upgrade', (int) $revision);
+                    $this->getFsPlugin($plugin_id);
                     $new_version = $this->fs_plugins[$plugin_id]['version'];
-                    $plugin_maintain->update($previous_version, $new_version, $error);
+                    $this->getPluginService($plugin_id)?->update($previous_version, $new_version);
                     $this->pluginRepository->updateVersion($plugin_id, $new_version);
-                } catch (Exception $e) {
-                    $error = $e->getMessage();
-                }
-
-                break;
-
-            case 'activate':
-                if (!isset($crt_db_plugin)) {
-                    $error = $this->performAction('install', $plugin_id);
-                    $this->getDbPlugins(null, $plugin_id);
-                } elseif ($crt_db_plugin->getState() === ExtensionStateType::ACTIVE) {
                     break;
-                }
 
-                if ($error === '') {
-                    $this->pluginRepository->updateState($plugin_id, ExtensionStateType::ACTIVE);
-                }
+                case 'activate':
+                    if ($crt_db_plugin === null) {
+                        $error = $this->performAction('install', $plugin_id);
+                    } elseif ($crt_db_plugin->getState() === ExtensionStateType::ACTIVE) {
+                        break;
+                    }
 
-                break;
-
-            case 'deactivate':
-                if (!isset($crt_db_plugin) || $crt_db_plugin->getState() !== ExtensionStateType::ACTIVE) {
+                    if ($error === '' && isset($this->db_plugins[$plugin_id])) {
+                        $this->pluginRepository->updateState($plugin_id, ExtensionStateType::ACTIVE);
+                        $this->db_plugins[$plugin_id]->setState(ExtensionStateType::ACTIVE);
+                    }
                     break;
-                }
 
-                $this->pluginRepository->updateState($plugin_id, ExtensionStateType::INACTIVE);
-                $plugin_maintain->deactivate();
-                break;
+                case 'deactivate':
+                    if ($crt_db_plugin === null || $crt_db_plugin->getState() !== ExtensionStateType::ACTIVE) {
+                        break;
+                    }
 
-            case 'uninstall':
-                if (!isset($crt_db_plugin)) {
+                    $this->pluginRepository->updateState($plugin_id, ExtensionStateType::INACTIVE);
+                    $crt_db_plugin->setState(ExtensionStateType::INACTIVE);
                     break;
-                }
 
-                if ($crt_db_plugin->getState() === ExtensionStateType::ACTIVE) {
+                case 'uninstall':
+                    if ($crt_db_plugin === null) {
+                        break;
+                    }
+
                     $this->performAction('deactivate', $plugin_id);
-                }
+                    $this->getPluginService($plugin_id)?->uninstall();
+                    $this->pluginRepository->deleteById($plugin_id);
+                    unset($this->db_plugins[$plugin_id]);
+                    if ($this->conf !== null) {
+                        ExtensionSettingsManager::deleteFromConf($this->conf, ExtensionType::PLUGIN, $plugin_id);
+                    }
+                    break;
 
-                $this->pluginRepository->deleteById($plugin_id);
-                $plugin_maintain->uninstall();
-                break;
-
-            case 'restore':
-                $this->performAction('uninstall', $plugin_id);
-                unset($this->db_plugins[$plugin_id]);
-                $error = $this->performAction('activate', $plugin_id);
-                break;
-
-            case 'delete':
-                if (!empty($crt_db_plugin)) {
+                case 'restore':
                     $error = $this->performAction('uninstall', $plugin_id);
-                }
+                    if ($error === '') {
+                        $error = $this->performAction('activate', $plugin_id);
+                    }
+                    break;
 
-                $fs = new Filesystem();
-                $fs->remove([$this->plugins_root_path . '/' . $plugin_id, $this->plugins_root_path . '/trash']);
-                break;
+                case 'delete':
+                    if ($crt_db_plugin !== null) {
+                        $error = $this->performAction('uninstall', $plugin_id);
+                    }
+
+                    if ($error === '' && isset($this->fs_plugins[$plugin_id])) {
+                        new Filesystem()->remove($this->plugins_root_path . '/' . $plugin_id);
+                        unset($this->fs_plugins[$plugin_id]);
+                    }
+                    break;
+
+                default:
+                    $error = sprintf('Unknown action "%s"', $action);
+            }
+        } catch (Exception $exception) {
+            $error = $exception->getMessage();
         }
 
         return $error;

@@ -12,10 +12,10 @@
 namespace Phyxo\Extension;
 
 /**
- * Settings of a theme: public typed properties with their default values, checked by Validator constraints.
- * Their names are the keys of the stored configuration and of the `theme_config` Twig global.
+ * Settings of a theme or a plugin: public typed properties with their default values, checked by Validator constraints.
+ * Their names are the keys of the stored configuration (and, for a theme, of the `theme_config` Twig global).
  */
-abstract class AbstractThemeSettings
+abstract class AbstractExtensionSettings
 {
     /**
      * Increase it when stored settings need to be changed, and convert them in migrate().
@@ -23,12 +23,12 @@ abstract class AbstractThemeSettings
     public const int VERSION = 1;
 
     /**
-     * Name of the configuration parameter where the theme stored its settings before versioning; they are read as version 0.
+     * Name of the configuration parameter where the extension stored its settings before versioning; they are read as version 0.
      */
     public const ?string LEGACY_CONF_PARAM = null;
 
     /**
-     * Converts settings stored by an older version of the theme; version 0 means settings stored before versioning.
+     * Converts settings stored by an older version of the extension; version 0 means settings stored before versioning.
      *
      * @param array<string, mixed> $values
      *

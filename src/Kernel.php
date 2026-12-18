@@ -11,7 +11,7 @@
 
 namespace App;
 
-use App\DependencyInjection\Compiler\ThemeIdPass;
+use App\DependencyInjection\Compiler\ExtensionPass;
 use Override;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -37,7 +37,7 @@ class Kernel extends BaseKernel
     #[Override]
     protected function build(ContainerBuilder $container): void
     {
-        $container->addCompilerPass(new ThemeIdPass());
+        $container->addCompilerPass(new ExtensionPass());
     }
 
     /**

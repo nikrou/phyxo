@@ -1,4 +1,4 @@
-import { updateExtension, updateIgnore, performAction } from './services'
+import { updateExtension, updateIgnore } from './services'
 
 $(function () {
   $('.extensions .install').on('click', (e) =>
@@ -37,48 +37,6 @@ $(function () {
       .catch((err) => console.error(err))
   )
 
-  $('.extensions .activate').on('click', (e) =>
-    performAction($(e.target).data('ext-id'), 'activate')
-      .then(() => window.location.reload())
-      .catch((err) => console.error(err))
-  )
-
-  $('.extensions .deactivate').on('click', (e) =>
-    performAction($(e.target).data('ext-id'), 'deactivate')
-      .then(() => window.location.reload())
-      .catch((err) => console.error(err))
-  )
-
-  $('.extensions .delete').on('click', (e) => {
-    if (!confirm(confirmMsg)) {
-      return
-    }
-
-    performAction($(e.target).data('ext-id'), 'delete')
-      .then(() => $('#plugin-' + $(e.target).data('ext-id')).remove())
-      .catch((err) => console.error(err))
-  })
-
-  $('.extensions .uninstall').on('click', (e) => {
-    if (!confirm(confirmMsg)) {
-      return
-    }
-
-    performAction($(e.target).data('ext-id'), 'uninstall')
-      .then(() => window.location.reload())
-      .catch((err) => console.error(err))
-  })
-
-  $('.extensions .restore').on('click', (e) => {
-    if (!confirm(confirmMsg)) {
-      return
-    }
-
-    performAction($(e.target).data('ext-id'), 'restore')
-      .then(() => window.location.reload())
-      .catch((err) => console.error(err))
-  })
-
   $('#resetIgnored').on('click', () =>
     updateIgnore({ extensionType: extType, reset: true })
       .then(() => window.location.reload())
@@ -93,14 +51,5 @@ $(function () {
   $('#ignoreAll').on('click', () => {
     // @TODO : add a queue manager
     $('.extensions .extension:not(.ignore) .ignore').trigger('click')
-  })
-
-  $('#deactivateAll').on('click', () => {
-    // @TODO : add a queue manager
-    console.log(
-      'to deactivate',
-      $('.extensions.state-active .deactivate').length
-    )
-    $('.extensions.state-active .deactivate').trigger('click')
   })
 })

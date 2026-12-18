@@ -36,6 +36,7 @@ use Phyxo\Functions\Ws\Tag;
 use Phyxo\Functions\Ws\Theme;
 use Phyxo\Functions\Ws\User;
 use Phyxo\Image\ImageStandardParams;
+use Phyxo\Plugin\Plugins;
 use Phyxo\Ws\Server;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -73,6 +74,7 @@ class WsController extends AbstractController
         AlbumMapper $albumMapper,
         ImageLibraryGuesser $imageLibraryGuesser,
         UserProvider $userProvider,
+        Plugins $plugins,
     ): Response {
         $upload_dir = $params->get('upload_dir');
         assert(is_string($upload_dir));
@@ -88,6 +90,7 @@ class WsController extends AbstractController
         $this->service->addImageMapper($imageMapper);
         $this->service->setCoreVersion($phyxoVersion);
         $this->service->setConf($conf);
+        $this->service->setPlugins($plugins);
         $this->service->setRouter($router);
         $this->service->setImageStandardParams($image_std_params);
         $this->service->setPasswordHasher($passwordHasher);

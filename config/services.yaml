@@ -40,9 +40,8 @@ services:
       $publicTemplates: '%phyxo.templates%'
 
   _instanceof:
-    # services whose classes are instances of AbstractPlugin will be tagged automatically
     Phyxo\Extension\AbstractPlugin:
-      tags: ['phyxo.console_command']
+      tags: ['phyxo.plugin']
     Phyxo\Extension\AbstractTheme:
       tags: ['phyxo.theme']
 
@@ -70,10 +69,9 @@ services:
   Themes\:
     resource: '../themes/*/*.php'
 
-  # Plugins command
+  # Plugins: their class Plugins\<id>\<id> extends AbstractPlugin; a plugin can also be made only of commands, in Command/
   Plugins\:
-    resource: '../plugins/*/Command/*'
-    tags: ['phyxo.console_command']
+    resource: '../plugins/*/{*.php,Command/*.php}'
 
   # add more service definitions when explicit configuration is needed
   # please note that last definitions always *replace* previous ones
@@ -87,10 +85,6 @@ services:
     class: App\EventSubscriber\TablePrefixSubscriber
     tags:
       - { name: doctrine.event_listener, event: loadClassMetadata, method: loadClassMetadata }
-
-  Phyxo\Extension\ExtensionCollection:
-    arguments:
-      - !tagged_iterator phyxo.console_command
 
   Phyxo\Plugin\Plugins: ~
 
