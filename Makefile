@@ -214,7 +214,19 @@ lint: ## check code style (php-cs-fixer), Rector and Twig templates, without cha
 	@$(COMPOSER) rector -- --dry-run
 	@./bin/console lint:twig themes/treflez/template/ admin/theme/template/
 
-checks: lint phpstan unit-tests behat ## all the checks to pass before pushing
+# Read before the checks run: a commit made or a file changed while they run is not marked as checked.
+checks: CHECKED_HEAD := $(shell git rev-parse HEAD 2>/dev/null)
+checks: CHECKED_CHANGES := $(shell git status --porcelain --untracked-files=no 2>/dev/null)
+checks: lint phpstan unit-tests behat ## all the checks to pass before pushing; marks the commit as checked for the pre-push hook
+	@if [ -z "$(CHECKED_HEAD)" ]; then								\
+		echo "==> All checks passed";								\
+	elif [ -n "$(CHECKED_CHANGES)" ] || [ -n "$$(git status --porcelain --untracked-files=no)" ]	\
+		|| [ "$$(git rev-parse HEAD)" != "$(CHECKED_HEAD)" ]; then				\
+		echo "==> All checks passed, but not on a commit: commit the changes and run make checks again to push it"; \
+	else												\
+		echo "$(CHECKED_HEAD)" > "$$(git rev-parse --git-path phyxo-checked)";			\
+		echo "==> All checks passed on $$(git rev-parse --short HEAD): it can be pushed";		\
+	fi
 
 update: ## update dependencies
 	@$(COMPOSER) update

@@ -1,21 +1,20 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Security fixes are made in the latest release; when needed, a new patch release is published.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| 5.0.x   | :white_check_mark: |
+| < 5.0   | :x:                |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please do not report a vulnerability in a public issue.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Report it privately through GitHub: [Security > Report a vulnerability](https://github.com/nikrou/phyxo/security/advisories/new).
+Describe the issue, the affected version and, if you can, the steps to reproduce it.
+
+You will get an answer within a few days. When the vulnerability is confirmed, a fix is prepared and released, then
+the advisory is published, crediting you unless you prefer otherwise.
