@@ -44,9 +44,11 @@ services:
 
   # makes classes in src/ available to be used as services
   # this creates a service per class whose id is the fully-qualified class name
+  # Admin and update services depend on Phyxo\ services (Plugins, Themes, Languages) this kernel does not register:
+  # a controller that cannot be autowired breaks the container, and composer install runs this kernel (no .env.local).
   App\:
     resource: '../src/*'
-    exclude: '../src/{DependencyInjection,Entity,Migrations,Tests,Kernel.php,Phyxo,Command}'
+    exclude: '../src/{DependencyInjection,Entity,Migrations,Tests,Kernel.php,Phyxo,Command,Update,Controller/Admin}'
 
   App\Security\LoginFormAuthenticator:
     autowire: false
@@ -88,6 +90,7 @@ services:
   # as action arguments even if you don't extend any base controller class
   App\Controller\:
     resource: '../src/Controller'
+    exclude: '../src/Controller/Admin'
     tags: ['controller.service_arguments']
 
   # add more service definitions when explicit configuration is needed
