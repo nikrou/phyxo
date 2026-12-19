@@ -16,7 +16,6 @@ use App\Repository\PluginRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Plugin\Plugins;
-use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -25,7 +24,6 @@ class PluginsTest extends TestCase
     use ProphecyTrait;
     final public const string PLUGINS_PATH = __DIR__ . '/../../fixtures/plugins';
     final public const string PLUGINS_DIR = __DIR__ . '/../../tmp/plugins';
-    final public const string PLUGINS_ZIP_PATH = __DIR__ . '/../../fixtures/zip';
 
     protected function setUp(): void
     {
@@ -91,128 +89,7 @@ class PluginsTest extends TestCase
         $this->assertEquals($order, array_keys($plugins->getFsPlugins()));
     }
 
-    public function testExtractPluginWithEmptyOrInvalidArchive(): void
-    {
-        $workspace = $this->mirrorToWorkspace();
-
-        $userMapper = $this->prophesize(UserMapper::class);
-
-        $userMapper->getUser()->willReturn(new class {
-            public function getLanguage(): string
-            {
-                return 'en_GB';
-            }
-        });
-
-        $pluginRepository = $this->prophesize(PluginRepository::class);
-        $plugins = new Plugins($pluginRepository->reveal(), $userMapper->reveal());
-        $plugins->setRootPath($workspace);
-        $plugins->setExtensionsURL('./');
-        $this->expectExceptionMessageIsOrContains('Cannot download plugin file');
-        $plugins->extractPluginFiles('install', 10);
-    }
-
-    public function _testExtractPlugin(): void
-    {
-        $workspace = $this->mirrorToWorkspace();
-
-        $userMapper = $this->prophesize(UserMapper::class);
-        $userMapper->getUser()->willReturn(new class {
-            public function getLanguage(): string
-            {
-                return 'en_GB';
-            }
-        });
-
-        $pluginRepository = $this->prophesize(PluginRepository::class);
-        $plugins = new Plugins($pluginRepository->reveal(), $userMapper->reveal());
-        $plugins->setExtensionsURL('http://localhost');
-        $plugins->setRootPath($workspace);
-        $plugins->download(Argument::any(), Argument::any())->will(function ($i, $j): void {
-            // copy archive in right place
-            copy(self::PLUGINS_ZIP_PATH . '/myPlugin1-0.1.0.zip', 'my');
-        });
-
-        $plugin_id = 'myPlugin1';
-        $plugins->extractPluginFiles('install', 10);
-        $plugins->getFsPlugin($plugin_id); // refresh plugins list
-
-        $myPlugin1 = [
-            'myPlugin1' => [
-                'name' => 'myPlugin1',
-                'version' => '0.1.0',
-                'uri' => 'http://ext.phyxo.net/extension_view.php?eid=1',
-                'description' => 'My first plugin',
-                'author' => 'Nicolas',
-                'author uri' => 'http://www.phyxo.net/',
-                'extension' => '1',
-            ],
-        ];
-        // tests
-        $plugins->sortFsPlugins('id');
-        $this->assertEquals(array_merge($myPlugin1, $this->getLocalPlugins()), $plugins->getFsPlugins());
-    }
-
     // @TODO : need to update that test using Prophecy
-    public function _testExtractPluginWithUpdate(): void
-    {
-        $workspace = $this->mirrorToWorkspace();
-
-        $userMapper = $this->prophesize(UserMapper::class);
-        $userMapper->getUser()->willReturn(new class {
-            public function getLanguage(): string
-            {
-                return 'en_GB';
-            }
-        });
-
-        $pluginRepository = $this->prophesize(PluginRepository::class);
-        $plugins = new Plugins($pluginRepository->reveal(), $userMapper->reveal());
-        $plugins->setRootPath($workspace);
-
-        $this->calling($plugins)->download = function ($get_data, $archive): void {
-            // copy archive in right place
-            copy(PHPWG_ZIP_PATH . '/myPlugin1-0.1.0.zip', $archive);
-        };
-
-        $plugin_id = 'myPlugin1';
-        $plugins->extractPluginFiles('install', 10);
-        $plugins->getFsPlugin($plugin_id); // refresh plugins list
-
-        $new_plugin = [
-            'myPlugin1' => [
-                'name' => 'myPlugin1',
-                'version' => '0.1.0',
-                'uri' => 'http://ext.phyxo.net/extension_view.php?eid=1',
-                'description' => 'My first plugin',
-                'author' => 'Nicolas',
-                'author uri' => 'http://www.phyxo.net/',
-                'extension' => '1',
-            ],
-        ];
-        // tests
-        $plugins->sortFsPlugins('id');
-        $this
-            ->array($plugins->getFsPlugins())
-            ->isEqualTo(array_merge($new_plugin, $this->getLocalPlugins()));
-
-        $this->calling($plugins)->download = function ($get_data, $archive): void {
-            // copy archive in right place
-            copy(PHPWG_ZIP_PATH . '/myPlugin1-0.2.0.zip', $archive);
-        };
-
-        $plugin_id = 'myPlugin1';
-        $plugins->extractPluginFiles('upgrade', 10);
-        $plugins->getFsPlugin($plugin_id); // refresh plugins list
-
-        $plugins->sortFsPlugins('id');
-        $new_plugin['myPlugin1']['version'] = '0.2.0';
-
-        $this
-            ->array($plugins->getFsPlugins())
-            ->isEqualTo(array_merge($new_plugin, $this->getLocalPlugins()));
-    }
-
     public static function sortPluginsDataProvider(): array
     {
         return [

@@ -7,4 +7,15 @@
 {% endblock %}
 
 {% block content %}
+    <p><a class="btn btn-sm btn-info" href="{{ U_FORCE_CHECK }}"><i class="fa fa-refresh"></i> {{ 'Check now'|trans }}</a>
+	<small class="text-muted">{{ 'The result of the check is kept for a day.'|trans }}</small></p>
+    {% if error is defined %}
+	<div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+	{% set up_to_date = {plugins: 'All plugins are up to date.', themes: 'All themes are up to date.', languages: 'All languages are up to date.'} %}
+	{% set titles = {plugins: 'Plugins', themes: 'Themes', languages: 'Languages'} %}
+	{% for category, category_updates in updates %}
+	    {{ include('_extension_updates.html.twig', {category: category, updates: category_updates, up_to_date: up_to_date[category], title: titles[category], return_to: 'all'}) }}
+	{% endfor %}
+    {% endif %}
 {% endblock %}

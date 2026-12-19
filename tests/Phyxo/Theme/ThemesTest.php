@@ -131,6 +131,55 @@ class ThemesTest extends TestCase
         $themeRepository->deleteById(Argument::any())->shouldNotHaveBeenCalled();
     }
 
+    public function testAMissingThemeCannotBeActivated(): void
+    {
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1')]);
+        $themes = new Themes($themeRepository->reveal(), $this->prophesize(UserMapper::class)->reveal());
+        $themes->setRootPath($this->mirrorToWorkspace());
+
+        $this->assertSame('The theme unknown does not exist.', $themes->performAction('activate', 'unknown'));
+        $themeRepository->addTheme(Argument::any())->shouldNotHaveBeenCalled();
+    }
+
+    public function testAThemeNotDesignedToBeActivatedIsNotActivated(): void
+    {
+        $workspace = $this->mirrorToWorkspace();
+        file_put_contents($workspace . '/theme2/config.yaml', "activable: false\n", FILE_APPEND);
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1')]);
+        $themes = new Themes($themeRepository->reveal(), $this->prophesize(UserMapper::class)->reveal());
+        $themes->setRootPath($workspace);
+
+        $this->assertSame('This theme was not designed to be directly activated', $themes->performAction('activate', 'theme2'));
+        $themeRepository->addTheme(Argument::any())->shouldNotHaveBeenCalled();
+    }
+
+    public function testAnActiveThemeIsNotDeleted(): void
+    {
+        $workspace = $this->mirrorToWorkspace();
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1'), new Theme()->setId('theme3')]);
+        $themes = new Themes($themeRepository->reveal(), $this->prophesize(UserMapper::class)->reveal());
+        $themes->setRootPath($workspace);
+
+        $this->assertSame('Deactivate this theme before deleting it.', $themes->performAction('delete', 'theme3'));
+        $this->assertDirectoryExists($workspace . '/theme3');
+    }
+
+    public function testDeletingAThemeRemovesItsDirectoryOnly(): void
+    {
+        $workspace = $this->mirrorToWorkspace();
+        $themeRepository = $this->prophesize(ThemeRepository::class);
+        $themeRepository->findAll()->willReturn([new Theme()->setId('theme1')]);
+        $themes = new Themes($themeRepository->reveal(), $this->prophesize(UserMapper::class)->reveal());
+        $themes->setRootPath($workspace);
+
+        $this->assertSame('', $themes->performAction('delete', 'theme3'));
+        $this->assertDirectoryDoesNotExist($workspace . '/theme3');
+        $this->assertDirectoryExists($workspace . '/theme1');
+    }
+
     public static function sortThemesDataProvider(): array
     {
         return [

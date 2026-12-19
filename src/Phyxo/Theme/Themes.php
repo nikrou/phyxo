@@ -14,7 +14,6 @@ namespace Phyxo\Theme;
 use App\DataMapper\UserMapper;
 use App\Entity\Theme;
 use App\Repository\ThemeRepository;
-use Exception;
 use Override;
 use Phyxo\Extension\Extensions;
 use Phyxo\Functions\Utils;
@@ -30,13 +29,12 @@ class Themes extends Extensions
     private ?string $themes_root_path = null;
     private array $fs_themes = [];
     private $db_themes = [];
-    private array $server_themes = [];
     private bool $fs_themes_retrieved = false;
     private bool $db_themes_retrieved = false;
-    private bool $server_themes_retrieved = false;
 
-    public function __construct(private readonly ThemeRepository $themeRepository, private readonly UserMapper $userMapper)
+    public function __construct(private readonly ThemeRepository $themeRepository, private readonly UserMapper $userMapper, ?string $themesDir = null)
     {
+        $this->themes_root_path = $themesDir;
     }
 
     public function setRootPath(string $themes_root_path): void
@@ -67,6 +65,18 @@ class Themes extends Extensions
             case 'activate':
                 if (isset($crt_db_theme)) {
                     // the theme is already active
+                    break;
+                }
+
+                if (!isset($this->fs_themes[$theme_id])) {
+                    $error = sprintf('The theme %s does not exist.', $theme_id);
+
+                    break;
+                }
+
+                if (isset($this->fs_themes[$theme_id]['activable']) && !$this->fs_themes[$theme_id]['activable']) {
+                    $error = 'This theme was not designed to be directly activated';
+
                     break;
                 }
 
@@ -106,7 +116,7 @@ class Themes extends Extensions
 
             case 'delete':
                 if (!empty($crt_db_theme)) {
-                    $error = 'CANNOT DELETE - THEME IS INSTALLED';
+                    $error = 'Deactivate this theme before deleting it.';
                     break;
                 }
 
@@ -121,8 +131,7 @@ class Themes extends Extensions
                     break;
                 }
 
-                $fs = new Filesystem();
-                $fs->remove([$this->themes_root_path . '/' . $theme_id, $this->themes_root_path . '/trash']);
+                new Filesystem()->remove($this->themes_root_path . '/' . $theme_id);
                 break;
         }
 
@@ -274,166 +283,6 @@ class Themes extends Extensions
         }
     }
 
-    /**
-     * Retrieve PEM server datas to $server_themes.
-     */
-    public function getServerThemes(string $pem_category, string $phyxo_version, $new = false): array
-    {
-        if (!$this->server_themes_retrieved) {
-            $get_data = [
-                'category_id' => $pem_category,
-            ];
-
-            // Retrieve PEM versions
-            $version = $phyxo_version;
-            $versions_to_check = [];
-            $url = $this->pem_url . '/api/get_version_list.php';
-
-            try {
-                $pem_versions = $this->getJsonFromServer($url, $get_data);
-                if ($pem_versions !== [] && !preg_match('/^\d+\.\d+\.\d+$/', $version)) {
-                    $version = $pem_versions[0]['name'];
-                }
-
-                $branch = Utils::getBranchFromVersion($version);
-                foreach ($pem_versions as $pem_version) {
-                    if (str_starts_with((string) $pem_version['name'], $branch)) {
-                        $versions_to_check[] = $pem_version['id'];
-                    }
-                }
-            } catch (Exception $e) {
-                throw new Exception($e->getMessage(), $e->getCode(), $e);
-            }
-
-            if ($versions_to_check === []) {
-                return [];
-            }
-
-            // Themes to check
-            $themes_to_check = [];
-            foreach ($this->getFsThemes() as $fs_theme) {
-                if (isset($fs_theme['extension'])) {
-                    $themes_to_check[] = $fs_theme['extension'];
-                }
-            }
-
-            // Retrieve PEM themes infos
-            $url = $this->pem_url . '/api/get_revision_list.php';
-            $get_data = array_merge(
-                $get_data,
-                [
-                    'last_revision_only' => 'true',
-                    'version' => implode(',', $versions_to_check),
-                    'lang' => $this->userMapper->getUser()->getLang(),
-                    'get_nb_downloads' => 'true',
-                ]
-            );
-
-            if ($themes_to_check !== []) {
-                if ($new) {
-                    $get_data['extension_exclude'] = implode(',', $themes_to_check);
-                } else {
-                    $get_data['extension_include'] = implode(',', $themes_to_check);
-                }
-            }
-
-            try {
-                $pem_themes = $this->getJsonFromServer($url, $get_data);
-                if (!is_array($pem_themes)) {
-                    return [];
-                }
-
-                foreach ($pem_themes as $theme) {
-                    $this->server_themes[$theme['extension_id']] = $theme;
-                }
-            } catch (Exception $e) {
-                throw new Exception($e->getMessage(), $e->getCode(), $e);
-            }
-
-            $this->server_themes_retrieved = true;
-        }
-
-        return $this->server_themes;
-    }
-
-    /**
-     * Sort $server_themes.
-     */
-    public function sortServerThemes($order = 'date'): void
-    {
-        switch ($order) {
-            case 'date':
-                krsort($this->server_themes);
-                break;
-            case 'revision':
-                usort($this->server_themes, $this->extensionRevisionCompare(...));
-                break;
-            case 'name':
-                uasort($this->server_themes, $this->extensionNameCompare(...));
-                break;
-            case 'author':
-                uasort($this->server_themes, $this->extensionAuthorCompare(...));
-                break;
-            case 'downloads':
-                usort($this->server_themes, $this->extensionDownloadsCompare(...));
-                break;
-        }
-    }
-
-    /**
-     * Extract theme files from archive.
-     */
-    public function extractThemeFiles(string $action, int $revision): void
-    {
-        $archive = tempnam($this->themes_root_path, 'zip');
-        $get_data = [
-            'rid' => $revision,
-            'origin' => 'phyxo_' . $action,
-        ];
-
-        try {
-            $this->download($archive, $get_data);
-        } catch (Exception $exception) {
-            throw new Exception('Cannot download theme archive', $exception->getCode(), $exception);
-        }
-
-        $extract_path = $this->themes_root_path;
-        try {
-            $this->extractZipFiles($archive, self::CONFIG_FILE, $extract_path);
-        } catch (Exception $exception) {
-            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-        } finally {
-            unlink($archive);
-        }
-    }
-
-    /**
-     * Sort functions.
-     */
-    public function extensionRevisionCompare(array $a, array $b): int
-    {
-        if ($a['revision_date'] < $b['revision_date']) {
-            return 1;
-        }
-
-        return -1;
-    }
-
-    public function extensionNameCompare(array $a, array $b): int
-    {
-        return strcmp(strtolower((string) $a['extension_name']), strtolower((string) $b['extension_name']));
-    }
-
-    public function extensionAuthorCompare(array $a, array $b): int
-    {
-        $r = strcasecmp((string) $a['author_name'], (string) $b['author_name']);
-        if ($r == 0) {
-            return $this->extensionNameCompare($a, $b);
-        }
-
-        return $r;
-    }
-
     public function themeAuthorCompare(array $a, array $b): int
     {
         $r = strcasecmp((string) $a['author'], (string) $b['author']);
@@ -442,15 +291,6 @@ class Themes extends Extensions
         }
 
         return $r;
-    }
-
-    public function extensionDownloadsCompare(array $a, array $b): int
-    {
-        if ($a['extension_nb_downloads'] < $b['extension_nb_downloads']) {
-            return 1;
-        }
-
-        return -1;
     }
 
     public function sortThemesByState(): void

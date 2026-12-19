@@ -7,7 +7,10 @@
 {% endblock %}
 
 {% block content %}
-    {% if themes %}
+    {% if error is defined %}
+	<div class="alert alert-danger">{{ error }}</div>
+    {% endif %}
+    {% if themes is defined and themes %}
 	<div class="extensions">
 	    {% for theme in themes %}
 		<div class="extension theme">
@@ -15,7 +18,10 @@
 		    <a href="{{theme.screenshot}}" class="preview-box icon-zoom-in" title="{{theme.name}}">
 			<img src="{{theme.thumbnail}}" alt="">
 		    </a>
-		    <a class="btn btn-sm btn-submit" href="{{theme.install}}">{{'Install'|trans}}</a>
+		    <form method="post" action="{{ path('admin_extension_install', {category: 'themes', revision: theme.revision_id}) }}" class="d-inline">
+		        <input type="hidden" name="_token" value="{{ csrf_token('extension-update') }}">
+		        <button type="submit" class="btn btn-sm btn-submit">{{'Install'|trans}}</button>
+		    </form>
 		</div>
 	    {% endfor %}
 	</div>

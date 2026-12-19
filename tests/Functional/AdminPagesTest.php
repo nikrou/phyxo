@@ -16,8 +16,14 @@ use App\Entity\Theme;
 use App\Entity\User;
 use App\Enum\UserStatusType;
 use App\Tests\Factory\UserFactory;
+use App\Update\UpdateCheckCache;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\JsonMockResponse;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Routing\RouterInterface;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
@@ -30,37 +36,19 @@ class AdminPagesTest extends WebTestCase
     use ResetDatabase;
     use Factories;
 
-    /**
-     * Pages that call external services (extensions and versions sites) or change something when displayed.
-     */
-    private const array SKIPPED_ROUTES = [
+    private const array EXTERNAL_SITE_ROUTES = [
         'admin_plugins_new', 'admin_plugins_update', 'admin_themes_new', 'admin_themes_update',
         'admin_languages_new', 'admin_languages_update', 'admin_update', 'admin_update_extensions',
     ];
 
     public function testAdminPagesAreDisplayed(): void
     {
-        $client = static::createClient();
-        $client->catchExceptions(false);
-
-        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
-        $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
-        $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
-        $entityManager->flush();
-        $this->insertInstallationConfiguration($entityManager->getConnection());
-
-        $userInfos = ['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7];
-        UserFactory::new(['username' => 'guest'])->withUserInfos([...$userInfos, 'status' => UserStatusType::GUEST])->create();
-        $admin = UserFactory::new(['username' => 'admin'])
-            ->withUserInfos([...$userInfos, 'status' => UserStatusType::WEBMASTER])
-            ->afterInstantiate(static fn (User $user) => $user->addRole('ROLE_WEBMASTER'))
-            ->create();
-        $client->loginUser($admin);
+        $client = $this->createWebmasterClient();
 
         $router = static::getContainer()->get(RouterInterface::class);
         $urls = [];
         foreach ($router->getRouteCollection()->all() as $name => $route) {
-            if (!str_starts_with($route->getPath(), '/admin') || in_array($name, self::SKIPPED_ROUTES, true)) {
+            if (!str_starts_with($route->getPath(), '/admin') || in_array($name, self::EXTERNAL_SITE_ROUTES, true)) {
                 continue;
             }
             if ($route->getMethods() !== [] && !in_array('GET', $route->getMethods(), true)) {
@@ -80,6 +68,80 @@ class AdminPagesTest extends WebTestCase
             $status = $client->getResponse()->getStatusCode();
             $this->assertTrue($status < 400, sprintf('%s (%s): HTTP %d', $name, $url, $status));
         }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function externalSiteStates(): iterable
+    {
+        yield 'site answers' => [true];
+        yield 'site unreachable' => [false];
+    }
+
+    #[DataProvider('externalSiteStates')]
+    public function testExternalSitePagesAreDisplayed(bool $siteAnswers): void
+    {
+        $client = $this->createWebmasterClient();
+        // a reboot would build a new container, without the mocked client
+        $client->disableReboot();
+        static::getContainer()->set('http_client', new MockHttpClient(
+            fn (string $method, string $url): MockResponse => $siteAnswers ? $this->externalSiteResponse($url) : new MockResponse('', ['http_code' => 500])
+        ));
+        static::getContainer()->get(UpdateCheckCache::class)->invalidate();
+
+        $router = static::getContainer()->get(RouterInterface::class);
+        foreach (self::EXTERNAL_SITE_ROUTES as $name) {
+            $url = $router->generate($name);
+            $client->request('GET', $url);
+            $status = $client->getResponse()->getStatusCode();
+            $this->assertSame(200, $status, sprintf('%s (%s): HTTP %d', $name, $url, $status));
+            if (str_ends_with($name, '_new')) {
+                $this->assertSame($siteAnswers, str_contains((string) $client->getResponse()->getContent(), 'An extension'), $name);
+            }
+        }
+    }
+
+    private function externalSiteResponse(string $url): MockResponse
+    {
+        if (str_contains($url, '/api/get_version_list.php')) {
+            return new JsonMockResponse([['id' => '2', 'name' => '6.0.0'], ['id' => '1', 'name' => '5.0.0']]);
+        }
+
+        if (str_contains($url, '/api/get_revision_list.php')) {
+            // named like a language package ("<Language> [<COUNTRY>]"), so that the languages page lists it too
+            return new JsonMockResponse([[
+                'revision_id' => '10', 'revision_name' => '1.0.0', 'revision_description' => 'First release',
+                'revision_date' => '2026-12-18 16:05:25', 'extension_id' => '1', 'extension_name' => 'An extension [EX]',
+                'extension_description' => "A description\non two lines", 'author_name' => 'Author',
+                'extension_nb_downloads' => '3', 'download_url' => 'https://ext.example.org/download.php?rid=10',
+            ]]);
+        }
+
+        // update_url: no version of Phyxo, so that the update page does not enter the update mode
+        return new JsonMockResponse([]);
+    }
+
+    private function createWebmasterClient(): KernelBrowser
+    {
+        $client = static::createClient();
+        $client->catchExceptions(false);
+
+        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
+        $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
+        $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
+        $entityManager->flush();
+        $this->insertInstallationConfiguration($entityManager->getConnection());
+
+        $userInfos = ['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7];
+        UserFactory::new(['username' => 'guest'])->withUserInfos([...$userInfos, 'status' => UserStatusType::GUEST])->create();
+        $admin = UserFactory::new(['username' => 'admin'])
+            ->withUserInfos([...$userInfos, 'status' => UserStatusType::WEBMASTER])
+            ->afterInstantiate(static fn (User $user) => $user->addRole('ROLE_WEBMASTER'))
+            ->create();
+        $client->loginUser($admin);
+
+        return $client;
     }
 
     /**

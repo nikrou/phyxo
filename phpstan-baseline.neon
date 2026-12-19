@@ -18,9 +18,6 @@ parameters:
 
     # Need refactoring
     - message: '#.*#'
-      path: src/Phyxo/Update/Updates.php
-
-    - message: '#.*#'
       path: src/Phyxo/Theme/*.php
 
     - message: '#.*#'

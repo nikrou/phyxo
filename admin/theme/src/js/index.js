@@ -1,12 +1,10 @@
 import '../scss/style.scss'
 
 import 'bootstrap'
-import './intro'
 import './cat-list'
 import './users-list'
 import './groups-list'
 import './plugins-list'
-import './extension'
 import './comments'
 import './tags'
 import 'jquery-colorbox'
@@ -21,7 +19,6 @@ import './photo-coi'
 import './element_set_ranks'
 import './menubar'
 import './photos_add_direct'
-import './update'
 
 $(function () {
   $('#sidebarCollapse').on('click', function () {

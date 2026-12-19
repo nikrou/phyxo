@@ -1,97 +1,78 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
 
+{% macro action_button(action, theme, label, class, title, confirm = false) %}
+    <form method="post" action="{{ path('admin_themes_action', {action: action, theme: theme.id}) }}" class="d-inline"
+	  {% if confirm %}onsubmit="return confirm('{{ 'Are you sure?'|trans|e('js') }}')"{% endif %}>
+	<input type="hidden" name="_token" value="{{ csrf_token('theme-action') }}">
+	<button type="submit" class="btn btn-sm {{ class }}" title="{{ title|trans }}">{{ label|trans }}</button>
+    </form>
+{% endmacro %}
+
+{% macro refused_button(label, class, refusal) %}
+    <span class="d-inline-block" tabindex="0" title="{{ refusal }}">
+	<button type="button" class="btn btn-sm {{ class }}" disabled>{{ label|trans }}</button>
+    </span>
+{% endmacro %}
+
 {% block breadcrumb_items %}
     <li class="breadcrumb-item"><a href="{{U_PAGE}}">{{'Themes'|trans}}</a></li>
     <li class="breadcrumb-item">{{'Installed Themes'|trans}}</li>
 {% endblock %}
 
-{%  block javascripts %}
-    {{parent()}}
-    <script>
-     var ws_url = '{{ws}}';
-     var extType = '{{EXT_TYPE}}';
-     var confirmMsg  = '{{'Are you sure?'|trans}}';
-     var errorHead   = '{{'ERROR'|trans}}';
-     var successHead = '{{'Update Complete'|trans}}';
-     var errorMsg    = '{{'an error happened'|trans}}';
-     var restoreMsg  = '{{'Reset ignored updates'|trans}}';
-    </script>
-{% endblock %}
-
 {% block content %}
-    {% for theme_state in theme_states %}
-	<div class="extensions themes state state-{{theme_state}}">
-	    {% if theme_state == 'active' %}
-		<h3>{{'Active Themes'|trans}}</h3>
-		{% else %}
-		<h3>{{'Inactive Themes'|trans}}</h3>
-		{% endif %}
-
-		<div class="d-flex flex-wrap">
-		    {% for theme in themes %}
-			{% if theme.state == theme_state %}
-			    {% if theme.VISIT_URL %}
-				{% set version = '<a class="externalLink" href="' ~ theme.VISIT_URL ~ '">' ~ theme.VERSION ~ '</a>' %}
+    {% set titles = {active: 'Active Themes', inactive: 'Inactive Themes'} %}
+    {% for state, themes in themes_by_state %}
+	<section class="mb-4">
+	    <h3>{{ titles[state]|trans }}</h3>
+	    <div class="d-flex flex-wrap gap-3">
+		{% for theme in themes %}
+		    <div class="extension theme card" id="theme-{{theme.id}}">
+			<div class="card-header">
+			    {{theme.name}} {% if theme.is_default %}<em>({{'Default'|trans}})</em>{% endif %}
+			    {{'Version'|trans}}
+			    {% if theme.visit_url %}
+				<a class="externalLink" href="{{theme.visit_url}}">{{theme.version}}</a>
 			    {% else %}
-				{% set version = theme.VERSION %}
+				{{theme.version}}
 			    {% endif %}
-
-			    <div class="extension theme card">
-				<div class="card-header">
-				    {{theme.NAME}} {% if theme.IS_DEFAULT %}<em>({{'Default'|trans}})</em>{% endif %}
-				    {{'Version'|trans}} {{version|raw}}
-				</div>
-				<div class="card-body">
-				    {% if theme.SCREENSHOT %}
-					<img class="card-img-top" src="{{ path('admin_theme_screenshot', {theme: theme.ID}) }}" alt="">
-				    {% else %}
-					<i class="fa fa-question fa-5x"></i>
-				    {% endif %}
-				</div>
-				<div class="actions btn-group btn-group-sm">
-				    {% if theme.state == 'active' %}
-					{% if theme.DEACTIVABLE %}
-					    <a href="{{theme.deactivate}}" class="btn btn-sm btn-info" title="{{'Forbid this theme to users'|trans}}"
-					       data-type="{{EXT_TYPE}}" data-ext-id="{{theme.ID}}">
-						{{'Deactivate'|trans}}
-					    </a>
-					{% else %}
-					    <button type="button" class="btn btn-sm btn-info disabled" title="{{theme.DEACTIVATE_TOOLTIP}}">{{'Deactivate'|trans}}</button>
-					{% endif %}
-
-					{% if not theme.IS_DEFAULT %}
-					    <a href="{{theme.set_default}}" class="btn btn-sm btn-success" title="{{'Set as default theme for unregistered and new users'|trans}}">
-						{{'Default'|trans}}
-					    </a>
-					{% endif %}
-
-					{% if theme.ADMIN_URI %}
-					    <a class="btn btn-sm btn-warning" href="{{theme.ADMIN_URI}}" title="{{'Configuration'|trans}}">{{'Configuration'|trans}}</a>
-					{% endif %}
-				    {% else %}
-					{% if theme.ACTIVABLE is defined %}
-					    <a href="{{theme.activate}}" class="btn btn-sm btn-submit" title="{{'Make this theme available to users'|trans}}">
-						{{'Activate'|trans}}
-					    </a>
-					{% else %}
-					    <button class="btn btn-sm btn-submit disabled" title="{{theme.ACTIVATE_TOOLTIP}}">{{'Activate'|trans}}</button>
-					{% endif %}
-
-					{% if theme.DELETABLE is defined %}
-					    <a href="{{theme.delete}}" onClick="return confirm('{{'Are you sure?'|trans}}');" class="btn btn-sm btn-danger"
-					       title="{{'Delete this theme'|trans}}">
-						{{'Delete'|trans}}
-					    </a>
-					{% else %}
-					    <button type="button" class="btn btn-sm btn-danger disabled" title="{{theme.DELETE_TOOLTIP}}">{{'Delete'|trans}}</button>
-					{% endif %}
-				    {% endif %}
-				</div>
-			    </div>
-			{% endif %}
-		    {% endfor %}
-		</div>
-	</div>
+			</div>
+			<div class="card-body">
+			    {% if theme.screenshot %}
+				<img class="card-img-top" src="{{ path('admin_theme_screenshot', {theme: theme.id}) }}" alt="">
+			    {% else %}
+				<i class="fa fa-question fa-5x"></i>
+			    {% endif %}
+			</div>
+			<div class="card-footer d-flex flex-wrap gap-1">
+			    {% if state == 'active' %}
+				{% if theme.refusal %}
+				    {{ _self.refused_button('Deactivate', 'btn-info', theme.refusal) }}
+				{% else %}
+				    {{ _self.action_button('deactivate', theme, 'Deactivate', 'btn-info', 'Forbid this theme to users') }}
+				{% endif %}
+				{% if not theme.is_default %}
+				    {{ _self.action_button('set_default', theme, 'Default', 'btn-success', 'Set as default theme for unregistered and new users') }}
+				{% endif %}
+				{% if theme.settings_url %}
+				    <a class="btn btn-sm btn-warning" href="{{theme.settings_url}}">{{'Configuration'|trans}}</a>
+				{% endif %}
+			    {% else %}
+				{% if theme.refusal %}
+				    {{ _self.refused_button('Activate', 'btn-submit', theme.refusal) }}
+				{% else %}
+				    {{ _self.action_button('activate', theme, 'Activate', 'btn-submit', 'Make this theme available to users') }}
+				{% endif %}
+				{% if theme.delete_refusal %}
+				    {{ _self.refused_button('Delete', 'btn-danger', theme.delete_refusal) }}
+				{% else %}
+				    {{ _self.action_button('delete', theme, 'Delete', 'btn-danger', 'Delete this theme', true) }}
+				{% endif %}
+			    {% endif %}
+			</div>
+		    </div>
+		{% endfor %}
+	    </div>
+	</section>
     {% endfor %}
 {% endblock %}

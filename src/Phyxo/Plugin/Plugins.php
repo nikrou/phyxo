@@ -36,11 +36,8 @@ class Plugins extends Extensions
     final public const string CONFIG_FILE = 'config.yaml';
     private array $fs_plugins = [];
     private $db_plugins = [];
-    private array $server_plugins = [];
     private bool $fs_plugins_retrieved = false;
     private bool $db_plugins_retrieved = false;
-    private bool $server_plugins_retrieved = false;
-    private array $default_plugins = [];
     private ?string $plugins_root_path = null;
 
     /**
@@ -54,11 +51,8 @@ class Plugins extends Extensions
         private readonly ?Conf $conf = null,
         #[Autowire('%plugins_dir%')]
         ?string $pluginsDir = null,
-        #[Autowire('%pem_url%')]
-        string $pemUrl = '',
     ) {
         $this->plugins_root_path = $pluginsDir;
-        $this->pem_url = $pemUrl;
     }
 
     /**
@@ -76,11 +70,7 @@ class Plugins extends Extensions
         $this->plugins_root_path = $plugins_root_path;
     }
 
-    /**
-     * Performs an action (install, activate, deactivate, uninstall, restore, delete, update) on a plugin, calling its
-     * install(), update() and uninstall() methods; returns the error message, empty on success.
-     */
-    public function performAction(string $action, string $plugin_id, ?int $revision = null): string
+    public function performAction(string $action, string $plugin_id): string
     {
         if (!$this->db_plugins_retrieved) {
             $this->getDbPlugins();
@@ -106,15 +96,6 @@ class Plugins extends Extensions
                     $plugin->setVersion($this->fs_plugins[$plugin_id]['version']);
                     $this->pluginRepository->addPlugin($plugin);
                     $this->db_plugins[$plugin_id] = $plugin;
-                    break;
-
-                case 'update':
-                    $previous_version = $this->fs_plugins[$plugin_id]['version'];
-                    $this->extractPluginFiles('upgrade', (int) $revision);
-                    $this->getFsPlugin($plugin_id);
-                    $new_version = $this->fs_plugins[$plugin_id]['version'];
-                    $this->getPluginService($plugin_id)?->update($previous_version, $new_version);
-                    $this->pluginRepository->updateVersion($plugin_id, $new_version);
                     break;
 
                 case 'activate':
@@ -179,6 +160,20 @@ class Plugins extends Extensions
         }
 
         return $error;
+    }
+
+    public function update(string $plugin_id, string $previous_version): void
+    {
+        $this->getFsPlugin($plugin_id);
+        $new_version = (string) $this->fs_plugins[$plugin_id]['version'];
+
+        if (!isset($this->getDbPlugins()[$plugin_id])) {
+            return;
+        }
+
+        $this->getPluginService($plugin_id)?->update($previous_version, $new_version);
+        $this->pluginRepository->updateVersion($plugin_id, $new_version);
+        $this->db_plugins[$plugin_id]->setVersion($new_version);
     }
 
     /**
@@ -288,222 +283,6 @@ class Plugins extends Extensions
         }
     }
 
-    // Retrieve PEM versions
-    public function getVersionsToCheck(string $pem_category, string $version)
-    {
-        $versions_to_check = [];
-        $url = $this->pem_url . '/api/get_version_list.php?category_id=' . $pem_category;
-        try {
-            $pem_versions = $this->getJsonFromServer($url);
-            if ($pem_versions !== [] && !preg_match('/^\d+\.\d+\.\d+$/', $version)) {
-                $version = $pem_versions[0]['name'];
-            }
-
-            $branch = Utils::getBranchFromVersion($version);
-            foreach ($pem_versions as $pem_version) {
-                if (str_starts_with((string) $pem_version['name'], $branch)) {
-                    $versions_to_check[] = $pem_version['id'];
-                }
-            }
-        } catch (Exception) {
-            return null; // throw new \Exception($e->getMessage());
-        }
-
-        return $versions_to_check;
-    }
-
-    /**
-     * Retrieve PEM server datas to $server_plugins.
-     */
-    public function getServerPlugins(string $pem_category, string $core_version, $new = false): array
-    {
-        if (!$this->server_plugins_retrieved) {
-            $versions_to_check = $this->getVersionsToCheck($pem_category, $core_version);
-            if (empty($versions_to_check)) {
-                return [];
-            }
-
-            // Plugins to check
-            $plugins_to_check = [];
-            foreach ($this->getFsPlugins() as $fs_plugin) {
-                if (isset($fs_plugin['extension'])) {
-                    $plugins_to_check[] = $fs_plugin['extension'];
-                }
-            }
-
-            // Retrieve PEM plugins infos
-            $url = $this->pem_url . '/api/get_revision_list.php';
-            $get_data = [
-                'category_id' => $pem_category,
-                'last_revision_only' => 'true',
-                'version' => implode(',', $versions_to_check),
-                'lang' => $this->userMapper->getUser()->getLang(),
-                'get_nb_downloads' => 'true',
-            ];
-
-            if ($plugins_to_check !== []) {
-                if ($new) {
-                    $get_data['extension_exclude'] = implode(',', $plugins_to_check);
-                } else {
-                    $get_data['extension_include'] = implode(',', $plugins_to_check);
-                }
-            }
-
-            try {
-                $pem_plugins = $this->getJsonFromServer($url, $get_data);
-
-                if (!is_array($pem_plugins)) {
-                    return [];
-                }
-
-                foreach ($pem_plugins as $plugin) {
-                    $this->server_plugins[$plugin['extension_id']] = $plugin;
-                }
-            } catch (Exception $e) {
-                throw new Exception($e->getMessage(), $e->getCode(), $e);
-            }
-
-            $this->server_plugins_retrieved = true;
-        }
-
-        return $this->server_plugins;
-    }
-
-    /**
-     * @return mixed[]
-     */
-    public function getIncompatiblePlugins(string $pem_category, string $core_version): array
-    {
-        $versions_to_check = $this->getVersionsToCheck($pem_category, $core_version);
-        if (empty($versions_to_check)) {
-            return [];
-        }
-
-        // Plugins to check
-        $plugins_to_check = [];
-        foreach ($this->getFsPlugins() as $fs_plugin) {
-            if (isset($fs_plugin['extension'])) {
-                $plugins_to_check[] = $fs_plugin['extension'];
-            }
-        }
-
-        // Retrieve PEM plugins infos
-        $url = $this->pem_url . '/api/get_revision_list.php';
-        $get_data = [
-            'category_id' => $pem_category,
-            'version' => implode(',', $versions_to_check),
-            'extension_include' => implode(',', $plugins_to_check),
-        ];
-
-        try {
-            $pem_plugins = $this->getJsonFromServer($url, $get_data);
-
-            if (!is_array($pem_plugins)) {
-                return [];
-            }
-
-            $server_plugins = [];
-            foreach ($pem_plugins as $plugin) {
-                if (!isset($server_plugins[$plugin['extension_id']])) {
-                    $server_plugins[$plugin['extension_id']] = [];
-                }
-
-                $server_plugins[$plugin['extension_id']][] = $plugin['revision_name'];
-            }
-
-            $incompatible_plugins = [];
-            foreach ($this->getFsPlugins() as $plugin_id => $fs_plugin) {
-                if (isset($fs_plugin['extension']) && !in_array($plugin_id, $this->default_plugins)
-                    && $fs_plugin['version'] != 'auto' && (!isset($server_plugins[$fs_plugin['extension']])
-                    || !in_array($fs_plugin['version'], $server_plugins[$fs_plugin['extension']]))) {
-                    $incompatible_plugins[$plugin_id] = $fs_plugin['version'];
-                }
-            }
-
-            return $incompatible_plugins;
-        } catch (Exception $exception) {
-            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-        }
-    }
-
-    /**
-     * Sort $server_plugins.
-     */
-    public function sortServerPlugins($order = 'date'): void
-    {
-        switch ($order) {
-            case 'date':
-                krsort($this->server_plugins);
-                break;
-            case 'revision':
-                usort($this->server_plugins, $this->extensionRevisionCompare(...));
-                break;
-            case 'name':
-                uasort($this->server_plugins, $this->extensionNameCompare(...));
-                break;
-            case 'author':
-                uasort($this->server_plugins, $this->extensionAuthorCompare(...));
-                break;
-            case 'downloads':
-                usort($this->server_plugins, $this->extensionDownloadsCompare(...));
-                break;
-        }
-    }
-
-    /**
-     * Extract plugin files from archive.
-     */
-    public function extractPluginFiles(string $action, int $revision): void
-    {
-        $archive = tempnam($this->plugins_root_path, 'zip');
-        $get_data = [
-            'rid' => $revision,
-            'origin' => 'phyxo_' . $action,
-        ];
-
-        try {
-            $this->download($archive, $get_data);
-        } catch (Exception $exception) {
-            throw new Exception('Cannot download plugin file', $exception->getCode(), $exception);
-        }
-
-        $extract_path = $this->plugins_root_path;
-        try {
-            $this->extractZipFiles($archive, self::CONFIG_FILE, $extract_path);
-        } catch (Exception $exception) {
-            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-        } finally {
-            unlink($archive);
-        }
-    }
-
-    /**
-     * Sort functions.
-     */
-    protected function extensionRevisionCompare(array $a, array $b): int
-    {
-        if ($a['revision_date'] < $b['revision_date']) {
-            return 1;
-        }
-
-        return -1;
-    }
-
-    protected function extensionNameCompare(array $a, array $b): int
-    {
-        return strcmp(strtolower((string) $a['extension_name']), strtolower((string) $b['extension_name']));
-    }
-
-    protected function extensionAuthorCompare(array $a, array $b): int
-    {
-        $r = strcasecmp((string) $a['author_name'], (string) $b['author_name']);
-        if ($r == 0) {
-            return $this->extensionNameCompare($a, $b);
-        }
-
-        return $r;
-    }
-
     protected function pluginAuthorCompare(array $a, array $b): int
     {
         $r = strcasecmp((string) $a['author'], (string) $b['author']);
@@ -512,15 +291,6 @@ class Plugins extends Extensions
         }
 
         return $r;
-    }
-
-    protected function extensionDownloadsCompare(array $a, array $b): int
-    {
-        if ($a['extension_nb_downloads'] < $b['extension_nb_downloads']) {
-            return 1;
-        }
-
-        return -1;
     }
 
     public function sortPluginsByState(): void

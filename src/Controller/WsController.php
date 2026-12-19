@@ -24,7 +24,6 @@ use App\Security\UserProvider;
 use Doctrine\Persistence\ManagerRegistry;
 use Phyxo\Conf;
 use Phyxo\Functions\Ws\Category;
-use Phyxo\Functions\Ws\Extension;
 use Phyxo\Functions\Ws\Group;
 use Phyxo\Functions\Ws\Image;
 use Phyxo\Functions\Ws\Main;
@@ -65,7 +64,6 @@ class WsController extends AbstractController
         RouterInterface $router,
         string $phyxoVersion,
         ImageStandardParams $image_std_params,
-        string $pemURL,
         Security $security,
         ParameterBagInterface $params,
         ImageMapper $imageMapper,
@@ -94,7 +92,6 @@ class WsController extends AbstractController
         $this->service->setRouter($router);
         $this->service->setImageStandardParams($image_std_params);
         $this->service->setPasswordHasher($passwordHasher);
-        $this->service->setExtensionsURL($pemURL);
         $this->service->setSecurity($security);
         $this->service->setManagerRegistry($managerRegistry);
         $this->service->setImageLibrary($imageLibraryGuesser->getLibrary());
@@ -589,38 +586,6 @@ class WsController extends AbstractController
                 'theme' => [],
             ],
             '',
-            ['admin_only' => true]
-        );
-
-        $this->service->addMethod(
-            'pwg.extensions.update',
-            Extension::class . '::update',
-            [
-                'type' => ['info' => 'plugins, languages, themes'],
-                'id' => [],
-                'revision' => [],
-            ],
-            '<b>Webmaster only.</b>',
-            ['admin_only' => true]
-        );
-
-        $this->service->addMethod(
-            'pwg.extensions.ignoreUpdate',
-            Extension::class . '::ignoreupdate',
-            [
-                'type' => ['default' => null, 'info' => 'plugins, languages, themes'],
-                'id' => ['default' => null],
-                'reset' => ['default' => false, 'type' => Server::WS_TYPE_BOOL, 'info' => 'If true, all ignored extensions will be reinitilized.'],
-            ],
-            '<b>Webmaster only.</b> Ignores an extension if it needs update.',
-            ['admin_only' => true]
-        );
-
-        $this->service->addMethod(
-            'pwg.extensions.checkUpdates',
-            Extension::class . '::checkupdates',
-            [],
-            'Checks if phyxo or extensions are up to date.',
             ['admin_only' => true]
         );
 

@@ -1,0 +1,68 @@
+{% trans_default_domain 'admin' %}
+{#
+ Parameters: category (plugins, themes or languages), updates (list of App\Update\ExtensionUpdate), up_to_date (message),
+ title (optional), return_to (optional, "all" to come back to the page of all the updates).
+#}
+{% macro action(route, params, label, class, return_to, confirm = false) %}
+    <form method="post" action="{{ path(route, params) }}" class="d-inline"
+	  {% if confirm %}onsubmit="return confirm('{{ 'Are you sure?'|trans|e('js') }}')"{% endif %}>
+	<input type="hidden" name="_token" value="{{ csrf_token('extension-update') }}">
+	{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+	<button type="submit" class="btn btn-sm {{ class }}">{{ label|trans }}</button>
+    </form>
+{% endmacro %}
+
+{% set return_to = return_to|default('') %}
+{% set pending_updates = updates|filter(update => not update.ignored) %}
+{% set ignored_count = updates|filter(update => update.ignored)|length %}
+
+<section class="mb-4 extension-updates" id="updates-{{ category }}">
+    {% if title is defined %}
+	<h3>{{ title|trans }}</h3>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+	{% if pending_updates is not empty %}
+	    {{ _self.action('admin_extensions_update_all', {category: category}, 'Update All', 'btn-submit', return_to, true) }}
+	    {{ _self.action('admin_extensions_ignore_all', {category: category}, 'Ignore All', 'btn-warning', return_to) }}
+	{% endif %}
+	{% if ignored_count > 0 %}
+	    <form method="post" action="{{ path('admin_extensions_reset_ignored', {category: category}) }}" class="d-inline">
+		<input type="hidden" name="_token" value="{{ csrf_token('extension-update') }}">
+		{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+		<button type="submit" class="btn btn-sm btn-warning">{{ 'Reset ignored updates'|trans }} <small>({{ ignored_count }})</small></button>
+	    </form>
+	{% endif %}
+    </div>
+
+    {% if pending_updates is empty %}
+	<p>{{ up_to_date|trans }}</p>
+    {% else %}
+	<ul class="list-group">
+	    {% for update in pending_updates %}
+		<li class="list-group-item" id="{{ category }}-{{ update.id }}">
+		    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+			<div>
+			    <strong><a href="{{ update.revision.extensionUrl }}" class="externalLink">{{ update.name }}</a></strong>
+			    <div class="text-muted small">
+				{{ 'Version'|trans }} {{ update.currentVersion }} &rarr; {{ 'New version'|trans }} : {{ update.revision.revisionName }}
+				| {{ 'By {by}'|trans({'by': update.revision.authorName}) }}
+				| {{ 'Downloads'|trans }}: {{ update.revision.downloads }}
+			    </div>
+			</div>
+			<div class="d-flex flex-wrap gap-1">
+			    {{ _self.action('admin_extension_update', {category: category, id: update.id}, 'Update', 'btn-submit', return_to, true) }}
+			    {% if update.revision.downloadUrl %}
+				<a class="btn btn-sm btn-success" href="{{ update.revision.downloadUrl }}&amp;origin=phyxo">{{ 'Download'|trans }}</a>
+			    {% endif %}
+			    {{ _self.action('admin_extension_ignore', {category: category, id: update.id}, 'Ignore this update', 'btn-warning', return_to) }}
+			</div>
+		    </div>
+		    {% if update.revision.revisionDescription %}
+			<div class="small mt-2">{{ update.revision.revisionDescription|nl2br }}</div>
+		    {% endif %}
+		</li>
+	    {% endfor %}
+	</ul>
+    {% endif %}
+</section>

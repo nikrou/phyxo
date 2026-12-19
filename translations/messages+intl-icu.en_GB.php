@@ -9,6 +9,16 @@
  * file that was distributed with this source code.
  */
 
+/*
+ * The language package shipped with Phyxo, updated with it: no "Language URI", so that the extensions site does not
+ * offer to replace it.
+ *
+Language Name: English [GB]
+Version: 6.0.0
+Author: Nicolas Roudaire
+Author URI: https://www.phyxo.net
+ */
+
 return [
     'Sent by' => 'Sent by',
     'Powered by' => 'Powered by',

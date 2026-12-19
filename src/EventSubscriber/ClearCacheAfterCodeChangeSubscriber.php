@@ -19,8 +19,10 @@ use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\KernelInterface;
 
-class CoreInstalledSubscriber implements EventSubscriberInterface
+class ClearCacheAfterCodeChangeSubscriber implements EventSubscriberInterface
 {
+    final public const string CLEAR_CACHE_ATTRIBUTE = 'core.installed';
+
     public function __construct(private readonly KernelInterface $kernel)
     {
     }
@@ -38,7 +40,7 @@ class CoreInstalledSubscriber implements EventSubscriberInterface
             return false;
         }
 
-        if (!$event->getRequest()->attributes->get('core.installed')) {
+        if (!$event->getRequest()->attributes->get(self::CLEAR_CACHE_ATTRIBUTE)) {
             return false;
         }
 

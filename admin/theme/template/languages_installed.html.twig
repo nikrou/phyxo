@@ -1,54 +1,66 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
 
+{% macro action_button(action, language, label, class, title, confirm = false) %}
+    <form method="post" action="{{ path('admin_languages_action', {action: action, language: language.id}) }}" class="d-inline"
+	  {% if confirm %}onsubmit="return confirm('{{ 'Are you sure?'|trans|e('js') }}')"{% endif %}>
+	<input type="hidden" name="_token" value="{{ csrf_token('language-action') }}">
+	<button type="submit" class="btn btn-sm {{ class }}" title="{{ title|trans }}">{{ label|trans }}</button>
+    </form>
+{% endmacro %}
+
+{% macro deactivate_button(language) %}
+    {% if language.deactivation_refusal %}
+	<span class="d-inline-block" tabindex="0" title="{{ language.deactivation_refusal }}">
+	    <button type="button" class="btn btn-sm btn-info" disabled>{{ 'Deactivate'|trans }}</button>
+	</span>
+    {% else %}
+	{{ _self.action_button('deactivate', language, 'Deactivate', 'btn-info', 'Forbid this language to users') }}
+    {% endif %}
+{% endmacro %}
+
 {% block breadcrumb_items %}
     <li class="breadcrumb-item"><a href="{{U_PAGE}}">{{'Languages'|trans}}</a></li>
     <li class="breadcrumb-item">{{'Installed Languages'|trans}}</li>
 {% endblock %}
 
 {% block content %}
-    {% for language_state in language_states %}
-	<div class="extensions state state-{language_state}">
-	    {% if language_state == 'active' %}
-		<h3>{{'Active Languages'|trans}}</h3>
-	    {% elseif language_state == 'inactive' %}
-		<h3>{{'Inactive Languages'|trans}}</h3>
-	    {% endif %}
-
-	    <div>
+    {% set titles = {active: 'Active Languages', inactive: 'Inactive Languages', missing: 'Missing Languages'} %}
+    {% for state, languages in languages_by_state %}
+	<section class="mb-4">
+	    <h3>{{ titles[state]|trans }}</h3>
+	    <ul class="list-group">
 		{% for language in languages %}
-		    {% if language.state == language_state %}
-			<div class="row extension{% if language.is_default %} extension-default{% endif %}">
-			    <div class="col-2">
-				<div>{{language.name}}{% if language.is_default %} <em>({{'Default'|trans}})</em>{% endif %}</div>
-				{% if language_state == 'active' %}
-				    <div>{{'Version'|trans}} {{language.CURRENT_VERSION}}</div>
+		    <li class="list-group-item" id="language-{{language.id}}">
+			<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+			    <div>
+				<strong>{{language.name}}</strong>
+				{% if language.is_default %} <em>({{'Default'|trans}})</em>{% endif %}
+				<span class="text-body-secondary">{{'Version'|trans}} {{language.version}}</span>
+				{% if language.author %}
+				    <div class="small">{{'By {by}'|trans({by: language.author})}}</div>
 				{% endif %}
 			    </div>
-			    <div class="col-10">
-				<div>
-				    {% if language_state == 'active' %}
-					{% if language.deactivable %}
-					    <a class="btn btn-sm btn-info" href="{{language.action}}" title="{{'Forbid this language to users'|trans}}">{{'Deactivate'|trans}}</a>
-					{% else %}
-					    <span class="btn btn-sm btn-info disabled" title="{{language.deactivate_tooltip}}">{{'Deactivate'|trans}}</span>
-					{% endif %}
-
-					{% if not language.is_default %}
-					    <a class="btn btn-sm btn-success" href="{{language.set_default}}" title="{{'Set as default language for unregistered and new users'|trans}}">{{'Default'|trans}}</a>
-					{% endif %}
+			    <div class="d-flex flex-wrap gap-1">
+				{% if state == 'active' %}
+				    {{ _self.deactivate_button(language) }}
+				    {% if not language.is_default %}
+					{{ _self.action_button('set_default', language, 'Default', 'btn-success', 'Set as default language for unregistered and new users') }}
 				    {% endif %}
-
-				    {% if language_state == 'inactive' %}
-					<a class="btn btn-sm btn-submit" href="{{language.action}}" class="activate" title="{{'Make this language available to users'|trans}}">{{'Activate'|trans}}</a>
-					<a class="btn btn-sm btn-danger" href="{{language.delete}}" onclick="return confirm('{{'Are you sure?'|trans}}');" title="{{'Delete this language'|trans}}">{{'Delete'|trans}}</a>
-				    {% endif %}
-				</div>
-			    </div> <!-- languageActions -->
-			</div> <!-- languageBox -->
-		    {% endif %}
+				{% elseif state == 'inactive' %}
+				    {{ _self.action_button('activate', language, 'Activate', 'btn-submit', 'Make this language available to users') }}
+				    {{ _self.action_button('delete', language, 'Delete', 'btn-delete', 'Delete this language', true) }}
+				{% elseif state == 'missing' %}
+				    {{ _self.deactivate_button(language) }}
+				{% endif %}
+			    </div>
+			</div>
+			{% if state == 'missing' %}
+			    <p class="mb-0 mt-2 small text-danger">{{'Error! The files of this language are missing but it is activated! Deactivate it now: its users will get the default language.'|trans}}</p>
+			{% endif %}
+		    </li>
 		{% endfor %}
-	    </div> <!-- languageBoxes -->
-	</div>
+	    </ul>
+	</section>
     {% endfor %}
 {% endblock %}

@@ -1,16 +1,6 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
 
-{% block javascript %}
-  {{parent()}}
-  <script>
-    var ws_url = '{{ ws }}';
-    var phyxo_need_update_msg = '<a href="      {{ U_UPDATE }}">     {{ ' A new version of Phyxo is available.'|trans }}</a>';
-    var ext_need_update_msg = '<a href="      {{ U_UPDATE_EXTENSIONS }}">     {{ ' Some upgrades are available for extensions.'|trans }}</a>';
-    var phyxo_is_uptodate_msg = "{{ 'You are running the latest version of Phyxo.'|trans }}";
-  </script>
-{% endblock %}
-
 {% block content %}
 
   <h2>{{'Phyxo Administration'|trans}}</h2>
@@ -21,8 +11,14 @@
         <li>
           <a href="{{PHYXO_URL}}" class="externalLink">Phyxo</a>
           {{PHYXO_VERSION}}&nbsp;
-          {% if not DEV is defined %}
-            <span>(<a id="check-upgrade" href="{{U_CHECK_UPGRADE}}">{{'Check for upgrade'|trans}}</a>)</span>
+          {% if not DEV %}
+            <span>(<a href="{{U_CHECK_UPGRADE}}">{{'Check for upgrade'|trans}}</a>)</span>
+          {% endif %}
+          {% if NEED_CORE_UPDATE|default(false) %}
+            <div class="alert alert-warning mt-2"><a href="{{ path('admin_update') }}">{{'A new version of Phyxo is available.'|trans}}</a></div>
+          {% endif %}
+          {% if NEED_EXTENSIONS_UPDATE|default(false) %}
+            <div class="alert alert-warning mt-2"><a href="{{U_UPDATE_EXTENSIONS}}">{{'Some upgrades are available for extensions.'|trans}}</a></div>
           {% endif %}
         </li>
         <li>Symfony:

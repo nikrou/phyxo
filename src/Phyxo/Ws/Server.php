@@ -49,7 +49,6 @@ class Server
     private ?RouterInterface $router = null;
     private ?ImageStandardParams $image_std_params = null;
     private ?UserPasswordHasherInterface $passwordHasher = null;
-    private ?string $pem_url = null;
     private ?Security $security = null;
     private ?ParameterBagInterface $params = null;
     private Request $request;
@@ -83,16 +82,6 @@ class Server
     public function getParams(): ?ParameterBagInterface
     {
         return $this->params;
-    }
-
-    public function setExtensionsURL(string $url): void
-    {
-        $this->pem_url = $url;
-    }
-
-    public function getExtensionsURL(): ?string
-    {
-        return $this->pem_url;
     }
 
     public function getUploadDir(): string

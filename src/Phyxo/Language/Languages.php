@@ -11,27 +11,36 @@
 
 namespace Phyxo\Language;
 
+use App\DataMapper\UserMapper;
 use App\Entity\Language;
 use App\Repository\LanguageRepository;
-use Exception;
+use App\Repository\UserInfosRepository;
+use LogicException;
 use Override;
-use PclZip;
 use Phyxo\Extension\Extensions;
 use Phyxo\Functions\Utils;
 use Symfony\Component\Filesystem\Filesystem;
 
+/**
+ * The repositories are not needed to read the files, as the installer does before the database exists.
+ */
 class Languages extends Extensions
 {
     private ?string $languages_root_path = null;
     private array $fs_languages = [];
     private bool $fs_languages_retrieved = false;
-    private $db_languages = [];
-    private bool $db_languages_retrieved = false;
-    private array $server_languages = [];
-    private bool $server_languages_retrieved = false;
 
-    public function __construct(private readonly ?LanguageRepository $languageRepository = null, private readonly string $defaultLanguage = '')
-    {
+    /** @var array<string, Language> */
+    private array $db_languages = [];
+    private bool $db_languages_retrieved = false;
+
+    public function __construct(
+        private readonly ?LanguageRepository $languageRepository = null,
+        private readonly ?UserMapper $userMapper = null,
+        private readonly ?UserInfosRepository $userInfosRepository = null,
+        ?string $translationsDir = null,
+    ) {
+        $this->languages_root_path = $translationsDir;
     }
 
     public function setRootPath(string $languages_root_path): void
@@ -40,84 +49,114 @@ class Languages extends Extensions
     }
 
     /**
-     * Perform requested actions.
+     * @throws LanguageActionException
      */
-    public function performAction(string $action, string $language_id, ?string $revision_id = null): string
+    public function performAction(string $action, string $language_id): void
     {
-        if (!$this->db_languages_retrieved) {
-            $this->getDbLanguages();
+        match ($action) {
+            'activate' => $this->activate($language_id),
+            'deactivate' => $this->deactivate($language_id),
+            'delete' => $this->delete($language_id),
+            'set_default' => $this->setDefault($language_id),
+            default => throw new LanguageActionException('Unknown action "{action}".', ['action' => $action]),
+        };
+    }
+
+    public function recordVersionOfFiles(string $language_id): void
+    {
+        $this->getFsLanguages(true);
+        if (!isset($this->fs_languages[$language_id]) || !isset($this->getDbLanguages()[$language_id])) {
+            return;
         }
 
-        if (!$this->fs_languages_retrieved) {
-            $this->getFsLanguages();
+        $version = (string) $this->fs_languages[$language_id]['version'];
+        $this->getLanguageRepository()->updateVersion($language_id, $version);
+        $this->db_languages[$language_id]->setVersion($version);
+    }
+
+    public function getDefaultLanguage(): string
+    {
+        return $this->userMapper?->getDefaultLanguage() ?? '';
+    }
+
+    public function getDeactivationRefusal(string $language_id): ?string
+    {
+        if ($language_id === $this->getDefaultLanguage()) {
+            return 'Impossible to deactivate this language, first set another language as default.';
         }
 
-        if (isset($this->db_languages[$language_id])) {
-            $crt_db_language = $this->db_languages[$language_id];
+        if (count($this->getDbLanguages()) <= 1) {
+            return 'Impossible to deactivate this language, you need at least one language.';
         }
 
-        $error = '';
+        return null;
+    }
 
-        switch ($action) {
-            case 'activate':
-                if (isset($crt_db_language)) {
-                    $error = 'CANNOT ACTIVATE - LANGUAGE IS ALREADY ACTIVATED';
-                    break;
-                }
-
-                $language = new Language();
-                $language->setId($language_id);
-                $language->setName($this->fs_languages[$language_id]['name']);
-                $language->setVersion($this->fs_languages[$language_id]['version']);
-                $this->languageRepository->addLanguage($language);
-
-                break;
-
-            case 'update':
-                try {
-                    $new_version = $this->getFsLanguages()[$language_id]['version'];
-                    $this->languageRepository->updateVersion($language_id, $new_version);
-                } catch (Exception $e) {
-                    $error = $e->getMessage();
-                }
-
-                break;
-
-            case 'deactivate':
-                if (!isset($crt_db_language)) {
-                    $error = 'CANNOT DEACTIVATE - LANGUAGE IS ALREADY DEACTIVATED';
-                    break;
-                }
-
-                if ($language_id === $this->defaultLanguage) {
-                    $error = 'CANNOT DEACTIVATE - LANGUAGE IS DEFAULT LANGUAGE';
-                    break;
-                }
-
-                $this->languageRepository->deleteById($language_id);
-                break;
-
-            case 'delete':
-                if (!empty($crt_db_language)) {
-                    $error = 'CANNOT DELETE - LANGUAGE IS ACTIVATED';
-                    break;
-                }
-
-                if (!isset($this->fs_languages[$language_id])) {
-                    $error = 'CANNOT DELETE - LANGUAGE DOES NOT EXIST';
-                    break;
-                }
-
-                $this->languageRepository->deleteById($language_id);
-
-                // find associated files
-                $translation_files = glob($this->languages_root_path . '/*+intl-icu.' . $language_id . '.php');
-                $fs = new Filesystem();
-                $fs->remove($translation_files);
-                break;
+    private function activate(string $language_id): void
+    {
+        if (isset($this->getDbLanguages()[$language_id])) {
+            return;
         }
 
-        return $error;
+        $fs_language = $this->getFsLanguages()[$language_id] ?? null;
+        if ($fs_language === null) {
+            throw new LanguageActionException('The language {language} does not exist.', ['language' => $language_id]);
+        }
+
+        $language = new Language();
+        $language->setId($language_id);
+        $language->setName((string) $fs_language['name']);
+        $language->setVersion((string) $fs_language['version']);
+        $this->getLanguageRepository()->addLanguage($language);
+        $this->db_languages[$language_id] = $language;
+    }
+
+    private function deactivate(string $language_id): void
+    {
+        if (!isset($this->getDbLanguages()[$language_id])) {
+            return;
+        }
+
+        $refusal = $this->getDeactivationRefusal($language_id);
+        if ($refusal !== null) {
+            throw new LanguageActionException($refusal);
+        }
+
+        $this->getLanguageRepository()->deleteById($language_id);
+        unset($this->db_languages[$language_id]);
+        $this->giveDefaultLanguageToUsersOf($language_id);
+    }
+
+    private function giveDefaultLanguageToUsersOf(string $language_id): void
+    {
+        $this->userInfosRepository?->updateLanguageForLanguages($this->getDefaultLanguage(), [$language_id]);
+    }
+
+    private function delete(string $language_id): void
+    {
+        $this->deactivate($language_id);
+
+        if (!isset($this->getFsLanguages()[$language_id])) {
+            return;
+        }
+
+        new Filesystem()->remove(glob($this->languages_root_path . '/*+intl-icu.' . $language_id . '.php') ?: []);
+        unset($this->fs_languages[$language_id]);
+    }
+
+    private function setDefault(string $language_id): void
+    {
+        if (!isset($this->getDbLanguages()[$language_id])) {
+            throw new LanguageActionException('The language {language} must be activated first.', ['language' => $language_id]);
+        }
+
+        $guest = $this->userMapper?->getDefaultUser();
+        if ($guest === null || $this->userInfosRepository === null) {
+            throw new LogicException('The default language cannot be changed without the users.');
+        }
+
+        $this->userInfosRepository->updateFieldForUsers('language', $language_id, [$guest->getId()]);
+        $guest->getUserInfos()->setLanguage($language_id);
     }
 
     /**
@@ -134,9 +173,10 @@ class Languages extends Extensions
      *
      * @return array<string, mixed>
      */
-    public function getFsLanguages(): array
+    public function getFsLanguages(bool $refresh = false): array
     {
-        if (!$this->fs_languages_retrieved) {
+        if ($refresh || !$this->fs_languages_retrieved) {
+            $this->fs_languages = [];
             foreach (glob($this->languages_root_path . '/messages+intl-icu.*.php') as $messages_file) {
                 if (!preg_match('`.*messages\+intl\-icu\.([a-zA-Z0-9-_]+)\.php`', $messages_file, $matches)) {
                     continue;
@@ -192,11 +232,14 @@ class Languages extends Extensions
         return $this->fs_languages;
     }
 
+    /**
+     * @return array<string, Language>
+     */
     public function getDbLanguages(): array
     {
         if (!$this->db_languages_retrieved) {
             $this->db_languages = [];
-            foreach ($this->languageRepository->findAll() as $language) {
+            foreach ($this->getLanguageRepository()->findAll() as $language) {
                 $this->db_languages[$language->getId()] = $language;
             }
 
@@ -206,158 +249,8 @@ class Languages extends Extensions
         return $this->db_languages;
     }
 
-    /**
-     * Retrieve PEM server datas to $server_languages.
-     */
-    public function getServerLanguages(string $pem_category, string $phyxo_version, $new = false): array
+    private function getLanguageRepository(): LanguageRepository
     {
-        if (!$this->server_languages_retrieved) {
-            $get_data = [
-                'category_id' => $pem_category,
-            ];
-
-            // Retrieve PEM versions
-            $version = $phyxo_version;
-            $versions_to_check = [];
-            $url = $this->pem_url . '/api/get_version_list.php';
-
-            try {
-                $pem_versions = $this->getJsonFromServer($url, $get_data);
-                if ($pem_versions !== [] && !preg_match('/^\d+\.\d+\.\d+$/', $version)) {
-                    $version = $pem_versions[0]['name'];
-                }
-
-                $branch = Utils::getBranchFromVersion($version);
-                foreach ($pem_versions as $pem_version) {
-                    if (str_starts_with((string) $pem_version['name'], $branch)) {
-                        $versions_to_check[] = $pem_version['id'];
-                    }
-                }
-            } catch (Exception $e) {
-                throw new Exception($e->getMessage(), $e->getCode(), $e);
-            }
-
-            if ($versions_to_check === []) {
-                return [];
-            }
-
-            // Languages to check
-            $languages_to_check = [];
-            foreach ($this->getFsLanguages() as $fs_language) {
-                if (isset($fs_language['extension'])) {
-                    $languages_to_check[] = $fs_language['extension'];
-                }
-            }
-
-            // Retrieve PEM languages infos
-            $url = $this->pem_url . '/api/get_revision_list.php';
-            $get_data = array_merge($get_data, [
-                'last_revision_only' => 'true',
-                'version' => implode(',', $versions_to_check),
-                'lang' => 'en_GB', // @TODO: inject user language
-                'get_nb_downloads' => 'true',
-            ]);
-            if ($languages_to_check !== []) {
-                if ($new) {
-                    $get_data['extension_exclude'] = implode(',', $languages_to_check);
-                } else {
-                    $get_data['extension_include'] = implode(',', $languages_to_check);
-                }
-            }
-
-            try {
-                $pem_languages = $this->getJsonFromServer($url, $get_data);
-                if (!is_array($pem_languages)) {
-                    return [];
-                }
-
-                foreach ($pem_languages as $language) {
-                    if (preg_match('/^.*? \[[A-Z]{2}\]$/', (string) $language['extension_name'])) {
-                        $this->server_languages[$language['extension_id']] = $language;
-                    }
-                }
-
-                uasort($this->server_languages, $this->extensionNameCompare(...));
-            } catch (Exception $e) {
-                throw new Exception($e->getMessage(), $e->getCode(), $e);
-            }
-
-            $this->server_languages_retrieved = true;
-        }
-
-        return $this->server_languages;
-    }
-
-    /**
-     * Extract language files from archive.
-     */
-    public function extractLanguageFiles(string $action, int $revision): void
-    {
-        $archive = tempnam($this->languages_root_path, 'zip');
-        $get_data = [
-            'rid' => $revision,
-            'origin' => 'phyxo_' . $action,
-        ];
-
-        $this->directory_pattern = '/^$/';
-        try {
-            $this->download($archive, $get_data);
-        } catch (Exception $exception) {
-            throw new Exception('Cannot download language archive', $exception->getCode(), $exception);
-        }
-
-        try {
-            $language_id = $this->extractLanguageZipFiles($archive, $this->languages_root_path);
-            $this->getFsLanguages();
-            if ($action === 'install') {
-                $this->performAction('activate', $language_id);
-            } elseif ($action === 'upgrade') {
-                $this->performAction('update', $language_id);
-            }
-        } catch (Exception $exception) {
-            throw new Exception($exception->getMessage(), $exception->getCode(), $exception);
-        } finally {
-            unlink($archive);
-        }
-    }
-
-    protected function extractLanguageZipFiles(string $zip_file, string $extract_path): string
-    {
-        // main file is messages+intl-icu.[LANGUAGE_CODE].php
-
-        $language_id = '';
-        $zip = new PclZip($zip_file);
-        if ($list = $zip->listContent()) {
-            // find main file
-            foreach ($list as $file) {
-                if (isset($file['filename']) && preg_match('`.*messages\+intl\-icu\.([a-zA-Z0-9-_]+)\.php`', basename((string) $file['filename']), $matches)) {
-                    $main_filepath = $file['filename'];
-                    $language_id = $matches[1];
-                }
-            }
-
-            if (!empty($main_filepath)) {
-                // @TODO: use native zip library ; use arobase before
-                if ($results = @$zip->extract(PCLZIP_OPT_PATH, $extract_path, PCLZIP_OPT_REMOVE_PATH, $extract_path, PCLZIP_OPT_REPLACE_NEWER)) {
-                    $errors = array_filter($results, fn ($f): bool => ($f['status'] !== 'ok' && $f['status'] !== 'filtered') && $f['status'] !== 'already_a_directory');
-                    if ($errors !== []) {
-                        throw new Exception('Error while extracting some files from archive');
-                    }
-                } else {
-                    throw new Exception('Error while extracting archive');
-                }
-            }
-
-            return $language_id;
-        }
-        throw new Exception("Can't read or extract archive.");
-    }
-
-    /**
-     * Sort functions.
-     */
-    public function extensionNameCompare(array $a, array $b): int
-    {
-        return strcmp(strtolower((string) $a['extension_name']), strtolower((string) $b['extension_name']));
+        return $this->languageRepository ?? throw new LogicException('The languages of the database cannot be read without their repository.');
     }
 }

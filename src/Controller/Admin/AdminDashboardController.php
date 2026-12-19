@@ -12,6 +12,7 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\ImageMapper;
+use App\Enum\ExtensionCategory;
 use App\Kernel;
 use App\Repository\AlbumRepository;
 use App\Repository\CommentRepository;
@@ -21,17 +22,18 @@ use App\Repository\ImageTagRepository;
 use App\Repository\RateRepository;
 use App\Repository\TagRepository;
 use App\Repository\UserRepository;
+use App\Update\CoreUpdater;
+use App\Update\ExtensionCatalog;
+use App\Update\ExtensionUpdate;
+use App\Update\UpdateException;
 use Doctrine\DBAL\Connection;
-use Exception;
 use IntlDateFormatter;
 use PDO;
 use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminDashboardController extends AbstractController
@@ -41,11 +43,11 @@ class AdminDashboardController extends AbstractController
     public function index(
         Request $request,
         Conf $conf,
-        ParameterBagInterface $params,
         TranslatorInterface $translator,
         UserRepository $userRepository,
         GroupRepository $groupRepository,
-        HttpClientInterface $client,
+        CoreUpdater $coreUpdater,
+        ExtensionCatalog $extensionCatalog,
         AlbumRepository $albumRepository,
         ImageMapper $imageMapper,
         ImageAlbumRepository $imageAlbumRepository,
@@ -58,33 +60,10 @@ class AdminDashboardController extends AbstractController
     ): Response {
         $tpl_params = [];
 
-        $core_version = $params->get('core_version');
-        assert(is_string($core_version));
-        $tpl_params['DEV'] = preg_match('/.*-dev$/', $core_version);
+        $tpl_params['DEV'] = $coreUpdater->isDevelopmentVersion();
 
         if ($check_upgrade) {
-            try {
-                $update_url = $params->get('update_url');
-                assert(is_string($update_url));
-                $response = $client->request('GET', $update_url);
-                if ($response->getStatusCode() == 200 && $response->getContent()) {
-                    $versions = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
-                    $latest_version = $versions[0]['version'];
-                } else {
-                    throw new Exception('Unable to check for upgrade.');
-                }
-
-                if ($tpl_params['DEV']) {
-                    $tpl_params['infos'][] = $translator->trans('You are running on development sources, no check possible.', [], 'admin');
-                    $tpl_params['DEV'] = true;
-                } elseif (version_compare($core_version, $latest_version) < 0) {
-                    $tpl_params['infos'][] = '<a href="' . $this->generateUrl('admin_update') . '">' . $translator->trans('A new version of Phyxo is available.', [], 'admin') . '</a>';
-                } else {
-                    $tpl_params['infos'][] = $translator->trans('You are running the latest version of Phyxo.', [], 'admin');
-                }
-            } catch (Exception) {
-                $tpl_params['errors'][] = $translator->trans('Unable to check for upgrade.', [], 'admin');
-            }
+            $tpl_params = array_merge($tpl_params, $this->checkUpgrades($coreUpdater, $extensionCatalog, $translator));
         }
 
         $nb_elements = $imageMapper->getRepository()->count([]);
@@ -130,11 +109,45 @@ class AdminDashboardController extends AbstractController
             $tpl_params['first_added'] = $translator->trans('first photo added on {date}', ['date' => $fmt->format($min_date_available)], 'admin');
         }
 
-        $tpl_params['ws'] = $this->generateUrl('ws');
         $tpl_params['U_UPDATE_EXTENSIONS'] = $this->generateUrl('admin_update_extensions');
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_home');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
 
         return $this->render('dashboard.html.twig', $tpl_params);
+    }
+
+    /**
+     * @return array{NEED_CORE_UPDATE: bool, NEED_EXTENSIONS_UPDATE: bool}
+     */
+    private function checkUpgrades(CoreUpdater $coreUpdater, ExtensionCatalog $extensionCatalog, TranslatorInterface $translator): array
+    {
+        $needs = ['NEED_CORE_UPDATE' => false, 'NEED_EXTENSIONS_UPDATE' => false];
+
+        if ($coreUpdater->isDevelopmentVersion()) {
+            $this->addFlash('info', $translator->trans('You are running on development sources, no check possible.', [], 'admin'));
+        } else {
+            try {
+                if (array_filter($coreUpdater->getAvailableUpgrades()) !== []) {
+                    $needs['NEED_CORE_UPDATE'] = true;
+                } else {
+                    $this->addFlash('success', $translator->trans('You are running the latest version of Phyxo.', [], 'admin'));
+                }
+            } catch (UpdateException) {
+                $this->addFlash('error', $translator->trans('Unable to check for upgrade.', [], 'admin'));
+            }
+        }
+
+        try {
+            foreach (ExtensionCategory::cases() as $category) {
+                if (array_filter($extensionCatalog->getUpdates($category), fn (ExtensionUpdate $update): bool => !$update->ignored) !== []) {
+                    $needs['NEED_EXTENSIONS_UPDATE'] = true;
+                    break;
+                }
+            }
+        } catch (UpdateException) {
+            $this->addFlash('error', $translator->trans('Unable to reach the extensions site.', [], 'admin'));
+        }
+
+        return $needs;
     }
 }

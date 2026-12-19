@@ -44,6 +44,18 @@ class ThemeRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    public function updateVersion(string $theme_id, string $version): void
+    {
+        $qb = $this->createQueryBuilder('t');
+        $qb->update();
+        $qb->set('t.version', ':version');
+        $qb->setParameter('version', $version);
+        $qb->where('t.id = :id');
+        $qb->setParameter('id', $theme_id);
+
+        $qb->getQuery()->execute();
+    }
+
     public function deleteById(string $theme_id): void
     {
         $this->deleteByIds([$theme_id]);

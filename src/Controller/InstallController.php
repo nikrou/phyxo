@@ -14,6 +14,7 @@ namespace App\Controller;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
+use App\EventSubscriber\ClearCacheAfterCodeChangeSubscriber;
 use App\Install\PhyxoInstaller;
 use DateTime;
 use Doctrine\DBAL\Configuration;
@@ -448,7 +449,7 @@ class InstallController extends AbstractController
         $tpl_params['STEP'] = 'success';
         $tpl_params['HOMEPAGE_URL'] = $this->generateUrl('homepage');
 
-        $request->attributes->set('core.installed', true);
+        $request->attributes->set(ClearCacheAfterCodeChangeSubscriber::CLEAR_CACHE_ATTRIBUTE, true);
 
         return $tpl_params;
     }
