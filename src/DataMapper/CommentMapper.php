@@ -12,10 +12,11 @@
 namespace App\DataMapper;
 
 use App\Entity\Comment;
+use App\Entity\Image;
 use App\Entity\User;
 use App\Events\CommentEvent;
+use App\Exception\CommentRejectedException;
 use App\Repository\CommentRepository;
-use App\Repository\ImageRepository;
 use App\Repository\UserCacheRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
@@ -29,13 +30,11 @@ class CommentMapper
 {
     public function __construct(
         private Conf $conf,
-        private readonly UserMapper $userMapper,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly TranslatorInterface $translator,
         private readonly UserRepository $userRepository,
         private readonly UserCacheRepository $userCacheRepository,
         private readonly CommentRepository $commentRepository,
-        private readonly ImageRepository $imageRepository,
         private readonly AppUserService $appUserService,
     ) {
     }
@@ -51,128 +50,113 @@ class CommentMapper
     }
 
     /**
-     * @param array<string, mixed> $params
-     */
-    public function createComment(string $content, int $image_id, string $author, int $user_id, array $params = []): int
-    {
-        $image = $this->imageRepository->find($image_id);
-        $user = $this->userMapper->getRepository()->find($user_id);
-        $comment = new Comment();
-        $comment->setContent($content);
-        $comment->setAuthor($author);
-        $comment->setUser($user);
-        if (isset($params['date'])) {
-            $comment->setDate($params['date']);
-        } else {
-            $comment->setDate(new DateTime());
-        }
-
-        $comment->setAnonymousId(isset($params['anonymous_id']) ? md5((string) $params['anonymous_id']) : md5('::1'));
-        $comment->setValidated($params['validated'] ?? true);
-        $comment->setWebsiteUrl($params['website_url'] ?? '');
-        $comment->setEmail($params['email'] ?? '');
-        $comment->setImage($image);
-
-        return $this->getRepository()->addOrUpdateComment($comment);
-    }
-
-    /**
-     * Tries to insert a user comment and returns action to perform.
-     * return string validate, moderate, reject.
+     * Applies the gallery rules (guest author name, email, website, anti-flood, moderation).
+     * Whether the user may see and comment the image must be checked by the caller.
      *
-     * @param array<string, mixed> $comm
-     * @param array<string>        $infos
+     * @throws CommentRejectedException
      */
-    public function insertUserComment(array &$comm, array &$infos): string
+    public function submitComment(Image $image, string $content, ?string $author = null, ?string $email = null, ?string $websiteUrl = null, ?string $ip = null): Comment
     {
-        $infos = [];
-        if (!$this->conf['comments_validation'] || $this->userMapper->isAdmin()) {
-            $comment_action = 'validate'; // one of validate, moderate, reject
-        } else {
-            $comment_action = 'moderate'; // one of validate, moderate, reject
+        $user = $this->appUserService->getUser();
+        if (!$user instanceof User) {
+            throw new CommentRejectedException([]);
         }
 
-        // display author field if the user status is guest
+        $isAdmin = $this->appUserService->isAdmin();
+        $reasons = [];
+        $content = trim($content);
+        $author = trim((string) $author);
+        $email = trim((string) $email);
+        $websiteUrl = trim(strip_tags((string) $websiteUrl));
+
         if ($this->appUserService->isGuest()) {
-            if (empty($comm['author'])) {
+            if ($author === '') {
                 if ($this->conf['comments_author_mandatory']) {
-                    $infos[] = $this->translator->trans('Username is mandatory');
-                    $comment_action = 'reject';
+                    $reasons[] = $this->translator->trans('Username is mandatory');
                 }
 
-                $comm['author'] = 'guest';
-            }
-
-            $comm['author_id'] = $this->userMapper->getDefaultUser()->getId();
-
-            // if a guest try to use the name of an already existing user, he must be rejected
-            if ($comm['author'] !== 'guest' && $this->userRepository->isUserExists($comm['author'])) {
-                $infos[] = $this->translator->trans('This login is already used by another user');
-                $comment_action = 'reject';
+                $author = 'guest';
+            } elseif ($this->userRepository->isUserExists($author)) {
+                // a guest cannot impersonate a registered user
+                $reasons[] = $this->translator->trans('This login is already used by another user');
             }
         } else {
-            $comm['author'] = $this->getUser()->getUserIdentifier();
-            $comm['author_id'] = $this->getUser()->getId();
+            $author = $user->getUserIdentifier();
         }
 
-        if (empty($comm['content'])) { // empty comment content
-            $comment_action = 'reject';
+        if ($content === '') {
+            $reasons[] = $this->translator->trans('Comment is empty');
         }
 
-        // website
-        if (!empty($comm['website_url'])) {
-            if (!$this->conf['comments_enable_website']) { // honeypot: if the field is disabled, it should be empty !
-                $comment_action = 'reject';
+        if ($websiteUrl !== '') {
+            if (!$this->conf['comments_enable_website']) {
+                $reasons[] = $this->translator->trans('Your website URL is invalid');
             } else {
-                $comm['website_url'] = strip_tags((string) $comm['website_url']);
-                if (!preg_match('/^https?/i', $comm['website_url'])) {
-                    $comm['website_url'] = 'http://' . $comm['website_url'];
+                if (!preg_match('/^https?:\/\//i', $websiteUrl)) {
+                    $websiteUrl = 'http://' . $websiteUrl;
                 }
 
-                if (!filter_var($comm['website_url'], FILTER_VALIDATE_URL)) {
-                    $infos[] = $this->translator->trans('Your website URL is invalid');
-                    $comment_action = 'reject';
+                if (filter_var($websiteUrl, FILTER_VALIDATE_URL) === false) {
+                    $reasons[] = $this->translator->trans('Your website URL is invalid');
                 }
             }
         }
 
-        // email
-        if (empty($comm['email'])) {
-            if (!in_array($this->getUser()->getMailAddress(), [null, '', '0'], true)) {
-                $comm['email'] = $this->getUser()->getMailAddress();
-            } elseif ($this->conf['comments_email_mandatory']) {
-                $infos[] = $this->translator->trans('Email address is missing. Please specify an email address.');
-                $comment_action = 'reject';
+        if ($email === '') {
+            $email = (string) $user->getMailAddress();
+            if ($email === '' && $this->conf['comments_email_mandatory']) {
+                $reasons[] = $this->translator->trans('Email address is missing. Please specify an email address.');
             }
-        } elseif (filter_var($comm['email'], FILTER_VALIDATE_EMAIL) !== false) {
-            $infos[] = $this->translator->trans('mail address must be like xxx@yyy.eee (example : jack@altern.org)');
-            $comment_action = 'reject';
+        } elseif (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $reasons[] = $this->translator->trans('mail address must be like xxx@yyy.eee (example : jack@altern.org)');
         }
 
-        $anonymous_id = $comm['ip'];
-        if ($comment_action !== 'reject' && $this->conf['anti-flood_time'] > 0 && !$this->userMapper->isAdmin()) { // anti-flood system
-            $anti_flood_date = new DateTime();
-            $anti_flood_date->sub(new DateInterval(sprintf('PT%dS', $this->conf['anti-flood-time'])));
-
-            if ($this->getRepository()->doestAuthorPostMessageAfterThan($comm['author_id'], $anti_flood_date, $this->appUserService->isGuest() ? md5('::1') : $anonymous_id)) {
-                $infos[] = $this->translator->trans('Anti-flood system : please wait for a moment before trying to post another comment');
-                $comment_action = 'reject';
+        $anonymousId = md5((string) $ip);
+        $antiFloodTime = is_numeric($this->conf['anti-flood_time']) ? (int) $this->conf['anti-flood_time'] : 0;
+        if ($reasons === [] && $antiFloodTime > 0 && !$isAdmin) {
+            $since = new DateTime()->sub(new DateInterval(sprintf('PT%dS', $antiFloodTime)));
+            // guests share the same user: tell them apart by their address
+            if ($this->getRepository()->doestAuthorPostMessageAfterThan((int) $user->getId(), $since, $this->appUserService->isGuest() ? $anonymousId : null)) {
+                $reasons[] = $this->translator->trans('Anti-flood system : please wait for a moment before trying to post another comment');
             }
         }
 
-        if ($comment_action !== 'reject') {
-            $comm['id'] = $this->createComment($comm['content'], $comm['image_id'], $comm['author'], $comm['author_id'], array_merge($comm, [
-                'date' => new DateTime(),
-                'validated' => $comment_action === 'validate',
-            ]));
-
-            $this->userCacheRepository->invalidateNumberAvailableComments();
-            if (($this->conf['email_admin_on_comment'] && 'validate' === $comment_action)
-                || ($this->conf['email_admin_on_comment_validation'] && 'moderate' === $comment_action)) {
-                $this->eventDispatcher->dispatch(new CommentEvent($comm, $comment_action));
-            }
+        if ($reasons !== []) {
+            throw new CommentRejectedException($reasons);
         }
 
-        return $comment_action;
+        $validated = !$this->conf['comments_validation'] || $isAdmin;
+        $now = new DateTime();
+
+        $comment = new Comment();
+        $comment->setImage($image);
+        $comment->setUser($user);
+        $comment->setAuthor($author);
+        $comment->setContent($content);
+        $comment->setEmail($email);
+        $comment->setWebsiteUrl($websiteUrl);
+        $comment->setAnonymousId($anonymousId);
+        $comment->setDate($now);
+        $comment->setValidated($validated);
+        if ($validated) {
+            $comment->setValidationDate($now);
+        }
+
+        $this->getRepository()->addOrUpdateComment($comment);
+        $this->userCacheRepository->invalidateNumberAvailableComments();
+
+        $action = $validated ? 'validate' : 'moderate';
+        if (($this->conf['email_admin_on_comment'] && $validated) || ($this->conf['email_admin_on_comment_validation'] && !$validated)) {
+            $this->eventDispatcher->dispatch(new CommentEvent([
+                'id' => $comment->getId(),
+                'author' => $author,
+                'content' => $content,
+                'email' => $email,
+                'website_url' => $websiteUrl,
+                'image_id' => $image->getId(),
+            ], $action));
+        }
+
+        return $comment;
     }
 }

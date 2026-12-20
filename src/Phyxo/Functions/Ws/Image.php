@@ -18,6 +18,7 @@ use App\Entity\ImageTag;
 use App\Entity\Rate;
 use App\Enum\ImageSizeType;
 use App\Enum\UserPrivacyLevelType;
+use App\Exception\CommentRejectedException;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Security\TagVoter;
 use DateTime;
@@ -49,33 +50,18 @@ class Image
             return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
         }
 
-        $comm = [
-            'author' => trim((string) $params['author']),
-            'content' => trim((string) $params['content']),
-            'image_id' => $params['image_id'],
-            'ip' => $service->getRequest()->getClientIp(),
-        ];
-
-        $infos = [];
-        $comment_action = $service->getCommentMapper()->insertUserComment($comm, $infos);
-
-        switch ($comment_action) {
-            case 'reject':
-                $infos[] = 'Your comment has NOT been registered because it did not pass the validation rules';
-
-                return new Error(403, implode('; ', $infos));
-
-            case 'validate':
-            case 'moderate':
-                $ret = [
-                    'id' => $comm['id'],
-                    'validation' => $comment_action == 'validate',
-                ];
-
-                return ['comment' => $ret];
-            default:
-                return new Error(500, 'Unknown comment action ' . $comment_action);
+        $image = $service->getImageMapper()->getRepository()->find($params['image_id']);
+        if ($image === null) {
+            return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
         }
+
+        try {
+            $comment = $service->getCommentMapper()->submitComment($image, (string) $params['content'], (string) $params['author'], ip: $service->getRequest()->getClientIp());
+        } catch (CommentRejectedException $commentRejectedException) {
+            return new Error(403, implode('; ', [...$commentRejectedException->getReasons(), 'Your comment has NOT been registered because it did not pass the validation rules']));
+        }
+
+        return ['comment' => ['id' => $comment->getId(), 'validation' => $comment->isValidated()]];
     }
 
     /**

@@ -19,6 +19,7 @@ use App\Repository\Criteria\SortOrder;
 use App\Repository\Criteria\VisibleImageCriteria;
 use DateInterval;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\ResultSetMappingBuilder;
@@ -979,12 +980,14 @@ class ImageRepository extends ServiceEntityRepository
         $qb->getQuery()->getResult();
     }
 
-    public function findFirstDate(): int
+    public function findFirstDate(): ?DateTimeImmutable
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('MIN(i.date_available)');
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        $date = $qb->getQuery()->getSingleScalarResult();
+
+        return is_string($date) && $date !== '' ? new DateTimeImmutable($date) : null;
     }
 
     public function isAuthorizedToUser(int $image_id, VisibleImageCriteria $access): bool

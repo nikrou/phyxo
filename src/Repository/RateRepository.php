@@ -15,6 +15,7 @@ use App\Entity\Image;
 use App\Entity\Rate;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -168,10 +169,38 @@ class RateRepository extends ServiceEntityRepository
         $qb->getQuery()->getResult();
     }
 
-    public function deleteWithConditions(int $user_id, ?string $anonymous_id, ?int $image_id = null): void
+    /**
+     * @return list<int>
+     */
+    public function findImageIdsRatedBy(int $user_id, ?string $anonymous_id = null, ?int $image_id = null): array
+    {
+        $qb = $this->createQueryBuilder('r');
+        $qb->select('DISTINCT IDENTITY(r.image) AS image_id');
+        $this->addUserConditions($qb, $user_id, $anonymous_id, $image_id);
+
+        $ids = [];
+        foreach ($qb->getQuery()->getSingleColumnResult() as $id) {
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    public function deleteWithConditions(int $user_id, ?string $anonymous_id, ?int $image_id = null): int
     {
         $qb = $this->createQueryBuilder('r');
         $qb->delete();
+        $this->addUserConditions($qb, $user_id, $anonymous_id, $image_id);
+
+        $deleted = $qb->getQuery()->execute();
+
+        return is_int($deleted) ? $deleted : 0;
+    }
+
+    private function addUserConditions(QueryBuilder $qb, int $user_id, ?string $anonymous_id, ?int $image_id): void
+    {
         $qb->where('r.user = :user_id');
         $qb->setParameter('user_id', $user_id);
 
@@ -184,7 +213,5 @@ class RateRepository extends ServiceEntityRepository
             $qb->andWhere('r.anonymous_id = :anonymous_id');
             $qb->setParameter('anonymous_id', $anonymous_id);
         }
-
-        $qb->getQuery()->getResult();
     }
 }

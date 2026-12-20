@@ -34,14 +34,14 @@ class RateMapper
     }
 
     /**
-     * Rate a picture by the current user.
+     * The score is null when rating is disabled or the note is not allowed.
      *
-     * @return array<string, mixed>
+     * @return array{score: ?float, average: ?float, count: int}
      */
     public function ratePicture(int $image_id, int $note, string $anonymous_id, string $save_anonymous_id = ''): array
     {
-        if (!$this->conf['rate'] || !in_array($note, $this->conf['rate_items'])) {
-            return [];
+        if (!$this->conf['rate'] || !in_array($note, $this->conf['rate_items'], true)) {
+            return ['score' => null, 'average' => null, 'count' => 0];
         }
 
         $user_anonymous = $this->appUserService->isGuest();
@@ -72,6 +72,50 @@ class RateMapper
         $this->getRepository()->addOrUpdateRate($rate);
 
         return $this->updateRatingScore($image_id);
+    }
+
+    /**
+     * Guests share the same user: $anonymous_id tells them apart.
+     *
+     * @return array{score: ?float, average: ?float, count: int}
+     */
+    public function deleteUserRate(int $image_id, string $anonymous_id): array
+    {
+        $this->getRepository()->deleteImageRateForUser(
+            $this->userMapper->getUser()->getId(),
+            $image_id,
+            $this->appUserService->isGuest() ? $anonymous_id : null
+        );
+
+        $result = $this->updateRatingScore($image_id);
+        if (is_null($result['score'])) {
+            // last rate removed: updateRatingScore() only updates images that still have rates
+            $this->imageMapper->getRepository()->updateRatingScore($image_id, null);
+        }
+
+        return $result;
+    }
+
+    /**
+     * $anonymous_id: only the rates of that guest.
+     */
+    public function deleteRates(int $user_id, ?string $anonymous_id = null, ?int $image_id = null): int
+    {
+        $image_ids = $this->getRepository()->findImageIdsRatedBy($user_id, $anonymous_id, $image_id);
+        $deleted = $this->getRepository()->deleteWithConditions($user_id, $anonymous_id, $image_id);
+        if ($deleted === 0) {
+            return 0;
+        }
+
+        $this->updateRatingScore();
+        foreach ($image_ids as $id) {
+            // updateRatingScore() only updates images that still have rates
+            if ($this->getRepository()->count(['image' => $id]) === 0) {
+                $this->imageMapper->getRepository()->updateRatingScore($id, null);
+            }
+        }
+
+        return $deleted;
     }
 
     /**

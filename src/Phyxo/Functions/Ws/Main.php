@@ -123,7 +123,7 @@ class Main
 
         // first element
         if ($infos['nb_elements'] > 0) {
-            $infos['first_date'] = $service->getImageMapper()->getRepository()->findFirstDate();
+            $infos['first_date'] = $service->getImageMapper()->getRepository()->findFirstDate()?->format('Y-m-d H:i:s');
         }
 
         // unvalidated comments

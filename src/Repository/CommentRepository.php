@@ -54,7 +54,7 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setParameter('anonymous_id', $anonymous_id . '%');
         }
 
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
     /**

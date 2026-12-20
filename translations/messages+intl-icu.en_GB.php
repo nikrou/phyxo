@@ -154,4 +154,5 @@ return [
     'The gallery is locked for maintenance. Please, come back later.' => 'The gallery is locked for maintenance. Please, come back later.',
     'The gallery is locked: only administrators can see it.' => 'The gallery is locked: only administrators can see it.',
     'The photo has been added to the caddie' => 'The photo has been added to the caddie',
+    'Comment is empty' => 'Comment is empty',
 ];

@@ -17,18 +17,17 @@ use App\DataMapper\ImageMapper;
 use App\DataMapper\RateMapper;
 use App\DataMapper\TagMapper;
 use App\DataMapper\UserMapper;
-use App\Entity\Comment;
 use App\Entity\Image;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
 use App\Enum\PictureSectionType;
 use App\Events\HistoryEvent;
+use App\Exception\CommentRejectedException;
 use App\Form\DeleteCommentType;
 use App\Form\EditCommentType;
 use App\Form\ImageCommentType;
 use App\Form\ValidateCommentType;
 use App\Metadata;
-use App\Repository\CommentRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageAlbumRepository;
@@ -43,6 +42,7 @@ use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\File\Exception\AccessDeniedException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -86,7 +86,6 @@ class PictureController extends AbstractController
         ImageAlbumRepository $imageAlbumRepository,
         EventDispatcherInterface $eventDispatcher,
         AppUserService $appUserService,
-        CommentRepository $commentRepository,
         array $publicTemplates,
         PictureSectionType $section = PictureSectionType::ALBUM,
         array $extra = [],
@@ -477,31 +476,28 @@ class PictureController extends AbstractController
                 if ($comment_form->isSubmitted() && $comment_form->isValid()) {
                     $imageCommentModel = $comment_form->getData();
 
-                    $validated = !$conf['comments_validation'] || $appUserService->isAdmin();
+                    try {
+                        $comment = $commentMapper->submitComment(
+                            $image,
+                            (string) $imageCommentModel->getContent(),
+                            $imageCommentModel->getAuthor(),
+                            $imageCommentModel->getMailAddress(),
+                            $imageCommentModel->getWebsiteUrl(),
+                            $request->getClientIp()
+                        );
 
-                    $comment = new Comment();
-                    $comment->setContent($imageCommentModel->getContent());
-                    $comment->setEmail($imageCommentModel->getMailAddress());
-                    $comment->setAuthor($imageCommentModel->getAuthor());
-                    $comment->setWebsiteUrl($imageCommentModel->getWebsiteUrl());
-                    $comment->setImage($image);
-                    $comment->setUser($appUserService->getUser());
-                    $comment->setAnonymousId(md5((string) $request->getClientIp()));
-                    $comment->setDate(new DateTime());
-                    $comment->setValidated($validated);
-                    if ($validated) {
-                        $comment->setValidationDate(new DateTime());
+                        if ($comment->isValidated()) {
+                            $this->addFlash('success', $translator->trans('Your comment has been registered'));
+                        } else {
+                            $this->addFlash('success', $translator->trans('An administrator must authorize your comment before it is visible.'));
+                        }
+
+                        return $this->redirectToRoute('picture', ['image_id' => $image_id, 'section' => $section->value, 'element_id' => $element_id]);
+                    } catch (CommentRejectedException $commentRejectedException) {
+                        foreach ($commentRejectedException->getReasons() as $reason) {
+                            $comment_form->addError(new FormError($reason));
+                        }
                     }
-
-                    $commentRepository->addOrUpdateComment($comment);
-
-                    if ($validated) {
-                        $this->addFlash('success', $translator->trans('Your comment has been registered'));
-                    } else {
-                        $this->addFlash('success', $translator->trans('An administrator must authorize your comment before it is visible.'));
-                    }
-
-                    return $this->redirectToRoute('picture', ['image_id' => $image_id, 'section' => $section->value, 'element_id' => $element_id]);
                 }
 
                 $tpl_params['comment_form'] = $comment_form->createView();
