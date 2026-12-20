@@ -23,6 +23,7 @@ class AdminApiController extends AbstractController
     {
         return $this->render('api.html.twig', [
             'openapi_url' => $this->generateUrl('api_doc', ['_format' => 'jsonopenapi']),
+            'server_url' => $request->getSchemeAndHttpHost() . $request->getBasePath(),
             'api_url' => $request->getSchemeAndHttpHost() . $request->getBasePath() . '/api',
             'U_PAGE' => $this->generateUrl('api'),
             'ACTIVE_MENU' => $this->generateUrl('api'),

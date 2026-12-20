@@ -35,6 +35,7 @@
     "normalize.css": "^8.0.1",
     "plupload": "~2.3.9",
     "postcss-loader": "~8.2.2",
+    "rapidoc": "~15.2.1",
     "sass": "~1.109.0",
     "selectize": "^0.12.6",
     "sprintf-js": "^1.1.3",

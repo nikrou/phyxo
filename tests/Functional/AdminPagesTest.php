@@ -76,8 +76,10 @@ class AdminPagesTest extends WebTestCase
 
         $crawler = $client->request('GET', '/admin/api');
         $this->assertResponseIsSuccessful();
-        $openapiUrl = $crawler->filter('#api-explorer')->attr('data-openapi-url');
+        $openapiUrl = $crawler->filter('#api-reference')->attr('data-openapi-url');
         $this->assertSame('/api/docs.jsonopenapi', $openapiUrl);
+        // absolute: Scalar would resolve a relative server against /admin/api
+        $this->assertSame('http://localhost', $crawler->filter('#api-reference')->attr('data-server-url'));
 
         $client->request('GET', $openapiUrl, server: ['HTTP_ACCEPT' => 'application/vnd.openapi+json']);
         $this->assertResponseIsSuccessful();

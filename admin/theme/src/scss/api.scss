@@ -1,62 +1,13 @@
-.api-operations {
-  max-height: calc(100vh - 12rem);
-  overflow-y: auto;
-}
-
-.api-tag {
-  margin-top: 0.5rem;
-  color: var(--bs-secondary-color);
-}
-
-.api-operation-link {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-
-  code {
-    word-break: break-all;
-  }
-
-  &.active code {
-    color: inherit;
-  }
-}
-
-.api-method {
-  min-width: 4.5em;
-  font-family: var(--bs-font-monospace);
-}
-
-.api-method-get {
-  background-color: var(--bs-primary);
-}
-
-.api-method-post {
-  background-color: var(--bs-success);
-}
-
-.api-method-put,
-.api-method-patch {
-  background-color: var(--bs-warning);
-  color: var(--bs-dark);
-}
-
-.api-method-delete {
-  background-color: var(--bs-danger);
-}
-
-.api-operation-title code {
-  font-size: 1.25rem;
-}
-
-.api-request,
-.api-response {
+.api-request {
   padding: 1rem;
   border: var(--bs-border-width) solid var(--bs-border-color);
   border-radius: var(--bs-border-radius);
   background-color: var(--bs-tertiary-bg);
 }
 
-.api-response {
-  max-height: 30rem;
+#api-reference rapi-doc {
+  display: block;
+  height: calc(100vh - 4rem);
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
 }

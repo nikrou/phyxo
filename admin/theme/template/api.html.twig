@@ -10,50 +10,17 @@
 {% endblock %}
 
 {% block content %}
-    {% set labels = {
-	parameters: 'Parameters'|trans,
-	noParameters: 'No parameter'|trans,
-	name: 'Name'|trans,
-	location: 'Location'|trans,
-	type: 'Type'|trans,
-	description: 'Description'|trans,
-	value: 'Value'|trans,
-	required: 'Required'|trans,
-	requestBody: 'Request body'|trans,
-	contentType: 'Content type'|trans,
-	responseFormat: 'Response format'|trans,
-	send: 'Send request'|trans,
-	responses: 'Responses'|trans,
-	code: 'Code'|trans,
-	result: 'Result'|trans,
-	deprecated: 'Deprecated'|trans,
-	admin: 'api_admin'|trans,
-	missingParameter: 'The parameter {name} is required.'|trans,
-	invalidJson: 'The request body is not valid JSON.'|trans,
-	loadError: 'The description of the API cannot be loaded.'|trans,
-    } %}
-    <div id="api-explorer" class="row g-4" data-openapi-url="{{ openapi_url }}" data-labels="{{ labels|json_encode|e('html_attr') }}">
-	<nav class="col-lg-4 col-xl-3" aria-label="{{ 'Operations'|trans }}">
-	    <input type="search" id="api-filter" class="form-control mb-2" placeholder="{{ 'Filter'|trans }}" aria-label="{{ 'Filter'|trans }}">
-	    <div id="api-operations" class="api-operations"></div>
-	</nav>
+    <section id="api-intro" class="mb-4">
+	<h3>{{ 'REST API'|trans }}</h3>
+	<p>{{ 'api_intro'|trans }}</p>
+	<p>{{ 'api_authentication'|trans }}</p>
+	<pre class="api-request">curl -H "Authorization: Bearer phyxo_…" {{ api_url }}/me</pre>
+	<p>{{ 'api_tokens'|trans }}</p>
+	<p>{{ 'api_try'|trans }}</p>
+	<p><a href="{{ openapi_url }}">{{ 'OpenAPI description'|trans }}</a></p>
+    </section>
 
-	<section class="col-lg-8 col-xl-9">
-	    <div id="api-error" class="alert alert-danger" hidden></div>
-
-	    <div id="api-intro">
-		<h3>{{ 'REST API'|trans }}</h3>
-		<p>{{ 'api_intro'|trans }}</p>
-		<p>{{ 'api_authentication'|trans }}</p>
-		<pre class="api-request">curl -H "Authorization: Bearer phyxo_…" {{ api_url }}/me</pre>
-		<p>{{ 'api_tokens'|trans }}</p>
-		<p>{{ 'api_try'|trans }}</p>
-		<p><a href="{{ openapi_url }}">{{ 'OpenAPI description'|trans }}</a></p>
-	    </div>
-
-	    <div id="api-operation" hidden></div>
-	</section>
-    </div>
+    <div id="api-reference" data-openapi-url="{{ openapi_url }}" data-server-url="{{ server_url }}"></div>
 {% endblock %}
 
 {% block html_footer %}

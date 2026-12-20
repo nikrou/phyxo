@@ -49,7 +49,8 @@ module.exports = {
   output: {
     filename: path.join('js', IS_DEV ? '[name].js' : '[name]-[fullhash].js'),
     path: PATHS.target,
-    publicPath: PUBLIC_PATH,
+    // chunks loaded on demand (Scalar) are found from the URL of the script, whatever the page and the base path
+    publicPath: 'auto',
     clean: true,
   },
 
