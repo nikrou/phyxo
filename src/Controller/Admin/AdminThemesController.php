@@ -13,21 +13,15 @@ namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
 use App\Enum\ExtensionCategory;
-use App\Enum\ExtensionType;
-use App\Repository\UserInfosRepository;
-use App\Services\ExtensionSettingsManager;
+use App\Services\ThemeManager;
 use App\Update\ExtensionCatalog;
 use App\Update\ExtensionServer;
 use App\Update\UpdateCheckCache;
 use App\Update\UpdateException;
-use App\Utils\DirectoryManager;
 use DateTime;
-use Exception;
-use Phyxo\Conf;
 use Phyxo\TabSheet\TabSheet;
 use Phyxo\Theme\Themes;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -126,20 +120,8 @@ class AdminThemesController extends AbstractController
         requirements: ['action' => 'activate|deactivate|delete|set_default', 'theme' => '[^/]+'],
         methods: ['POST']
     )]
-    public function action(
-        Request $request,
-        string $theme,
-        string $action,
-        Themes $themes,
-        UserMapper $userMapper,
-        UserInfosRepository $userInfosRepository,
-        DirectoryManager $directoryManager,
-        TranslatorInterface $translator,
-        string $themesDir,
-        string $publicThemesDir,
-        Filesystem $fs,
-        Conf $conf,
-    ): Response {
+    public function action(Request $request, string $theme, string $action, Themes $themes, ThemeManager $themeManager, UserMapper $userMapper, TranslatorInterface $translator): Response
+    {
         if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
             $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
 
@@ -154,34 +136,7 @@ class AdminThemesController extends AbstractController
 
         $name = $themes->getFsThemes()[$theme]['name'] ?? $theme;
 
-        if ($action === 'set_default') {
-            if (!isset($themes->getDbThemes()[$theme])) {
-                $error = 'The theme must be activated first.';
-            } else {
-                $users_of_default_theme = [];
-                foreach ($userInfosRepository->findBy(['theme' => $userMapper->getDefaultTheme()]) as $user) {
-                    $users_of_default_theme[] = $user->getUser()->getId();
-                }
-
-                $userInfosRepository->updateFieldForUsers('theme', $theme, $users_of_default_theme);
-                $error = '';
-            }
-        } else {
-            $error = $themes->performAction($action, $theme);
-            if ($action === 'delete' && $error === '') {
-                ExtensionSettingsManager::deleteFromConf($conf, ExtensionType::THEME, $theme);
-            }
-
-            if ($action === 'activate' && $error === '' && is_dir($originDir = $themesDir . '/' . $theme . '/build')) {
-                try {
-                    $targetDir = $publicThemesDir . '/' . $theme;
-                    $fs->remove($targetDir);
-                    $directoryManager->relativeSymlinkWithFallback($originDir, $targetDir);
-                } catch (Exception $e) {
-                    $error = 'Cannot copy web theme assets: ' . $e->getMessage();
-                }
-            }
-        }
+        $error = $themeManager->performAction($action, $theme);
 
         if ($error === '') {
             $this->addFlash('success', $translator->trans(self::ACTION_MESSAGES[$action], ['theme' => $name], 'admin'));

@@ -92,6 +92,7 @@ class Themes extends Extensions
                 $theme->setVersion($this->fs_themes[$theme_id]['version']);
                 $theme->setName($this->fs_themes[$theme_id]['name']);
                 $this->themeRepository->addTheme($theme);
+                $this->db_themes[$theme_id] = $theme;
                 break;
 
             case 'deactivate':
@@ -112,6 +113,7 @@ class Themes extends Extensions
                 }
 
                 $this->themeRepository->deleteById($theme_id);
+                unset($this->db_themes[$theme_id]);
                 break;
 
             case 'delete':

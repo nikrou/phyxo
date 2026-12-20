@@ -152,13 +152,31 @@ class ExtensionCatalog
         $ignored = $this->getIgnored($category);
         if (!in_array($id, $ignored, true)) {
             $ignored[] = $id;
-            $this->saveIgnored($category, $ignored);
+            $this->setIgnored($category, $ignored);
         }
     }
 
     public function resetIgnored(ExtensionCategory $category): void
     {
-        $this->saveIgnored($category, []);
+        $this->setIgnored($category, []);
+    }
+
+    /**
+     * @param list<string> $ids
+     */
+    public function setIgnored(ExtensionCategory $category, array $ids): void
+    {
+        $ignored = $this->conf[self::IGNORED_PARAM];
+        if (!is_array($ignored)) {
+            $ignored = [];
+        }
+
+        foreach (ExtensionCategory::cases() as $case) {
+            $ignored[$case->value] ??= [];
+        }
+
+        $ignored[$category->value] = array_values(array_unique($ids));
+        $this->conf->addOrUpdateParam(self::IGNORED_PARAM, $ignored, ConfEnum::JSON);
     }
 
     /**
@@ -186,24 +204,6 @@ class ExtensionCatalog
         }
 
         return $localExtensions;
-    }
-
-    /**
-     * @param list<string> $ids
-     */
-    private function saveIgnored(ExtensionCategory $category, array $ids): void
-    {
-        $ignored = $this->conf[self::IGNORED_PARAM];
-        if (!is_array($ignored)) {
-            $ignored = [];
-        }
-
-        foreach (ExtensionCategory::cases() as $case) {
-            $ignored[$case->value] ??= [];
-        }
-
-        $ignored[$category->value] = $ids;
-        $this->conf->addOrUpdateParam(self::IGNORED_PARAM, $ignored, ConfEnum::JSON);
     }
 
     private function getLang(): string

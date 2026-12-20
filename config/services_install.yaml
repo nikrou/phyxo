@@ -48,7 +48,7 @@ services:
   # a controller that cannot be autowired breaks the container, and composer install runs this kernel (no .env.local).
   App\:
     resource: '../src/*'
-    exclude: '../src/{DependencyInjection,Entity,Migrations,Tests,Kernel.php,Phyxo,Command,Update,Controller/Admin}'
+    exclude: '../src/{DependencyInjection,Entity,Migrations,Tests,Kernel.php,Phyxo,Command,Update,Controller/Admin,Services/ThemeManager.php,State/Admin/Extension}'
 
   App\Security\LoginFormAuthenticator:
     autowire: false
