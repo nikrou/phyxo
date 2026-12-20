@@ -65,7 +65,16 @@
 		</nav>
 	    {% endblock %}
 
-	    <div class="main-content"> {% block content %}{% endblock %}
+	    <div class="main-content">
+		{% if app.request.attributes.get('_gallery_locked') %}
+		    <div class="container{% if theme_config.fluid_width is defined and theme_config.fluid_width %}-fluid{% endif %}">
+			<div class="alert alert-warning gallery-locked" role="alert">
+			    {{'The gallery is locked: only administrators can see it.'|trans}}
+			    <a href="{{path('admin_maintenance')}}" class="alert-link">{{'Unlock gallery'|trans({}, 'admin')}}</a>
+			</div>
+		    </div>
+		{% endif %}
+		{% block content %}{% endblock %}
 	    </div>
 
 	    <div class="copyright container">

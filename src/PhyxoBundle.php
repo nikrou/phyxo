@@ -53,6 +53,7 @@ class PhyxoBundle extends AbstractBundle
             // other templates
             ->stringNode('about')->defaultValue('about')->end()
             ->stringNode('notification')->defaultValue('notification')->end()
+            ->stringNode('gallery_locked')->defaultValue('gallery_locked')->end()
             ->end()
         ;
     }

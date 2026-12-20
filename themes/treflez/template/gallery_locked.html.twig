@@ -1,0 +1,18 @@
+{% extends "__layout.html.twig" %}
+
+{# the menubar would list the albums #}
+{% block menubar %}{% endblock %}
+
+{% block content %}
+    <div class="container{% if theme_config.fluid_width is defined %}-fluid{% endif %}">
+	<div class="card">
+	    <h4 class="card-header">{{'Gallery locked'|trans}}</h4>
+	    <div class="card-body">
+		<p>{{'The gallery is locked for maintenance. Please, come back later.'|trans}}</p>
+		{% if not is_granted('IS_AUTHENTICATED') %}
+		    <p><a href="{{path('login')}}">{{'Login'|trans}}</a></p>
+		{% endif %}
+	    </div>
+	</div>
+    </div>
+{% endblock %}

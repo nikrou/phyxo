@@ -150,4 +150,7 @@ return [
     'Email address is missing. Please specify an email address.' => 'Email address is missing. Please specify an email address.',
     'mail address must be like xxx@yyy.eee (example : jack@altern.org)' => 'mail address must be like xxx@yyy.eee (example : jack@altern.org)',
     'Anti-flood system : please wait for a moment before trying to post another comment' => 'Anti-flood system : please wait for a moment before trying to post another comment',
+    'Gallery locked' => 'Gallery locked',
+    'The gallery is locked for maintenance. Please, come back later.' => 'The gallery is locked for maintenance. Please, come back later.',
+    'The gallery is locked: only administrators can see it.' => 'The gallery is locked: only administrators can see it.',
 ];

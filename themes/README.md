@@ -53,6 +53,10 @@ by those ones: look at `treflez/template` for the complete list, starting with `
 
 For a theme with settings, the global Twig variable `theme_config` holds them (see "Settings").
 
+While the gallery is locked (admin maintenance page), visitors who are not administrators get the template
+`gallery_locked` (HTTP 503); for the administrators, the request attribute `_gallery_locked` is set, so that
+`__layout.html.twig` can remind them (`app.request.attributes.get('_gallery_locked')`).
+
 ## Assets
 
 Assets are built into `build/`, with a `manifest.json` giving the public path of each file, for example with

@@ -2091,6 +2091,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         calendar_by_day?: string|Param, // Default: "calendar_by_day"
  *         about?: string|Param, // Default: "about"
  *         notification?: string|Param, // Default: "notification"
+ *         gallery_locked?: string|Param, // Default: "gallery_locked"
  *     },
  * }
  * @psalm-type ConfigType = array{

@@ -671,6 +671,7 @@ return [
     'default values' => 'default values',
     'A locked gallery is only visible to administrators' => 'A locked gallery is only visible to administrators',
     'Unlock gallery' => 'Unlock gallery',
+    'The gallery is locked: only administrators can see it.' => 'The gallery is locked: only administrators can see it.',
     'Gallery unlocked' => 'Gallery unlocked',
     'Lock gallery' => 'Lock gallery',
     'Unlocked' => 'Unlocked',

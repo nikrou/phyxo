@@ -212,4 +212,7 @@ return [
     'user_status_guest' => 'Invité',
     'user_status_normal' => 'Visiteur',
     'user_status_webmaster' => 'Webmestre',
+    'Gallery locked' => 'Galerie fermée',
+    'The gallery is locked for maintenance. Please, come back later.' => 'La galerie est fermée pour maintenance. Merci de revenir plus tard.',
+    'The gallery is locked: only administrators can see it.' => 'La galerie est verrouillée : seuls les administrateurs peuvent la voir.',
 ];

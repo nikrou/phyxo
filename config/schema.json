@@ -6044,6 +6044,10 @@
                             "notification": {
                                 "$ref": "#/$defs/types/string_null",
                                 "default": "notification"
+                            },
+                            "gallery_locked": {
+                                "$ref": "#/$defs/types/string_null",
+                                "default": "gallery_locked"
                             }
                         },
                         "additionalProperties": false,

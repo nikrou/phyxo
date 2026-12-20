@@ -55,16 +55,34 @@ class MaintenancePageTest extends WebTestCase
     {
         $crawler = $this->client->request('GET', '/admin/maintenance');
         $this->assertResponseIsSuccessful();
+        $this->assertSelectorNotExists('.gallery-locked');
 
         $this->client->submit($crawler->selectButton('Lock gallery')->form());
         $this->assertResponseRedirects('/admin/maintenance');
         $this->assertSame('true', $this->findConfigValue('gallery_locked'));
 
         $crawler = $this->client->followRedirect();
+        $this->assertSelectorTextContains('.gallery-locked', 'The gallery is locked: only administrators can see it.');
+        // the maintenance page has its own button to unlock the gallery
+        $this->assertSelectorNotExists('.gallery-locked a');
         $this->assertCount(0, $crawler->selectButton('Lock gallery'));
         $this->client->submit($crawler->selectButton('Unlock gallery')->form());
         $this->assertResponseRedirects('/admin/maintenance');
         $this->assertSame('false', $this->findConfigValue('gallery_locked'));
+
+        $this->client->followRedirect();
+        $this->assertSelectorNotExists('.gallery-locked');
+    }
+
+    public function testTheOtherAdminPagesLinkToTheMaintenancePageWhileTheGalleryIsLocked(): void
+    {
+        $crawler = $this->client->request('GET', '/admin/maintenance');
+        $this->client->submit($crawler->selectButton('Lock gallery')->form());
+
+        $this->client->request('GET', '/admin/plugins');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorExists('.gallery-locked a[href="/admin/maintenance"]');
     }
 
     public function testEveryActionIsAPostedFormWithAToken(): void

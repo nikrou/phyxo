@@ -74,6 +74,10 @@ services:
     autowire: false
     autoconfigure: false
 
+  App\EventSubscriber\GalleryLockSubscriber:
+    autowire: false
+    autoconfigure: false
+
   App\Twig\ThemeLoader:
     autowire: false
     autoconfigure: false
