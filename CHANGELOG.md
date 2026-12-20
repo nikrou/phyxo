@@ -1,3 +1,8 @@
+# Phyxo 5.0.1 - 2026-12-20
+
+- Fix small issues
+- Fix upgrade	
+	
 # Phyxo 5.0.0 - 2026-12-13
 
 - Ignore album with no representative picture

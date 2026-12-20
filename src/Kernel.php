@@ -20,6 +20,8 @@ class Kernel extends BaseKernel
     use MicroKernelTrait;
     use IdentityGeneratorTrait;
 
+    private ?string $releaseCacheDir = null;
+
     #[Override]
     public function getProjectDir(): string
     {
@@ -29,7 +31,29 @@ class Kernel extends BaseKernel
     #[Override]
     public function getCacheDir(): string
     {
-        return $this->getProjectDir() . '/var/cache/' . $this->environment . '/main/';
+        return $this->getReleaseCacheDir() . '/main/';
+    }
+
+    /**
+     * The cache of a release is never read by another one: once the files are replaced (by the web update of an older
+     * release, or by hand), its compiled container and templates would refer to code that no longer exists.
+     */
+    protected function getReleaseCacheDir(): string
+    {
+        return $this->releaseCacheDir ??= $this->getProjectDir() . '/var/cache/' . $this->environment . '/' . self::readCoreVersion($this->getProjectDir());
+    }
+
+    /**
+     * Read before the container exists, so from config/parameters.yaml itself.
+     */
+    public static function readCoreVersion(string $projectDir): string
+    {
+        $parameters = is_readable($projectDir . '/config/parameters.yaml') ? (string) file_get_contents($projectDir . '/config/parameters.yaml') : '';
+        if (preg_match('/^\s*core_version:\s*[\'"]?([\w.+-]+)/m', $parameters, $matches) === 1) {
+            return $matches[1];
+        }
+
+        return 'unknown';
     }
 
     /**

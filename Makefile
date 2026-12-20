@@ -121,6 +121,20 @@ dist-zip: config $(ADMIN_MANIFEST) $(PUBLIC_MANIFEST) config_assets ## build zip
 	zip -v -r9 $(TARGET)/$(APP_NAME)-$(APP_VERSION).zip $(APP_NAME) ; \
 	cd ..
 
+# The updater of Phyxo 5.0.0 refuses an archive holding a file the site does not have, so the archive of an update
+# from it holds only the shipped files changed since that release: rebuilt assets get new names, and the empty files
+# of var/ may have been removed with the cache.
+UPDATE_FROM ?= v5.0.0
+
+dist-update: config $(ADMIN_MANIFEST) $(PUBLIC_MANIFEST) config_assets ## build zip archive updating Phyxo from UPDATE_FROM (default v5.0.0), with only the changed files
+	cd $(DIST); \
+	mkdir -p $(TARGET); \
+	rm -f $(TARGET)/$(APP_NAME)-$(APP_VERSION)-update.zip ; \
+	git -C .. diff --name-only $(UPDATE_FROM) -- | while read -r file; do \
+		if [ -f "$(APP_NAME)/$$file" ]; then echo "$(APP_NAME)/$$file"; fi; \
+	done | zip -v -9 $(TARGET)/$(APP_NAME)-$(APP_VERSION)-update.zip -@ ; \
+	cd ..
+
 version:
 	@echo $(APP_VERSION)
 

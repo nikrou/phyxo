@@ -829,6 +829,7 @@ return [
     'randomly represented' => 'randomly represented',
     'Update complete.' => 'Update complete.',
     'Upgrade complete.' => 'Upgrade complete.',
+    'These plugins have been deactivated by the update to Phyxo {version}: {plugins}. Reactivate them once you have checked that they are compatible.' => 'These plugins have been deactivated by the update to Phyxo {version}: {plugins}. Reactivate them once you have checked that they are compatible.',
     'GD library is missing' => 'GD library is missing',
     'Exif extension not available, admin should disable exif use' => 'Exif extension not available, admin should disable exif use',
     'Database configuration has been fixed.' => 'Database configuration has been fixed.',

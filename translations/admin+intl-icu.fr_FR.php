@@ -846,6 +846,7 @@ return [
     'randomly represented' => 'Miniature d\'album choisie au hasard',
     'Update complete.' => 'Mise à jour complète.',
     'Upgrade complete.' => 'Mise à jour complète.',
+    'These plugins have been deactivated by the update to Phyxo {version}: {plugins}. Reactivate them once you have checked that they are compatible.' => 'Ces plugins ont été désactivés par la mise à jour vers Phyxo {version} : {plugins}. Réactivez-les après avoir vérifié qu\'ils sont compatibles.',
     'GD library is missing' => 'La bibliothèque GD est manquante',
     'Exif extension not available, admin should disable exif use' => 'L\'extension exif n\'est pas disponible, un administrateur devrait désactiver l\'utilisation des données exif',
     'Database configuration has been fixed.' => 'La configuration en base de données a été corrigée.',

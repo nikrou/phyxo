@@ -140,12 +140,8 @@ class Updates
 
         foreach ($zip->listContent() as $file) {
             $filename = str_replace('phyxo/', '', (string) $file['filename']);
-            $dest = $root . '/' . $filename;
-            $dest_dir = $root . '/' . $filename;
-
-            if ((file_exists($dest) && !is_writable($dest)) || (!file_exists($dest) && !is_writable($dest_dir))) {
+            if (!$this->isWritable($root . '/' . $filename)) {
                 $not_writable[] = $filename;
-                continue;
             }
         }
 
@@ -165,6 +161,55 @@ class Updates
             0755,
             PCLZIP_OPT_REPLACE_NEWER
         );
+
+        $this->resetOpcache();
+    }
+
+    /**
+     * Otherwise, for opcache.revalidate_freq seconds (2 by default), the next requests run the scripts compiled before
+     * the files were replaced, mixed with the new ones: the redirection following the update falls in that window.
+     */
+    private function resetOpcache(): void
+    {
+        if (function_exists('opcache_reset') && in_array(ini_get('opcache.restrict_api'), ['', false], true)) {
+            opcache_reset();
+        }
+    }
+
+    /**
+     * A file the archive adds is written in the first of its parent directories that exists.
+     */
+    private function isWritable(string $path): bool
+    {
+        $path = rtrim($path, '/');
+        while (!file_exists($path)) {
+            $parent = dirname($path);
+            if ($parent === $path) {
+                return false;
+            }
+
+            $path = $parent;
+        }
+
+        return is_writable($path);
+    }
+
+    /**
+     * Removes every cache directory but the one of the running request: those of the other releases, and those of the
+     * releases before 5.0.1 (var/cache/<env>/main and update), which did not have one per release.
+     */
+    public function removeOtherCaches(string $cacheDir): void
+    {
+        $fs = new Filesystem();
+        $releaseCacheDir = dirname(rtrim($cacheDir, '/'));
+        $environmentCacheDir = dirname($releaseCacheDir);
+        foreach (array_diff(scandir($environmentCacheDir) ?: [], ['.', '..', basename($releaseCacheDir)]) as $entry) {
+            $fs->remove($environmentCacheDir . '/' . $entry);
+        }
+
+        if (rtrim($cacheDir, '/') !== $releaseCacheDir . '/main') {
+            $fs->remove($releaseCacheDir . '/main');
+        }
     }
 
     public function getServerExtensions(): false|array

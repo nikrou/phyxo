@@ -39,7 +39,8 @@ class ThemeRepository extends ServiceEntityRepository
     public function findExcept(array $ids)
     {
         $qb = $this->createQueryBuilder('t');
-        $qb->where($qb->expr()->notIn('id', $ids));
+        $qb->where($qb->expr()->notIn('t.id', ':ids'));
+        $qb->setParameter('ids', $ids);
 
         return $qb->getQuery()->getResult();
     }

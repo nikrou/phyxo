@@ -12,10 +12,8 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
+use App\Enum\ExtensionStateType;
 use App\Repository\PluginRepository;
-use App\Repository\ThemeRepository;
-use App\Repository\UpgradeRepository;
-use App\Repository\UserInfosRepository;
 use Exception;
 use LogicException;
 use Phyxo\Language\Languages;
@@ -29,13 +27,11 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUpdateController extends AbstractController
 {
     private TranslatorInterface $translator;
-    private string $defaultTheme;
 
     protected function setTabsheet(string $section = 'core'): TabSheet
     {
@@ -61,14 +57,9 @@ class AdminUpdateController extends AbstractController
     public function core(
         Request $request,
         UserMapper $userMapper,
-        string $defaultTheme,
         ParameterBagInterface $params,
         TranslatorInterface $translator,
         PluginRepository $pluginRepository,
-        ThemeRepository $themeRepository,
-        UpgradeRepository $upgradeRepository,
-        UserInfosRepository $userInfosRepository,
-        TokenStorageInterface $tokenStorage,
         Plugins $plugins,
         Themes $themes,
         Languages $languages,
@@ -79,7 +70,6 @@ class AdminUpdateController extends AbstractController
 
         $tpl_params['missing'] = ['plugins' => '', 'themes' => '', 'languages' => ''];
         $this->translator = $translator;
-        $this->defaultTheme = $defaultTheme;
 
         /*
         STEP:
@@ -176,7 +166,8 @@ class AdminUpdateController extends AbstractController
                     $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);
                     $userMapper->invalidateUserCache(true);
 
-                    $fs->remove($cache_dir . '/../main');
+                    $updater->removeOtherCaches($cache_dir);
+                    $fs->remove($update_mode);
 
                     $this->addFlash('success', $translator->trans('Update complete.', [], 'admin'));
 
@@ -205,65 +196,33 @@ class AdminUpdateController extends AbstractController
                 try {
                     $updater->upgrade($zip);
 
+                    // the plugins may not be compatible with the new branch
+                    $deactivated_plugins = [];
+                    foreach ($pluginRepository->findAllByState(ExtensionStateType::ACTIVE) as $plugin) {
+                        $deactivated_plugins[] = $plugin->getId();
+                    }
+
                     $pluginRepository->deactivateNonStandardPlugins();
-                    $themes_deactivated = [];
-                    foreach ($themeRepository->findExcept([$this->defaultTheme]) as $theme) {
-                        $themes_deactivated[$theme->getId()] = $theme->getName();
-                    }
 
-                    $themeRepository->deleteByIds(array_keys($themes_deactivated));
-
-                    // if the default theme has just been deactivated, let's set another core theme as default
-                    if (in_array($userMapper->getDefaultTheme(), array_keys($themes_deactivated))) {
-                        $userInfosRepository->updateFieldForUsers('theme', $userMapper->getDefaultTheme(), [$userMapper->getDefaultUser()->getId()]);
-                    }
-
-                    // @TODO : schema upgrade will be done with DoctrineMigrations
-                    // $tables = $em->getConnection()->db_get_tables($em->getConnection()->getPrefix());
-                    // $columns_of = $em->getConnection()->db_get_columns_of($tables);
-
-                    $applied_upgrades = [];
-                    foreach ($upgradeRepository->findAll() as $upgrade) {
-                        $applied_upgrades[] = $upgrade->getId();
-                    }
-
-                    if (!in_array(142, $applied_upgrades)) {
-                        $current_release = '1.0.0';
-                    } elseif (!in_array(144, $applied_upgrades)) {
-                        $current_release = '1.1.0';
-                    } elseif (!in_array(145, $applied_upgrades)) {
-                        $current_release = '1.2.0';
-                    // } elseif (in_array('validated', $columns_of[$em->getConnection()->getPrefix() . 'tags'])) {
-                    //     $current_release = '1.3.0';
-                    } elseif (!in_array(146, $applied_upgrades)) {
-                        $current_release = '1.5.0';
-                    } elseif (!in_array(147, $applied_upgrades)) {
-                        $current_release = '1.6.0';
-                    } elseif (!in_array(148, $applied_upgrades)) {
-                        $current_release = '1.8.0';
-                    } elseif (!in_array(149, $applied_upgrades)) {
-                        $current_release = '1.9.0';
-                    } else {
-                        $current_release = '2.0.0';
-                    }
-
-                    $upgrade_file = $this->getStringParameter($params, 'kernel.project_dir') . '/install/upgrade_' . $current_release . '.php';
-                    if (is_readable($upgrade_file)) {
-                        ob_start();
-                        include $upgrade_file;
-                        ob_end_clean();
-                    }
-
+                    // the database schema is upgraded by the new release itself, on its first request
                     $updater->removeObsoleteFiles($obsolete_file, $root_project_dir);
-                    $this->addFlash('success', $translator->trans('Upgrade complete.', [], 'admin'));
-
-                    $tokenStorage->setToken(null);
-                    $request->getSession()->invalidate();
-
-                    $fs->remove($cache_dir . '/../main');
+                    $userMapper->invalidateUserCache(true);
+                    $updater->removeOtherCaches($cache_dir);
                     $fs->remove($update_mode);
 
-                    return $this->redirectToRoute('admin_home');
+                    $this->addFlash('success', $translator->trans('Upgrade complete.', [], 'admin'));
+                    if ($deactivated_plugins === []) {
+                        return $this->redirectToRoute('admin_home');
+                    }
+
+                    sort($deactivated_plugins);
+                    $this->addFlash('warning', $translator->trans(
+                        'These plugins have been deactivated by the update to Phyxo {version}: {plugins}. Reactivate them once you have checked that they are compatible.',
+                        ['version' => $upgrade_to_version, 'plugins' => implode(', ', $deactivated_plugins)],
+                        'admin'
+                    ));
+
+                    return $this->redirectToRoute('admin_plugins_installed');
                 } catch (Exception $e) {
                     $step = 0;
                     $tpl_params['UPGRADE_ERROR'] = $e->getMessage();
