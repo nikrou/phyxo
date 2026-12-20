@@ -17,6 +17,7 @@ use App\State\Me\MeProvider;
 
 #[ApiResource(
     shortName: 'Me',
+    description: 'The user the current request is authenticated as (session cookie or API token).',
     operations: [
         new Get(
             uriTemplate: '/me',

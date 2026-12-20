@@ -89,4 +89,42 @@ class UserCacheAlbumRepository extends ServiceEntityRepository
 
         $qb->getQuery()->getResult();
     }
+
+    /**
+     * Only the albums with a cache entry for the user: non admins get none for empty albums.
+     * $parent_id: the direct sub-albums of that album, 0 for the top-level albums, null for all.
+     *
+     * @param list<int> $forbidden_albums
+     *
+     * @return list<UserCacheAlbum>
+     */
+    public function findVisibleAlbums(int $user_id, array $forbidden_albums, ?int $album_id = null, ?int $parent_id = null): array
+    {
+        $qb = $this->createQueryBuilder('ucc');
+        $qb->addSelect('a');
+        $qb->innerJoin('ucc.album', 'a');
+        $qb->where('ucc.user = :user_id');
+        $qb->setParameter('user_id', $user_id);
+
+        if ($forbidden_albums !== []) {
+            $qb->andWhere($qb->expr()->notIn('a.id', ':forbidden_albums'));
+            $qb->setParameter('forbidden_albums', $forbidden_albums);
+        }
+
+        if ($album_id !== null) {
+            $qb->andWhere('a.id = :album_id');
+            $qb->setParameter('album_id', $album_id);
+        }
+
+        if ($parent_id === 0) {
+            $qb->andWhere($qb->expr()->isNull('a.parent'));
+        } elseif ($parent_id !== null) {
+            $qb->andWhere('a.parent = :parent_id');
+            $qb->setParameter('parent_id', $parent_id);
+        }
+
+        $result = $qb->getQuery()->getResult();
+
+        return is_array($result) ? array_values(array_filter($result, static fn (mixed $userCacheAlbum): bool => $userCacheAlbum instanceof UserCacheAlbum)) : [];
+    }
 }

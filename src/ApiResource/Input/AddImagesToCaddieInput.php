@@ -9,15 +9,17 @@
  * file that was distributed with this source code.
  */
 
-namespace App\Model;
+namespace App\ApiResource\Input;
 
-class AddImagesToCaddieInput
+use Symfony\Component\Validator\Constraints as Assert;
+
+final class AddImagesToCaddieInput
 {
     /**
-     * @param int[] $imageIds
+     * @var list<int>
      */
-    public function __construct(
-        public array $imageIds,
-    ) {
-    }
+    #[Assert\NotBlank]
+    #[Assert\Count(max: 1000)]
+    #[Assert\All([new Assert\Type('int'), new Assert\Positive()])]
+    public array $imageIds = [];
 }

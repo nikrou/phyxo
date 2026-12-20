@@ -1,3 +1,5 @@
+import { addImagesToCaddie } from './api/caddie'
+
 $.flashMessage = function (source, data) {
   $(source).find('.message').remove()
   $(source).hide().append(data).fadeIn(500) //.fadeOut(3000);
@@ -74,37 +76,11 @@ $(function () {
   $('[data-action="addToCaddie"]').click(async function (e) {
     e.preventDefault()
 
-    const image_id = $(this).data('id')
-    const url = `${phyxo_root_url}api/caddy/add`
-
-    const fetch_params = {
-      method: 'POST',
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      headers: new Headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ imageIds: [image_id] }),
-    }
-
     try {
-      const response = await fetch(url, fetch_params)
-
-      if (response.ok) {
-        const json = await response.json()
-        $('.alert').addClass('alert-info').flashMessage(json)
-      } else {
-        if (response.status === 404) {
-          throw new Error('404, Not found')
-        }
-
-        if (response.status === 500) {
-          const json = await response.json()
-          throw new Error('500, internal server error : ' + json.description)
-        }
-
-        throw new Error(response.status)
-      }
+      await addImagesToCaddie(phyxo_root_url, [$(this).data('id')])
+      $('.alert').addClass('alert-info').flashMessage($(this).data('added'))
     } catch (error) {
-      $('.alert').addClass('alert-error').flashMessage(error)
+      $('.alert').addClass('alert-error').flashMessage(error.message)
     }
   })
 

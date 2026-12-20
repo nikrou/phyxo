@@ -1026,4 +1026,70 @@ class ImageRepository extends ServiceEntityRepository
 
         return $qb->getQuery()->getResult();
     }
+
+    /**
+     * The fields are written into the DQL: the caller must validate them.
+     *
+     * @param list<array{0: string, 1: string}> $order_by
+     *
+     * @return list<Image>
+     */
+    public function findVisible(VisibleImageCriteria $criteria, array $order_by, int $offset, int $limit): array
+    {
+        $qb = $criteria->apply($this->createQueryBuilder('i'), 'i');
+        foreach ($order_by as [$field, $direction]) {
+            $qb->addOrderBy('i.' . $field, $direction);
+        }
+
+        $qb->setFirstResult($offset);
+        $qb->setMaxResults($limit);
+
+        return $this->getImages($qb);
+    }
+
+    public function countVisible(VisibleImageCriteria $criteria): int
+    {
+        $qb = $criteria->apply($this->createQueryBuilder('i'), 'i');
+        $qb->select('COUNT(i.id)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    public function findOneVisible(int $id, VisibleImageCriteria $criteria): ?Image
+    {
+        return $this->findVisibleByIds([$id], $criteria)[$id] ?? null;
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return array<int, Image>
+     */
+    public function findVisibleByIds(array $ids, VisibleImageCriteria $criteria): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $qb = $criteria->apply($this->createQueryBuilder('i'), 'i');
+        $qb->andWhere($qb->expr()->in('i.id', ':ids'));
+        $qb->setParameter('ids', $ids);
+
+        $images = [];
+        foreach ($this->getImages($qb) as $image) {
+            $images[(int) $image->getId()] = $image;
+        }
+
+        return $images;
+    }
+
+    /**
+     * @return list<Image>
+     */
+    private function getImages(QueryBuilder $qb): array
+    {
+        $result = $qb->getQuery()->getResult();
+
+        return is_array($result) ? array_values(array_filter($result, static fn (mixed $image): bool => $image instanceof Image)) : [];
+    }
 }

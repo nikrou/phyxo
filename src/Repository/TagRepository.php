@@ -11,8 +11,11 @@
 
 namespace App\Repository;
 
+use App\Entity\ImageTag;
 use App\Entity\Tag;
+use App\Repository\Criteria\VisibleImageCriteria;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
 
@@ -199,5 +202,96 @@ class TagRepository extends ServiceEntityRepository
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * Only the validated tags of the images visible with the criteria count.
+     *
+     * @return list<array{tag: Tag, image_count: int}>
+     */
+    public function findVisibleWithImageCount(VisibleImageCriteria $criteria, ?int $tag_id = null, ?string $name = null, int $offset = 0, ?int $limit = null): array
+    {
+        $qb = $this->createVisibleQueryBuilder($criteria, $tag_id, $name);
+        $qb->addSelect('COUNT(DISTINCT visible_image.id) AS image_count');
+        $qb->groupBy('t.id');
+        $qb->orderBy('t.name', SortDirection::Ascending);
+        $qb->addOrderBy('t.id', SortDirection::Ascending);
+        $qb->setFirstResult($offset);
+        $qb->setMaxResults($limit);
+
+        $result = $qb->getQuery()->getResult();
+        $tags = [];
+        foreach (is_array($result) ? $result : [] as $row) {
+            if (is_array($row) && ($row[0] ?? null) instanceof Tag && is_numeric($row['image_count'] ?? null)) {
+                $tags[] = ['tag' => $row[0], 'image_count' => (int) $row['image_count']];
+            }
+        }
+
+        return $tags;
+    }
+
+    public function countVisible(VisibleImageCriteria $criteria, ?string $name = null): int
+    {
+        $qb = $this->createVisibleQueryBuilder($criteria, null, $name);
+        $qb->select('COUNT(DISTINCT t.id)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<int> $image_ids
+     *
+     * @return array<int, list<Tag>>
+     */
+    public function findValidatedByImages(array $image_ids): array
+    {
+        if ($image_ids === []) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('t');
+        $qb->addSelect('IDENTITY(it.image) AS image_id');
+        $qb->innerJoin('t.imageTags', 'it', 'WITH', 'it.validated = :validated AND it.status = :status');
+        $qb->setParameter('validated', true);
+        $qb->setParameter('status', ImageTag::STATUS_TO_ADD);
+        $qb->where($qb->expr()->in('it.image', ':image_ids'));
+        $qb->setParameter('image_ids', $image_ids);
+        $qb->orderBy('t.name', SortDirection::Ascending);
+
+        $result = $qb->getQuery()->getResult();
+        $tags = [];
+        foreach (is_array($result) ? $result : [] as $row) {
+            if (is_array($row) && ($row[0] ?? null) instanceof Tag && is_numeric($row['image_id'] ?? null)) {
+                $tags[(int) $row['image_id']][] = $row[0];
+            }
+        }
+
+        return $tags;
+    }
+
+    /**
+     * Aliases and parameters must not clash with those of VisibleImageCriteria::apply().
+     */
+    private function createVisibleQueryBuilder(VisibleImageCriteria $criteria, ?int $tag_id, ?string $name): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('t');
+        $qb->innerJoin('t.imageTags', 'visible_it', 'WITH', 'visible_it.validated = :visible_tag_validated AND visible_it.status = :visible_tag_status');
+        $qb->setParameter('visible_tag_validated', true);
+        $qb->setParameter('visible_tag_status', ImageTag::STATUS_TO_ADD);
+        $qb->innerJoin('visible_it.image', 'visible_image');
+        $criteria->apply($qb, 'visible_image');
+
+        if ($tag_id !== null) {
+            $qb->andWhere('t.id = :tag_id');
+            $qb->setParameter('tag_id', $tag_id);
+        }
+
+        $name = trim((string) $name);
+        if ($name !== '') {
+            $qb->andWhere("LOWER(t.name) LIKE :tag_name ESCAPE '!'");
+            $qb->setParameter('tag_name', '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($name)) . '%');
+        }
+
+        return $qb;
     }
 }

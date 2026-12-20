@@ -249,4 +249,37 @@ class ImageAlbumRepository extends ServiceEntityRepository
 
         return $qb->getQuery()->getResult();
     }
+
+    /**
+     * @param list<int> $image_ids
+     * @param list<int> $forbidden_albums
+     *
+     * @return array<int, list<int>>
+     */
+    public function findAllowedAlbumIdsByImages(array $image_ids, array $forbidden_albums): array
+    {
+        if ($image_ids === []) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('ia');
+        $qb->select('IDENTITY(ia.image) AS image_id', 'IDENTITY(ia.album) AS album_id');
+        $qb->where($qb->expr()->in('ia.image', ':image_ids'));
+        $qb->setParameter('image_ids', $image_ids);
+        if ($forbidden_albums !== []) {
+            $qb->andWhere($qb->expr()->notIn('ia.album', ':forbidden_albums'));
+            $qb->setParameter('forbidden_albums', $forbidden_albums);
+        }
+
+        $qb->orderBy('ia.album', SortDirection::Ascending);
+
+        $album_ids = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            if (is_array($row) && is_numeric($row['image_id'] ?? null) && is_numeric($row['album_id'] ?? null)) {
+                $album_ids[(int) $row['image_id']][] = (int) $row['album_id'];
+            }
+        }
+
+        return $album_ids;
+    }
 }

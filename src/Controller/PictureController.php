@@ -95,6 +95,11 @@ class PictureController extends AbstractController
         $tpl_params = [];
         $this->userMapper = $userMapper;
 
+        // whatever the section and element in the URL, the image itself must be visible to the user
+        if (!$imageMapper->getRepository()->isAuthorizedToUser($image_id, VisibleImageCriteria::forUser($appUserService->getUser()))) {
+            throw new AccessDeniedHttpException('Access denied to that image');
+        }
+
         $album = null;
         $order_by = $conf['order_by'];
         $items = [];

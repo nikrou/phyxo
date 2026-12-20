@@ -20,7 +20,6 @@
     <testsuites>
         <testsuite name="Project Test Suite">
             <directory>tests</directory>
-            <exclude>./tests/Functional/AddImagesToCaddieTest.php</exclude>
         </testsuite>
     </testsuites>
 

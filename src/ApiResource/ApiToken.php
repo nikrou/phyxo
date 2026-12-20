@@ -26,6 +26,7 @@ use DateTimeImmutable;
 
 #[ApiResource(
     shortName: 'ApiToken',
+    description: 'Personal API tokens of the authenticated user, sent as "Authorization: Bearer <token>".',
     operations: [
         new GetCollection(
             uriTemplate: '/me/tokens',

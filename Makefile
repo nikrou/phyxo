@@ -19,7 +19,7 @@ ADMIN_MANIFEST=public/$(ADMIN_THEME_PATH)/build/manifest.json
 PUBLIC_MANIFEST=$(PUBLIC_THEME_PATH)/build/manifest.json
 
 .DEFAULT_GOAL := help
-.PHONY: help behat behat-sqlite behat-mysql behat-pgsql unit-tests unit-tests-coverage phpstan lint checks
+.PHONY: help behat behat-sqlite behat-mysql behat-pgsql unit-tests unit-tests-coverage phpstan lint front-tests checks
 
 ##
 ## Build phyxo
@@ -203,6 +203,9 @@ unit-tests: ## execute unit tests with each supported PHP version
 unit-tests-coverage: ## execute unit tests with coverage
 	@./bin/phpunit --testdox --coverage-html=coverage
 
+front-tests: ## execute front-end tests (Vitest)
+	@cd themes/treflez && npm test --silent
+
 phpstan: ## static analysis with each supported PHP version
 	@for version in $(PHP_VERSIONS); do					\
 		echo "==> PHPStan (PHP $$version)";				\
@@ -218,7 +221,7 @@ lint: ## check code style (php-cs-fixer), Rector, Twig templates and admin TypeS
 # Read before the checks run: a commit made or a file changed while they run is not marked as checked.
 checks: CHECKED_HEAD := $(shell git rev-parse HEAD 2>/dev/null)
 checks: CHECKED_CHANGES := $(shell git status --porcelain --untracked-files=no 2>/dev/null)
-checks: lint phpstan unit-tests behat ## all the checks to pass before pushing; marks the commit as checked for the pre-push hook
+checks: lint phpstan unit-tests front-tests behat ## all the checks to pass before pushing; marks the commit as checked for the pre-push hook
 	@if [ -z "$(CHECKED_HEAD)" ]; then								\
 		echo "==> All checks passed";								\
 	elif [ -n "$(CHECKED_CHANGES)" ] || [ -n "$$(git status --porcelain --untracked-files=no)" ]	\
