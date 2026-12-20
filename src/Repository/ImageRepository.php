@@ -1095,4 +1095,62 @@ class ImageRepository extends ServiceEntityRepository
 
         return is_array($result) ? array_values(array_filter($result, static fn (mixed $image): bool => $image instanceof Image)) : [];
     }
+
+    /**
+     * Whatever their albums and privacy level.
+     *
+     * @param list<string> $md5sums
+     * @param list<string> $files
+     *
+     * @return list<Image>
+     */
+    public function findForAdmin(?int $album_id, array $md5sums, array $files, int $offset, int $limit): array
+    {
+        $qb = $this->createAdminQueryBuilder($album_id, $md5sums, $files);
+        $qb->orderBy('i.id', SortDirection::Ascending);
+        $qb->setFirstResult($offset);
+        $qb->setMaxResults($limit);
+
+        return $this->getImages($qb);
+    }
+
+    /**
+     * @param list<string> $md5sums
+     * @param list<string> $files
+     */
+    public function countForAdmin(?int $album_id, array $md5sums, array $files): int
+    {
+        $qb = $this->createAdminQueryBuilder($album_id, $md5sums, $files);
+        $qb->select('COUNT(i.id)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * @param list<string> $md5sums
+     * @param list<string> $files
+     */
+    private function createAdminQueryBuilder(?int $album_id, array $md5sums, array $files): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('i');
+
+        if ($album_id !== null) {
+            $sub = $this->getEntityManager()->createQueryBuilder();
+            $sub->select('1')->from(ImageAlbum::class, 'adm_ia')->where('adm_ia.image = i.id')->andWhere('adm_ia.album = :adm_album');
+            $qb->andWhere($qb->expr()->exists($sub->getDQL()));
+            $qb->setParameter('adm_album', $album_id);
+        }
+
+        if ($md5sums !== []) {
+            $qb->andWhere($qb->expr()->in('i.md5sum', ':adm_md5sums'));
+            $qb->setParameter('adm_md5sums', $md5sums);
+        }
+
+        if ($files !== []) {
+            $qb->andWhere($qb->expr()->in('i.file', ':adm_files'));
+            $qb->setParameter('adm_files', $files);
+        }
+
+        return $qb;
+    }
 }

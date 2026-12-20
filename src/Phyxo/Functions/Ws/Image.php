@@ -668,6 +668,12 @@ class Image
             $fileName = uniqid('file_');
         }
 
+        // the name comes from the client: never let it leave the buffer directory
+        $fileName = basename(str_replace('\\', '/', (string) $fileName));
+        if (in_array($fileName, ['', '.', '..'], true)) {
+            return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid file name');
+        }
+
         $filePath = $upload_dir . DIRECTORY_SEPARATOR . $fileName;
 
         // Chunking might be enabled

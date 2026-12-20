@@ -292,11 +292,25 @@ class AlbumRepository extends ServiceEntityRepository
      */
     public function deleteAlbums(array $ids): void
     {
+        if ($ids === []) {
+            return;
+        }
+
+        // detach the albums from their parents first: some databases (MySQL) check the foreign key
+        // on the parent album row by row, and would refuse to delete a parent before its sub-albums
+        $qb = $this->createQueryBuilder('a');
+        $qb->update();
+        $qb->set('a.parent', ':parent');
+        $qb->setParameter('parent', null);
+        $qb->where($qb->expr()->in('a.id', ':ids'));
+        $qb->setParameter('ids', $ids);
+        $qb->getQuery()->execute();
+
         $qb = $this->createQueryBuilder('a');
         $qb->delete();
-        $qb->where($qb->expr()->in('a.id', $ids));
-
-        $qb->getQuery()->getResult();
+        $qb->where($qb->expr()->in('a.id', ':ids'));
+        $qb->setParameter('ids', $ids);
+        $qb->getQuery()->execute();
     }
 
     /**

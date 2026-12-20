@@ -253,4 +253,25 @@ class ImageTagRepository extends ServiceEntityRepository
 
         $qb->getQuery()->getResult();
     }
+
+    /**
+     * @return array<int, int>
+     */
+    public function countValidatedImagesByTag(): array
+    {
+        $qb = $this->createQueryBuilder('it');
+        $qb->select('IDENTITY(it.tag) AS tag, COUNT(it.image) AS counter');
+        $qb->where('it.validated = :validated');
+        $qb->setParameter('validated', true);
+        $qb->groupBy('it.tag');
+
+        $counts = [];
+        foreach ($qb->getQuery()->getArrayResult() as $row) {
+            if (is_array($row) && is_numeric($row['tag'] ?? null) && is_numeric($row['counter'] ?? null)) {
+                $counts[(int) $row['tag']] = (int) $row['counter'];
+            }
+        }
+
+        return $counts;
+    }
 }
