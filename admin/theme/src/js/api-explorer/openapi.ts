@@ -71,6 +71,7 @@ export type PathItem = Partial<Record<HttpMethod, Operation>> & {
 
 export interface OpenApiDocument {
   openapi: string
+  servers?: { url: string }[]
   info: { title: string; version: string; description?: string }
   paths: Record<string, PathItem>
   components?: {
@@ -228,4 +229,36 @@ export function exampleOf(document: OpenApiDocument, schema: Schema | Reference 
     default:
       return resolved.properties === undefined ? null : exampleOf(document, { ...resolved, type: 'object' }, depth)
   }
+}
+
+export class MissingParameterError extends Error {
+  constructor(readonly parameter: string) {
+    super(`Missing path parameter ${parameter}`)
+  }
+}
+
+// paths are relative to the first server: the base URL of the site when Phyxo is not at the root of the domain
+export function serverUrl(document: OpenApiDocument): string {
+  return (document.servers?.[0]?.url ?? '').replace(/\/+$/, '')
+}
+
+export function buildRequestUrl(document: OpenApiDocument, apiOperation: ApiOperation, values: Record<string, string>): string {
+  let path = apiOperation.path
+  const query = new URLSearchParams()
+
+  for (const parameter of apiOperation.parameters) {
+    const value = (values[`${parameter.in}:${parameter.name}`] ?? '').trim()
+    if (parameter.in === 'path') {
+      if (value === '') {
+        throw new MissingParameterError(parameter.name)
+      }
+      path = path.replace(`{${parameter.name}}`, encodeURIComponent(value))
+    } else if (parameter.in === 'query' && value !== '') {
+      query.append(parameter.name, value)
+    }
+  }
+
+  const url = serverUrl(document) + path
+
+  return query.size > 0 ? `${url}?${query.toString()}` : url
 }

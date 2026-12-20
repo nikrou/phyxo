@@ -13,6 +13,8 @@ import {
   type ApiOperation,
   type OpenApiDocument,
   type RequestBody,
+  MissingParameterError,
+  buildRequestUrl,
   describeType,
   exampleOf,
   listOperations,
@@ -303,24 +305,20 @@ class ApiExplorer {
 
   private async send(apiOperation: ApiOperation, form: HTMLFormElement, bodyField: HTMLTextAreaElement | null, result: HTMLElement): Promise<void> {
     const data = new FormData(form)
-    let path = apiOperation.path
-    const query = new URLSearchParams()
+    const values: Record<string, string> = {}
+    for (const [name, value] of data.entries()) {
+      values[name] = String(value)
+    }
 
-    for (const parameter of apiOperation.parameters) {
-      const value = String(data.get(`${parameter.in}:${parameter.name}`) ?? '').trim()
-      if (value === '') {
-        if (parameter.in === 'path') {
-          this.showResult(result, null, this.labels.missingParameter.replace('{name}', parameter.name))
-          return
-        }
-        continue
+    let url: string
+    try {
+      url = buildRequestUrl(this.apiDocument, apiOperation, values)
+    } catch (error) {
+      if (error instanceof MissingParameterError) {
+        this.showResult(result, null, this.labels.missingParameter.replace('{name}', error.parameter))
+        return
       }
-
-      if (parameter.in === 'path') {
-        path = path.replace(`{${parameter.name}}`, encodeURIComponent(value))
-      } else if (parameter.in === 'query') {
-        query.append(parameter.name, value)
-      }
+      throw error
     }
 
     const headers: Record<string, string> = { Accept: String(data.get('accept') ?? RESPONSE_FORMATS[0]) }
@@ -335,7 +333,6 @@ class ApiExplorer {
       headers['Content-Type'] = String(data.get('content-type') ?? 'application/json')
     }
 
-    const url = query.size > 0 ? `${path}?${query.toString()}` : path
     const request = `${apiOperation.method.toUpperCase()} ${url}`
     try {
       // the session cookie of the admin authenticates the request

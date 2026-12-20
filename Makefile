@@ -204,6 +204,7 @@ unit-tests-coverage: ## execute unit tests with coverage
 	@./bin/phpunit --testdox --coverage-html=coverage
 
 front-tests: ## execute front-end tests (Vitest)
+	@cd admin/theme && npm test --silent
 	@cd themes/treflez && npm test --silent
 
 phpstan: ## static analysis with each supported PHP version

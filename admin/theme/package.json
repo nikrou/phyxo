@@ -7,7 +7,8 @@
   "scripts": {
     "start": "NODE_ENV=dev webpack serve --mode=development --history-api-fallback --progress",
     "build": "NODE_ENV=production webpack --mode=production --progress",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "author": "Nicolas Roudaire <nikrou77@gmail.com>",
   "license": "GPL-2.0",
@@ -49,7 +50,9 @@
     "prettier": "~3.10.3",
     "pretty-quick": "~4.2.2",
     "sass-loader": "~17.2.0",
-    "typescript": "~7.1.2"
+    "typescript": "~7.1.2",
+    "vite": "~8.4.4",
+    "vitest": "~5.1.2"
   },
   "prettier": {
     "singleQuote": true,
