@@ -17,6 +17,7 @@ use App\Migrations\Version20261215000002;
 use App\Migrations\Version20261216000000;
 use App\Migrations\Version20261219000000;
 use App\Migrations\Version20261219100000;
+use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -39,7 +40,9 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  * Migrations create the schema of a new installation and upgrade an existing one, whatever the table prefix.
  *
  * Tables are created in the test database with their own prefixes, apart from the tables of the other tests.
+ * Out of the transaction of DAMA: on MySQL, a CREATE or DROP TABLE commits it.
  */
+#[SkipDatabaseRollback]
 class DatabaseMigratorTest extends KernelTestCase
 {
     private const string NEW_INSTALL = 'mig_';

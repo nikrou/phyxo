@@ -20,265 +20,212 @@ use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
 use App\Repository\HistoryRepository;
 use App\Repository\HistorySummaryRepository;
-use App\Repository\ImageRepository;
 use App\Repository\SearchRepository;
 use App\Repository\UserFeedRepository;
+use App\Services\AlbumVirtualizer;
 use App\Services\DerivativeService;
-use Exception;
+use App\Update\ObsoleteFileRemover;
 use Phyxo\Conf;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\EnumRequirement;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+#[IsCsrfTokenValid(self::CSRF_TOKEN_ID, methods: ['POST'])]
 class AdminMaintenanceController extends AbstractController
 {
-    public function __construct(private readonly ImageRepository $imageRepository, private readonly Filesystem $fs, private readonly string $uploadDir, private readonly string $rootProjectDir)
+    public const string CSRF_TOKEN_ID = 'maintenance';
+
+    public function __construct(private readonly TranslatorInterface $translator)
     {
     }
 
-    #[Route(
-        '/admin/maintenace/{action}',
-        name: 'admin_maintenance',
-        defaults: ['action' => null],
-        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_detail|history_summary|feeds|database|search|obsolete|derivatives']
-    )]
-    public function index(
-        Request $request,
-        Conf $conf,
-        ParameterBagInterface $params,
-        HistoryRepository $historyRepository,
-        KernelInterface $kernel,
-        HistorySummaryRepository $historySummaryRepository,
-        UserMapper $userMapper,
-        RateMapper $rateMapper,
-        TagMapper $tagMapper,
-        ImageStandardParams $image_std_params,
-        TranslatorInterface $translator,
-        SearchRepository $searchRepository,
-        UserFeedRepository $userFeedRepository,
-        AlbumMapper $albumMapper,
-        DatabaseMigrator $databaseMigrator,
-        ?string $action,
-    ): Response {
-        $purge_urls = [];
-        $tpl_params = [];
-
-        switch ($action) {
-            case 'configuration':
-                $this->fixConfiguration($conf);
-                $this->addFlash('success', $translator->trans('Database configuration has been fixed.', [], 'admin'));
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'lock_gallery':
-                $conf['gallery_locked'] = true;
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'unlock_gallery':
-                $conf['gallery_locked'] = false;
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'albums':
-                $albumMapper->updateUppercats();
-                $albumMapper->updateAlbums();
-                $albumMapper->updateGlobalRank();
-                $userMapper->invalidateUserCache(true);
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'albums_virtualize':
-                $this->virtualizeAlbums();
-                $albumMapper->getRepository()->removePhysicalAlbums();
-                $this->addFlash('success', $translator->trans('All albums were virtualized.', [], 'admin'));
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'images':
-                $rateMapper->updateRatingScore();
-                $userMapper->invalidateUserCache();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'delete_orphan_tags':
-                $tagMapper->deleteOrphanTags();
-                $this->addFlash('success', $translator->trans('Orphan tags deleted', [], 'admin'));
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'app_cache':
-                $application = new Application($kernel);
-                $application->setAutoExit(true);
-                $input = new ArrayInput(['command' => 'cache:clear']);
-                $output = new NullOutput();
-                $this->addFlash('success', $translator->trans('Application cache has been clear.', [], 'admin'));
-                $result = $application->run($input, $output);
-                if ($request->isXmlHttpRequest()) {
-                    return new JsonResponse(
-                        [
-                            'status' => 'ok',
-                            'title' => 'application cache clear',
-                        ]
-                    );
-                }
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'user_cache':
-                $userMapper->invalidateUserCache();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'history_detail':
-                $historyRepository->deleteAll();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'history_summary':
-                $historySummaryRepository->deleteAll();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'feeds':
-                $userFeedRepository->deleteUserFeedNotChecked();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'database':
-                // applies the migrations not applied yet, if any
-                $databaseMigrator->migrate();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'search':
-                $searchRepository->purge();
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'obsolete':
-                $install_dir = $params->get('install_dir');
-                $root_project_dir = $params->get('root_project_dir');
-                assert(is_string($install_dir) && is_string($root_project_dir));
-                $obsolete_file = $install_dir . '/obsolete.list';
-                if (!is_readable($obsolete_file)) {
-                    return $this->redirectToRoute('admin_maintenance');
-                }
-
-                $fs = new Filesystem();
-                $old_files = file($obsolete_file, FILE_IGNORE_NEW_LINES);
-                $count_files = 0;
-                $not_writable_files = 0;
-                try {
-                    foreach ($old_files ?: [] as $old_file) {
-                        $path = $root_project_dir . '/' . $old_file;
-                        if (is_readable($path)) {
-                            if (is_writable($path)) {
-                                $fs->remove($path);
-                                $count_files++;
-                            } else {
-                                $not_writable_files++;
-                            }
-                        } elseif (is_dir($path)) {
-                            $fs->remove($path);
-                        }
-                    }
-
-                    if ($count_files > 0) {
-                        $this->addFlash('success', $translator->trans('All old files ({count}) have been removed.', ['count' => $count_files], 'admin'));
-                    }
-
-                    if ($not_writable_files > 0) {
-                        $this->addFlash('error', $translator->trans('Some files ({count}) could have not be removed.', ['count' => $not_writable_files], 'admin'));
-                    }
-                } catch (Exception) {
-                    $this->addFlash('error', $translator->trans('Some files ({count}) could have not be removed.', [], 'admin'));
-                }
-
-                return $this->redirectToRoute('admin_maintenance');
-            default:
-                break;
+    #[Route('/admin/maintenance', name: 'admin_maintenance', methods: ['GET'])]
+    public function index(Conf $conf, ImageStandardParams $imageStandardParams): Response
+    {
+        $derivativeTypes = [];
+        foreach ($imageStandardParams->getDefinedTypeMap() as $standardParams) {
+            $derivativeTypes[] = $standardParams->type->value;
         }
 
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_maintenance');
-        $tpl_params['U_PAGE'] = $this->generateUrl('admin_maintenance');
-        $tpl_params['PAGE_TITLE'] = $translator->trans('Maintenance', [], 'admin');
+        $derivativeTypes[] = ImageSizeType::CUSTOM->value;
 
-        $tpl_params = array_merge($tpl_params, [
-            'U_MAINT_ALBUMS' => $this->generateUrl('admin_maintenance', ['action' => 'albums']),
-            'U_MAINT_ALBUMS_VIRTUALIZE' => $this->generateUrl('admin_maintenance', ['action' => 'albums_virtualize']),
-            'U_MAINT_IMAGES' => $this->generateUrl('admin_maintenance', ['action' => 'images']),
-            'U_MAINT_ORPHAN_TAGS' => $this->generateUrl('admin_maintenance', ['action' => 'delete_orphan_tags']),
-            'U_MAINT_APP_CACHE' => $this->generateUrl('admin_maintenance', ['action' => 'app_cache']),
-            'U_MAINT_USER_CACHE' => $this->generateUrl('admin_maintenance', ['action' => 'user_cache']),
-            'U_MAINT_HISTORY_DETAIL' => $this->generateUrl('admin_maintenance', ['action' => 'history_detail']),
-            'U_MAINT_HISTORY_SUMMARY' => $this->generateUrl('admin_maintenance', ['action' => 'history_summary']),
-            'U_MAINT_FEEDS' => $this->generateUrl('admin_maintenance', ['action' => 'feeds']),
-            'U_MAINT_DATABASE' => $this->generateUrl('admin_maintenance', ['action' => 'database']),
-            'U_MAINT_CONFIGURATION' => $this->generateUrl('admin_maintenance', ['action' => 'configuration']),
-            'U_MAINT_SEARCH' => $this->generateUrl('admin_maintenance', ['action' => 'search']),
-            'U_MAINT_DERIVATIVES' => $this->generateUrl('admin_maintenance', ['action' => 'derivatives']),
-            'U_MAINT_OBSOLETE' => $this->generateUrl('admin_maintenance', ['action' => 'obsolete']),
+        return $this->render('maintenance.html.twig', [
+            'ACTIVE_MENU' => $this->generateUrl('admin_maintenance'),
+            'U_PAGE' => $this->generateUrl('admin_maintenance'),
+            'PAGE_TITLE' => $this->translator->trans('Maintenance', [], 'admin'),
+            'gallery_locked' => (bool) $conf['gallery_locked'],
+            'derivative_types' => $derivativeTypes,
         ]);
-
-        foreach ($image_std_params->getDefinedTypeMap() as $std_params) {
-            $purge_urls[$translator->trans($std_params->type->value, [], 'admin')] = $this->generateUrl('admin_maintenance_derivatives', ['type' => $std_params->type->value]);
-        }
-
-        $purge_urls[$translator->trans(ImageSizeType::CUSTOM->value, [], 'admin')] = $this->generateUrl('admin_maintenance_derivatives', ['type' => ImageSizeType::CUSTOM->value]);
-
-        $tpl_params['purge_derivatives'] = $purge_urls;
-
-        if ($conf['gallery_locked']) {
-            $tpl_params['U_MAINT_UNLOCK_GALLERY'] = $this->generateUrl('admin_maintenance', ['action' => 'unlock_gallery']);
-        } else {
-            $tpl_params['U_MAINT_LOCK_GALLERY'] = $this->generateUrl('admin_maintenance', ['action' => 'lock_gallery']);
-        }
-
-        return $this->render('maintenance.html.twig', $tpl_params);
     }
 
-    private function fixConfiguration(Conf $conf): void
+    #[Route('/admin/maintenance/lock-gallery', name: 'admin_maintenance_lock_gallery', methods: ['POST'])]
+    public function lockGallery(Conf $conf): Response
+    {
+        $conf->addOrUpdateParam('gallery_locked', true, ConfEnum::BOOLEAN);
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/unlock-gallery', name: 'admin_maintenance_unlock_gallery', methods: ['POST'])]
+    public function unlockGallery(Conf $conf): Response
+    {
+        $conf->addOrUpdateParam('gallery_locked', false, ConfEnum::BOOLEAN);
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/albums', name: 'admin_maintenance_albums', methods: ['POST'])]
+    public function updateAlbums(AlbumMapper $albumMapper, UserMapper $userMapper): Response
+    {
+        $albumMapper->updateUppercats();
+        $albumMapper->updateAlbums();
+        $albumMapper->updateGlobalRank();
+        $userMapper->invalidateUserCache(true);
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/albums/virtualize', name: 'admin_maintenance_albums_virtualize', methods: ['POST'])]
+    public function virtualizeAlbums(AlbumVirtualizer $albumVirtualizer): Response
+    {
+        $albumVirtualizer->virtualizeAll();
+        $this->addFlash('success', $this->translator->trans('All albums were virtualized.', [], 'admin'));
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/images', name: 'admin_maintenance_images', methods: ['POST'])]
+    public function updateImages(RateMapper $rateMapper, UserMapper $userMapper): Response
+    {
+        $rateMapper->updateRatingScore();
+        $userMapper->invalidateUserCache();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/configuration', name: 'admin_maintenance_configuration', methods: ['POST'])]
+    public function fixConfiguration(Conf $conf): Response
     {
         $conf->addOrUpdateParam('order_by', $conf['order_by'], ConfEnum::JSON);
         $conf->addOrUpdateParam('order_by_inside_category', $conf['order_by_inside_category'], ConfEnum::JSON);
+        $this->addFlash('success', $this->translator->trans('Database configuration has been fixed.', [], 'admin'));
+
+        return $this->redirectToRoute('admin_maintenance');
     }
 
-    private function virtualizeAlbums(): void
+    #[Route('/admin/maintenance/database', name: 'admin_maintenance_database', methods: ['POST'])]
+    public function migrateDatabase(DatabaseMigrator $databaseMigrator): Response
     {
-        foreach ($this->imageRepository->findImagesInPhysicalAlbums() as $image) {
-            $currentPath = $this->rootProjectDir . '/' . $image->getPath();
+        $databaseMigrator->migrate();
 
-            if (file_exists($currentPath)) {
-                $image->setMd5sum((string) md5_file($currentPath));
-                $filenameDirectory = sprintf(
-                    '%s/%s/%s/%s',
-                    $this->uploadDir,
-                    $image->getDateAvailable()->format('Y'),
-                    $image->getDateAvailable()->format('m'),
-                    $image->getDateAvailable()->format('d')
-                );
-                $this->fs->mkdir($filenameDirectory);
-                $newPath = sprintf(
-                    '%s/%s-%s.%s',
-                    $filenameDirectory,
-                    $image->getDateAvailable()->format('YmdHis'),
-                    substr((string) $image->getMd5sum(), 0, 8),
-                    pathinfo($currentPath, PATHINFO_EXTENSION)
-                );
-                $relativePath = sprintf('./%s/%s', $this->fs->makePathRelative(dirname($newPath), $this->rootProjectDir), basename($newPath));
+        return $this->redirectToRoute('admin_maintenance');
+    }
 
-                $image->setStorageCategoryId(null);
-                $image->setPath($relativePath);
-                $this->imageRepository->addOrUpdateImage($image);
-                $this->fs->copy($currentPath, $newPath);
-            }
+    #[Route('/admin/maintenance/obsolete-files', name: 'admin_maintenance_obsolete_files', methods: ['POST'])]
+    public function removeObsoleteFiles(ObsoleteFileRemover $obsoleteFileRemover): Response
+    {
+        $counts = $obsoleteFileRemover->remove();
+
+        if ($counts['removed'] > 0) {
+            $this->addFlash('success', $this->translator->trans('All old files ({count}) have been removed.', ['count' => $counts['removed']], 'admin'));
         }
+
+        if ($counts['failed'] > 0) {
+            $this->addFlash('error', $this->translator->trans('Some files ({count}) could have not be removed.', ['count' => $counts['failed']], 'admin'));
+        }
+
+        if ($counts === ['removed' => 0, 'failed' => 0]) {
+            $this->addFlash('info', $this->translator->trans('No obsolete file to remove.', [], 'admin'));
+        }
+
+        return $this->redirectToRoute('admin_maintenance');
     }
 
-    #[Route('/admin/maintenance/derivatives/{type}', name: 'admin_maintenance_derivatives', requirements: ['type' => new EnumRequirement(ImageSizeType::class)])]
-    public function derivatives(string $type, DerivativeService $derivativeService, TranslatorInterface $translator): Response
+    #[Route('/admin/maintenance/app-cache', name: 'admin_maintenance_app_cache', methods: ['POST'])]
+    public function clearApplicationCache(KernelInterface $kernel): Response
     {
-        $derivativeService->clearCache([ImageSizeType::from($type)], ImageSizeType::getAllTypes());
+        $application = new Application($kernel);
+        $application->setAutoExit(false);
+        // without warmup: building the cache would take longer than a request may last, the next request builds it
+        $exitCode = $application->run(new ArrayInput(['command' => 'cache:clear', '--no-warmup' => true]), new NullOutput());
 
-        $this->addFlash('success', $translator->trans('Image cache for size "%type%" has been clear.', ['%type%' => $type], 'admin'));
+        if ($exitCode === Command::SUCCESS) {
+            $this->addFlash('success', $this->translator->trans('Application cache has been clear.', [], 'admin'));
+        } else {
+            $this->addFlash('error', $this->translator->trans('The application cache cannot be cleared.', [], 'admin'));
+        }
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/user-cache', name: 'admin_maintenance_user_cache', methods: ['POST'])]
+    public function invalidateUserCache(UserMapper $userMapper): Response
+    {
+        $userMapper->invalidateUserCache();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/orphan-tags', name: 'admin_maintenance_orphan_tags', methods: ['POST'])]
+    public function deleteOrphanTags(TagMapper $tagMapper): Response
+    {
+        $tagMapper->deleteOrphanTags();
+        $this->addFlash('success', $this->translator->trans('Orphan tags deleted', [], 'admin'));
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/history-detail', name: 'admin_maintenance_history_detail', methods: ['POST'])]
+    public function purgeHistoryDetail(HistoryRepository $historyRepository): Response
+    {
+        $historyRepository->deleteAll();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/history-summary', name: 'admin_maintenance_history_summary', methods: ['POST'])]
+    public function purgeHistorySummary(HistorySummaryRepository $historySummaryRepository): Response
+    {
+        $historySummaryRepository->deleteAll();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/feeds', name: 'admin_maintenance_feeds', methods: ['POST'])]
+    public function purgeUnusedFeeds(UserFeedRepository $userFeedRepository): Response
+    {
+        $userFeedRepository->deleteUserFeedNotChecked();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route('/admin/maintenance/search', name: 'admin_maintenance_search', methods: ['POST'])]
+    public function purgeSearchHistory(SearchRepository $searchRepository): Response
+    {
+        $searchRepository->purge();
+
+        return $this->redirectToRoute('admin_maintenance');
+    }
+
+    #[Route(
+        '/admin/maintenance/derivatives/{type}',
+        name: 'admin_maintenance_derivatives',
+        requirements: ['type' => new EnumRequirement(ImageSizeType::class)],
+        methods: ['POST']
+    )]
+    public function purgeDerivatives(ImageSizeType $type, DerivativeService $derivativeService): Response
+    {
+        $derivativeService->clearCache([$type], ImageSizeType::getAllTypes());
+        $this->addFlash('success', $this->translator->trans('Image cache for size "%type%" has been clear.', ['%type%' => $type->value], 'admin'));
 
         return $this->redirectToRoute('admin_maintenance');
     }

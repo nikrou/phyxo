@@ -55,6 +55,7 @@
     "behat/behat": "^4.0",
     "behat/mink-browserkit-driver": "^2.1",
     "behat/phpunit-assertions-extension": "^1.0",
+    "dama/doctrine-test-bundle": "^8.8",
     "friends-of-behat/mink-extension": "^3.0@alpha",
     "friends-of-behat/symfony-extension": "^2.3.1",
     "friendsofphp/php-cs-fixer": "^3.12",

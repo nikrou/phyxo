@@ -760,6 +760,8 @@ return [
     'Remove obsolete files from old releases' => 'Supprimer les fichiers obsolètes d\'anciennes versions',
     'All old files ({count}) have been removed.' => 'Tous les anciens fichiers ({count}) ont été supprimés.',
     'Some files ({count}) could have not be removed.' => 'Certains fichiers ({count}) n\'ont pas pu être supprimés.',
+    'No obsolete file to remove.' => 'Aucun fichier obsolète à supprimer.',
+    'The application cache cannot be cleared.' => 'Le cache applicatif n\'a pas pu être vidé.',
     'Rotate images' => 'Pivoter les images',
     '90° right' => '90° dans le sens des aiguilles d\'une montre',
     '90° left' => '90° dans le sens inverse des aiguilles d\'une montre',

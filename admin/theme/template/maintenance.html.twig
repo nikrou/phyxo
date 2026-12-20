@@ -1,85 +1,54 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
 
+{% macro action(route, label, confirm = null, parameters = {}) %}
+	<form method="post" action="{{ path(route, parameters) }}" class="d-inline"
+	      {% if confirm %}onsubmit="return confirm('{{ confirm|trans|e('js') }}');"{% endif %}>
+		<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminMaintenanceController::CSRF_TOKEN_ID')) }}">
+		<button type="submit" class="btn btn-link p-0 align-baseline">{{ label|trans }}</button>
+	</form>
+{% endmacro %}
+
 {% block breadcrumb_items %}
 	<li class="breadcrumb-item">{{'Maintenance'|trans}}</li>
 {% endblock %}
 
 {% block content %}
 	<ul>
-		{% if U_MAINT_LOCK_GALLERY is defined %}
-			<li>
-				<a href="{{U_MAINT_LOCK_GALLERY}}" onclick="return confirm('{{'A locked gallery is only visible to administrators'|trans}}');">{{'Lock gallery'|trans}}</a>
-			</li>
-		{% else %}
-			<li>
-				<a href="{{U_MAINT_UNLOCK_GALLERY}}">{{'Unlock gallery'|trans}}</a>
-			</li>
-		{% endif %}
-	</ul>
-
-	{% if advanced_features is defined  %}
-		<ul>
-			{% for feature in advanced_features %}
-				<li>
-					<a href="{{feature.URL}}">{{feature.CAPTION}}</a>
-				</li>
-			{% endfor %}
-		</ul>
-	{% endif %}
-
-	<ul>
 		<li>
-		    <a href="{{U_MAINT_ALBUMS}}">{{'Update albums informations'|trans}}</a>
-		</li>
-		<li>
-		    <a href="{{U_MAINT_ALBUMS_VIRTUALIZE}}">{{'Virtualize all albums'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_IMAGES}}">{{'Update photos information'|trans}}</a>
+			{% if gallery_locked %}
+				{{ _self.action('admin_maintenance_unlock_gallery', 'Unlock gallery') }}
+			{% else %}
+				{{ _self.action('admin_maintenance_lock_gallery', 'Lock gallery', 'A locked gallery is only visible to administrators') }}
+			{% endif %}
 		</li>
 	</ul>
 
 	<ul>
-		<li>
-			<a href="{{U_MAINT_CONFIGURATION}}">{{'Fix database configuration'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_DATABASE}}">{{'Repair and optimize database'|trans}}</a>
-		</li>
+		<li>{{ _self.action('admin_maintenance_albums', 'Update albums informations') }}</li>
+		<li>{{ _self.action('admin_maintenance_albums_virtualize', 'Virtualize all albums') }}</li>
+		<li>{{ _self.action('admin_maintenance_images', 'Update photos information') }}</li>
 	</ul>
 
 	<ul>
-		<li>
-			<a href="{{U_MAINT_OBSOLETE}}">{{'Remove obsolete files from old releases'|trans}}</a>
-		</li>
-		<li>
-			<a data-action="appCache" href="{{U_MAINT_APP_CACHE}}">{{'Purge application cache'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_USER_CACHE}}">{{'Purge user cache'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_ORPHAN_TAGS}}">{{'Delete orphan tags'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_HISTORY_DETAIL}}" onclick="return confirm('{{'Purge history detail'|trans}}');">{{'Purge history detail'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_HISTORY_SUMMARY}}" onclick="return confirm('{{'Purge history summary'|trans}}');">{{'Purge history summary'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_FEEDS}}">{{'Purge never used notification feeds'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_SEARCH}}" onclick="return confirm('{{'Purge search history'|trans}}');">{{'Purge search history'|trans}}</a>
-		</li>
+		<li>{{ _self.action('admin_maintenance_configuration', 'Fix database configuration') }}</li>
+		<li>{{ _self.action('admin_maintenance_database', 'Repair and optimize database') }}</li>
+	</ul>
+
+	<ul>
+		<li>{{ _self.action('admin_maintenance_obsolete_files', 'Remove obsolete files from old releases') }}</li>
+		<li>{{ _self.action('admin_maintenance_app_cache', 'Purge application cache') }}</li>
+		<li>{{ _self.action('admin_maintenance_user_cache', 'Purge user cache') }}</li>
+		<li>{{ _self.action('admin_maintenance_orphan_tags', 'Delete orphan tags') }}</li>
+		<li>{{ _self.action('admin_maintenance_history_detail', 'Purge history detail', 'Purge history detail') }}</li>
+		<li>{{ _self.action('admin_maintenance_history_summary', 'Purge history summary', 'Purge history summary') }}</li>
+		<li>{{ _self.action('admin_maintenance_feeds', 'Purge never used notification feeds') }}</li>
+		<li>{{ _self.action('admin_maintenance_search', 'Purge search history', 'Purge search history') }}</li>
 		<li>{{'Delete multiple size images'|trans}}:
-			{% for name, url in purge_derivatives %}
-				{% if not loop.first %},
-				{% endif %}
-				<a href="{{url}}" {% if loop.first %} onclick="return confirm('{{'Are you sure?'|trans}}');" {% endif %}>{{name}}</a>
-			{% endfor %}
+			{% for type in derivative_types %}
+				{%- if not loop.first %}, {% endif -%}
+				{{ _self.action('admin_maintenance_derivatives', type, loop.first ? 'Are you sure?' : null, {type: type}) }}
+			{%- endfor %}
 		</li>
 	</ul>
 {% endblock %}

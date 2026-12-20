@@ -34,6 +34,9 @@
     "composer/xdebug-handler": {
         "version": "3.0.3"
     },
+    "dama/doctrine-test-bundle": {
+        "version": "v8.8.0"
+    },
     "doctrine/annotations": {
         "version": "1.13",
         "recipe": {

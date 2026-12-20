@@ -13,6 +13,7 @@ namespace App\Tests\Update;
 
 use App\Update\ArchiveExtractor;
 use App\Update\CoreUpdater;
+use App\Update\ObsoleteFileRemover;
 use App\Update\UpdateCheckCache;
 use App\Update\UpdateException;
 use Override;
@@ -204,6 +205,7 @@ class CoreUpdaterTest extends TestCase
             new MockHttpClient($responses),
             new UpdateCheckCache(new TagAwareAdapter(new ArrayAdapter())),
             new ArchiveExtractor(false),
+            new ObsoleteFileRemover($this->projectDir),
             self::UPDATE_URL,
             $coreVersion,
             $this->projectDir,

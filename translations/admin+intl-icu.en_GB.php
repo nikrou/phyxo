@@ -836,6 +836,8 @@ return [
     'Application cache has been clear.' => 'Application cache has been clear.',
     'All old files ({count}) have been removed.' => 'All old files ({count}) have been removed.',
     'Some files ({count}) could have not be removed.' => 'Some files ({count}) could have not be removed.',
+    'No obsolete file to remove.' => 'No obsolete file to remove.',
+    'The application cache cannot be cleared.' => 'The application cache cannot be cleared.',
     'Albums automatically sorted' => 'Albums automatically sorted',
     'Select at least one album' => 'Select at least one album',
     'Album updated successfully' => 'Album updated successfully',

@@ -678,6 +678,46 @@
                 },
                 "additionalProperties": false
             },
+            "dama_doctrine_test": {
+                "$ref": "#/$defs/types/object_null_or_true",
+                "properties": {
+                    "enable_static_connection": {
+                        "$ref": "#/$defs/types/variable",
+                        "default": true
+                    },
+                    "enable_static_meta_data_cache": {
+                        "$ref": "#/$defs/types/boolean",
+                        "default": true
+                    },
+                    "enable_static_query_cache": {
+                        "$ref": "#/$defs/types/boolean",
+                        "default": true
+                    },
+                    "connection_keys": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/types/array_null_or_true",
+                                "items": {
+                                    "$ref": "#/$defs/types/variable"
+                                }
+                            },
+                            {
+                                "$ref": "#/$defs/types/object_null_or_true",
+                                "additionalProperties": {
+                                    "$ref": "#/$defs/types/variable"
+                                }
+                            }
+                        ]
+                    }
+                },
+                "additionalProperties": false,
+                "default": {
+                    "enable_static_connection": true,
+                    "enable_static_meta_data_cache": true,
+                    "enable_static_query_cache": true,
+                    "connection_keys": []
+                }
+            },
             "debug": {
                 "$ref": "#/$defs/types/object_null_or_true",
                 "properties": {
@@ -11870,6 +11910,9 @@
                 },
                 "cache": {
                     "$ref": "#/$defs/nodes/cache"
+                },
+                "dama_doctrine_test": {
+                    "$ref": "#/$defs/nodes/dama_doctrine_test"
                 },
                 "doctrine": {
                     "$ref": "#/$defs/nodes/doctrine"

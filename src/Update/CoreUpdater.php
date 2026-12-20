@@ -29,7 +29,6 @@ use Throwable;
 class CoreUpdater
 {
     private const string ARCHIVE_ROOT = 'phyxo/';
-    private const string OBSOLETE_LIST = 'install/obsolete.list';
 
     private readonly Filesystem $fs;
 
@@ -40,6 +39,7 @@ class CoreUpdater
         private readonly HttpClientInterface $httpClient,
         private readonly UpdateCheckCache $cache,
         private readonly ArchiveExtractor $extractor,
+        private readonly ObsoleteFileRemover $obsoleteFileRemover,
         #[Autowire('%update_url%')]
         private readonly string $updateUrl,
         #[Autowire('%core_version%')]
@@ -172,7 +172,7 @@ class CoreUpdater
         }
 
         $this->resetOpcache();
-        $this->removeObsoleteFiles();
+        $this->obsoleteFileRemover->remove();
         $this->cache->invalidate();
         $this->removeOtherCaches();
         $this->fs->remove($this->updateModeFile);
@@ -256,21 +256,6 @@ class CoreUpdater
         }
 
         return is_writable($path);
-    }
-
-    private function removeObsoleteFiles(): void
-    {
-        $list = $this->projectDir . '/' . self::OBSOLETE_LIST;
-        if (!is_readable($list)) {
-            return;
-        }
-
-        foreach (file($list, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $path) {
-            $path = trim($path);
-            if (ArchiveExtractor::isSafePath($path)) {
-                $this->fs->remove($this->projectDir . '/' . $path);
-            }
-        }
     }
 
     /**
