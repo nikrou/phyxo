@@ -277,11 +277,30 @@ class AdminUsersController extends AbstractController
             return new Response('User not found ', Response::HTTP_NOT_FOUND);
         }
 
+        // only webmasters manage administrators and webmasters
+        $privileged = [UserStatusType::ADMIN, UserStatusType::WEBMASTER];
+        $isSelf = $user->getId() === $appUserService->getUser()?->getId();
+        $previousStatus = $user->getUserInfos()->getStatus();
+        if (!$isSelf && in_array($previousStatus, $privileged, true)) {
+            $this->denyAccessUnlessGranted('ROLE_WEBMASTER');
+        }
+
         /** @var Form $form */
         $form = $this->createForm(UserProfileType::class, $user, [UserProfileType::IN_ADMIN_OPTION => true]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $status = $user->getUserInfos()->getStatus();
+            if ($status !== $previousStatus) {
+                if ($isSelf) {
+                    throw $this->createAccessDeniedException('Users cannot change their own status.');
+                }
+
+                if (in_array($status, $privileged, true) || $previousStatus === UserStatusType::GUEST || $status === UserStatusType::GUEST) {
+                    $this->denyAccessUnlessGranted('ROLE_WEBMASTER');
+                }
+            }
+
             $user = $form->getData();
             $clickedButton = $form->getClickedButton();
             if ($clickedButton instanceof FormInterface && $clickedButton->getName() === 'resetToDefault') {

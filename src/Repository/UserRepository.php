@@ -73,7 +73,7 @@ class UserRepository extends ServiceEntityRepository
         $qb->setParameter('mail_address', $mail_address);
         $qb->setParameter('id', $user_id);
 
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
     public function isUsernameExistsExceptUser(string $username, int $user_id): bool
@@ -85,7 +85,7 @@ class UserRepository extends ServiceEntityRepository
         $qb->setParameter('username', $username);
         $qb->setParameter('id', $user_id);
 
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
     public function isUserExists(string $value, string $field = 'username'): bool
@@ -95,7 +95,7 @@ class UserRepository extends ServiceEntityRepository
         $qb->where('u.' . $field . ' = :value');
         $qb->setParameter('value', $value);
 
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
     public function findUserByUsernameOrEmail(string $value): ?User
@@ -130,7 +130,7 @@ class UserRepository extends ServiceEntityRepository
         $qb->leftJoin('u.user_access', 'ua');
 
         if ($album_ids !== []) {
-            $qb->where($qb->expr()->in('ua.cat_id', $album_ids));
+            $qb->where($qb->expr()->in('ua.id', $album_ids));
         }
 
         return $qb->getQuery()->getResult();

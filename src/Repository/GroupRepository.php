@@ -150,7 +150,7 @@ class GroupRepository extends ServiceEntityRepository
         $qb->leftJoin('g.group_access', 'ga');
 
         if ($album_ids !== []) {
-            $qb->where($qb->expr()->in('ga.cat_id', $album_ids));
+            $qb->where($qb->expr()->in('ga.id', $album_ids));
         }
 
         return $qb->getQuery()->getResult();

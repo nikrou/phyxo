@@ -103,6 +103,21 @@ class HistoryRepository extends ServiceEntityRepository
     }
 
     /**
+     * Moves the visits of a user to another one.
+     */
+    public function reassignUser(int $fromUserId, User $to): void
+    {
+        $qb = $this->createQueryBuilder('h');
+        $qb->update();
+        $qb->set('h.user', ':to');
+        $qb->where('h.user = :from');
+        $qb->setParameter('to', $to);
+        $qb->setParameter('from', $fromUserId);
+
+        $qb->getQuery()->execute();
+    }
+
+    /**
      * Returns, for each user, the id of their most recent history entry.
      *
      * @param int[] $user_ids
