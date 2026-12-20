@@ -38,6 +38,7 @@ type Labels = Record<
   | 'code'
   | 'result'
   | 'deprecated'
+  | 'admin'
   | 'missingParameter'
   | 'invalidJson'
   | 'loadError',
@@ -62,6 +63,10 @@ function element<K extends keyof HTMLElementTagNameMap>(
 
 function methodBadge(method: string): HTMLElement {
   return element('span', { class: `badge api-method api-method-${method}` }, method.toUpperCase())
+}
+
+function adminBadge(label: string): HTMLElement {
+  return element('span', { class: 'badge text-bg-danger api-admin' }, label)
 }
 
 function sortedContentTypes(requestBody: RequestBody, method: string): string[] {
@@ -96,9 +101,13 @@ class ApiExplorer {
       return
     }
 
-    const byTag = Map.groupBy(this.operations, (operation) => operation.tag)
-    for (const [tag, operations] of byTag) {
-      const group = element('div', { class: 'list-group list-group-flush mb-3', 'data-tag': tag })
+    const byGroup = Map.groupBy(this.operations, (operation) => `${operation.group}${operation.admin ? ' admin' : ''}`)
+    for (const [key, operations] of byGroup) {
+      const first = operations[0]
+      if (first === undefined) {
+        continue
+      }
+      const group = element('div', { class: 'list-group list-group-flush mb-3', 'data-tag': key })
       for (const operation of operations) {
         group.append(
           element(
@@ -107,7 +116,7 @@ class ApiExplorer {
               href: `#${encodeURIComponent(operation.id)}`,
               class: 'list-group-item list-group-item-action api-operation-link',
               'data-operation': operation.id,
-              'data-search': `${tag} ${operation.method} ${operation.path} ${operation.operation.summary ?? ''}`.toLowerCase(),
+              'data-search': `${key} ${operation.method} ${operation.path} ${operation.operation.summary ?? ''}`.toLowerCase(),
             },
             methodBadge(operation.method),
             ' ',
@@ -115,7 +124,11 @@ class ApiExplorer {
           )
         )
       }
-      navigation.append(element('h6', { class: 'api-tag', 'data-tag': tag }, tag), group)
+      const title = element('h6', { class: 'api-tag', 'data-tag': key }, first.group)
+      if (first.admin) {
+        title.append(' ', adminBadge(this.labels.admin))
+      }
+      navigation.append(title, group)
     }
   }
 
@@ -163,6 +176,9 @@ class ApiExplorer {
     const nodes: Node[] = []
 
     const title = element('h3', { class: 'api-operation-title' }, methodBadge(method), ' ', element('code', {}, path))
+    if (apiOperation.admin) {
+      title.append(' ', adminBadge(this.labels.admin))
+    }
     if (operation.deprecated === true) {
       title.append(' ', element('span', { class: 'badge text-bg-warning' }, this.labels.deprecated))
     }

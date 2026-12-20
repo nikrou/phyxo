@@ -86,7 +86,8 @@ export interface ApiOperation {
   id: string
   method: HttpMethod
   path: string
-  tag: string
+  group: string
+  admin: boolean
   operation: Operation
   parameters: Parameter[]
   requestBody: RequestBody | null
@@ -123,6 +124,12 @@ function followReference(document: OpenApiDocument, ref: string): unknown {
   return node
 }
 
+const ADMIN_TAG = /^Admin(?=[A-Z])/
+
+function isAdminPath(path: string): boolean {
+  return /^\/api\/admin(\/|$)/.test(path)
+}
+
 export function listOperations(document: OpenApiDocument): ApiOperation[] {
   const operations: ApiOperation[] = []
   for (const [path, pathItem] of Object.entries(document.paths)) {
@@ -141,11 +148,13 @@ export function listOperations(document: OpenApiDocument): ApiOperation[] {
         }
       }
 
+      const tag = operation.tags?.[0] ?? ''
       operations.push({
         id: operation.operationId ?? `${method}-${path}`,
         method,
         path,
-        tag: operation.tags?.[0] ?? '',
+        group: tag.replace(ADMIN_TAG, ''),
+        admin: ADMIN_TAG.test(tag) || isAdminPath(path),
         operation,
         parameters: [...parameters.values()],
         requestBody: operation.requestBody === undefined ? null : resolve(document, operation.requestBody),
@@ -153,7 +162,13 @@ export function listOperations(document: OpenApiDocument): ApiOperation[] {
     }
   }
 
-  return operations.sort((a, b) => a.tag.localeCompare(b.tag) || a.path.localeCompare(b.path) || HTTP_METHODS.indexOf(a.method) - HTTP_METHODS.indexOf(b.method))
+  return operations.sort(
+    (a, b) =>
+      a.group.localeCompare(b.group) ||
+      Number(a.admin) - Number(b.admin) ||
+      a.path.localeCompare(b.path) ||
+      HTTP_METHODS.indexOf(a.method) - HTTP_METHODS.indexOf(b.method)
+  )
 }
 
 export function describeType(document: OpenApiDocument, schema: Schema | Reference | undefined): string {

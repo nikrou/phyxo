@@ -917,6 +917,7 @@ return [
     'Code' => 'Code',
     'Result' => 'Résultat',
     'Deprecated' => 'Obsolète',
+    'api_admin' => 'admin',
     'The parameter {name} is required.' => 'Le paramètre {name} est obligatoire.',
     'The request body is not valid JSON.' => 'Le corps de la requête n\'est pas du JSON valide.',
     'The description of the API cannot be loaded.' => 'La description de l\'API ne peut pas être chargée.',

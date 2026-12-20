@@ -35,6 +35,12 @@ function document(servers?: { url: string }[]): OpenApiDocument {
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         },
       },
+      '/api/admin/images/{id}': {
+        patch: { operationId: 'api_adminimages_id_patch', tags: ['AdminImage'] },
+      },
+      '/api/admin/derivatives/missing': {
+        get: { operationId: 'api_admin_derivatives_missing', tags: ['Derivative'] },
+      },
       '/api/me/tokens': {
         post: {
           operationId: 'api_metokens_post',
@@ -117,12 +123,30 @@ describe('exampleOf', () => {
 })
 
 describe('listOperations', () => {
-  it('sorts the operations by tag, then by path', () => {
+  it('sorts the operations by group, public ones first, then by path', () => {
     expect(listOperations(document()).map((apiOperation) => apiOperation.id)).toEqual([
       'api_metokens_post',
       'api_metokens_id_delete',
+      'api_admin_derivatives_missing',
       'api_images_get_collection',
+      'api_adminimages_id_patch',
       'api_me_get',
     ])
+  })
+
+  it('groups admin operations with the public ones of the same resource', () => {
+    expect(operation(document(), 'api_adminimages_id_patch')).toMatchObject({ group: 'Image', admin: true })
+    expect(operation(document(), 'api_images_get_collection')).toMatchObject({ group: 'Image', admin: false })
+  })
+
+  it('marks the operations under /api/admin as admin whatever their tag', () => {
+    expect(operation(document(), 'api_admin_derivatives_missing')).toMatchObject({ group: 'Derivative', admin: true })
+  })
+
+  it('keeps a tag that only starts with the word Admin', () => {
+    const apiDocument = document()
+    apiDocument.paths['/api/administrators'] = { get: { operationId: 'api_administrators_get', tags: ['Administrators'] } }
+
+    expect(operation(apiDocument, 'api_administrators_get')).toMatchObject({ group: 'Administrators', admin: false })
   })
 })

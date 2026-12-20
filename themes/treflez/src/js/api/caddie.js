@@ -9,7 +9,7 @@
  */
 
 export async function addImagesToCaddie(rootUrl, imageIds) {
-  const response = await fetch(`${rootUrl}api/caddie/images`, {
+  const response = await fetch(`${rootUrl}api/admin/caddie/images`, {
     method: 'POST',
     mode: 'same-origin',
     credentials: 'same-origin',

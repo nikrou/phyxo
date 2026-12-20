@@ -24,7 +24,7 @@ describe('addImagesToCaddie', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1)
     const [url, options] = fetch.mock.calls[0]
-    expect(url).toBe('/phyxo/api/caddie/images')
+    expect(url).toBe('/phyxo/api/admin/caddie/images')
     expect(options.method).toBe('POST')
     expect(options.credentials).toBe('same-origin')
     expect(options.headers['Content-Type']).toBe('application/json')

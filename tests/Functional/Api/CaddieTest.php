@@ -26,7 +26,7 @@ class CaddieTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($admin);
 
-        $client->request('POST', '/api/caddie/images', ['json' => ['imageIds' => [$images[0]->getId(), $images[1]->getId()]]]);
+        $client->request('POST', '/api/admin/caddie/images', ['json' => ['imageIds' => [$images[0]->getId(), $images[1]->getId()]]]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
@@ -42,7 +42,7 @@ class CaddieTest extends ApiTestCase
         [, $plainToken] = $this->createApiToken($this->createUser('admin', UserStatusType::ADMIN));
         $image = ImageFactory::createOne();
 
-        static::createClient()->request('POST', '/api/caddie/images', ['auth_bearer' => $plainToken, 'json' => ['imageIds' => [$image->getId()]]]);
+        static::createClient()->request('POST', '/api/admin/caddie/images', ['auth_bearer' => $plainToken, 'json' => ['imageIds' => [$image->getId()]]]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
@@ -53,7 +53,7 @@ class CaddieTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($this->createUser());
 
-        $client->request('POST', '/api/caddie/images', ['json' => ['imageIds' => [$image->getId()]]]);
+        $client->request('POST', '/api/admin/caddie/images', ['json' => ['imageIds' => [$image->getId()]]]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
@@ -63,7 +63,7 @@ class CaddieTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($this->createUser('admin', UserStatusType::ADMIN));
 
-        $client->request('POST', '/api/caddie/images', ['json' => ['imageIds' => ['abc', -1]]]);
+        $client->request('POST', '/api/admin/caddie/images', ['json' => ['imageIds' => ['abc', -1]]]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
     }

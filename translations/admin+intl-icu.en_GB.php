@@ -906,6 +906,7 @@ return [
     'Code' => 'Code',
     'Result' => 'Result',
     'Deprecated' => 'Deprecated',
+    'api_admin' => 'admin',
     'The parameter {name} is required.' => 'The parameter {name} is required.',
     'The request body is not valid JSON.' => 'The request body is not valid JSON.',
     'The description of the API cannot be loaded.' => 'The description of the API cannot be loaded.',

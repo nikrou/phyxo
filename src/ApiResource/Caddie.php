@@ -21,7 +21,7 @@ use App\State\Caddie\AddImagesToCaddieProcessor;
     description: 'The caddie (batch manager selection) of the authenticated administrator.',
     operations: [
         new Post(
-            uriTemplate: '/caddie/images',
+            uriTemplate: '/admin/caddie/images',
             status: 204,
             description: 'Adds images to the caddie of the authenticated user.',
             input: AddImagesToCaddieInput::class,
