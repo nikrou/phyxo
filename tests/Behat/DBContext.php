@@ -269,21 +269,28 @@ class DBContext implements Context
     #[BeforeScenario]
     public function prepareDB(BeforeScenarioScope $scope): void
     {
-        $this->executeSqlFile($this->sqlInitFile, $this->prefix, 'phyxo_');
-        $this->executeSqlFile($this->sqlConfigFile, $this->prefix, 'phyxo_');
-        $this->forgetEntities();
-        $this->createGuest();
+        $this->resetDatabase($this->sqlInitFile);
         $this->cleanUploadAndMediaDirectories();
     }
 
     #[AfterScenario]
     public function cleanDB(AfterScenarioScope $scope): void
     {
-        $this->executeSqlFile($this->sqlCleanupFile, $this->prefix, 'phyxo_');
-        $this->executeSqlFile($this->sqlConfigFile, $this->prefix, 'phyxo_');
-        $this->forgetEntities();
-        $this->createGuest();
+        $this->resetDatabase($this->sqlCleanupFile);
         $this->cleanUploadAndMediaDirectories();
+    }
+
+    /**
+     * In one transaction: otherwise each of the hundreds of queries is a commit of its own, for each scenario.
+     */
+    protected function resetDatabase(string $emptyingSqlFile): void
+    {
+        $this->connection->transactional(function () use ($emptyingSqlFile): void {
+            $this->executeSqlFile($emptyingSqlFile);
+            $this->executeSqlFile($this->sqlConfigFile);
+            $this->forgetEntities();
+            $this->createGuest();
+        });
     }
 
     /**
@@ -440,10 +447,9 @@ class DBContext implements Context
     }
 
     /**
-     * Returns queries from an SQL file.
-     * Before executing a query, $replaced is... replaced by $replacing.
+     * The SQL files name the tables with the default prefix "phyxo_".
      */
-    protected function executeSqlFile(string $filepath, string $replaced, string $replacing): void
+    protected function executeSqlFile(string $filepath): void
     {
         $sql_lines = file($filepath);
         if ($sql_lines === false) {
@@ -461,7 +467,7 @@ class DBContext implements Context
             // if we reached the end of query, we execute it and reinitialize the variable "query"
             if (preg_match('/;$/', $sql_line)) {
                 $query = trim($query);
-                $query = str_replace($replaced, $replacing, $query);
+                $query = str_replace('phyxo_', $this->prefix, $query);
 
                 $this->connection->executeQuery($query);
                 $query = '';

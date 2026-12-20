@@ -27,6 +27,15 @@ security:
       pattern: ^/admin/install
       security: false
 
+    # REST API calls carrying an "Authorization: Bearer <token>" header (personal API tokens).
+    # API calls without that header fall through to the main firewall and use the session.
+    api_token:
+      request_matcher: App\Security\ApiBearerRequestMatcher
+      stateless: true
+      provider: app_user_provider
+      access_token:
+        token_handler: App\Security\ApiAccessTokenHandler
+
     main:
       switch_user: []
       lazy: true
@@ -49,6 +58,8 @@ security:
   # Note: Only the *first* access control that matches will be used
   access_control:
     - { path: ^/admin, roles: [ROLE_ADMIN] }
+    # also enforced on each resource: this rule is a safety net
+    - { path: ^/api/admin, roles: [ROLE_ADMIN] }
     - {
         path: ^/(identification|register|password|password/.+)$,
         roles: PUBLIC_ACCESS,

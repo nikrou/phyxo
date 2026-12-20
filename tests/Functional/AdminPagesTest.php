@@ -70,6 +70,31 @@ class AdminPagesTest extends WebTestCase
         }
     }
 
+    public function testApiPageDescribesTheRestApi(): void
+    {
+        $client = $this->createWebmasterClient();
+
+        $crawler = $client->request('GET', '/admin/api');
+        $this->assertResponseIsSuccessful();
+        $openapiUrl = $crawler->filter('#api-explorer')->attr('data-openapi-url');
+        $this->assertSame('/api/docs.jsonopenapi', $openapiUrl);
+
+        $client->request('GET', $openapiUrl, server: ['HTTP_ACCEPT' => 'application/vnd.openapi+json']);
+        $this->assertResponseIsSuccessful();
+        $description = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertIsArray($description);
+        $this->assertArrayHasKey('/api/me', $description['paths']);
+    }
+
+    public function testApiPlatformDocumentationPageIsDisabled(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/api/docs', server: ['HTTP_ACCEPT' => 'text/html']);
+
+        $this->assertStringNotContainsString('swagger', strtolower((string) $client->getResponse()->getContent()));
+    }
+
     /**
      * @return iterable<string, array{bool}>
      */

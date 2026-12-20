@@ -42,6 +42,10 @@ module.exports = {
     api: PATHS.api,
   },
 
+  resolve: {
+    extensions: ['.ts', '.js'],
+  },
+
   output: {
     filename: path.join('js', IS_DEV ? '[name].js' : '[name]-[fullhash].js'),
     path: PATHS.target,
@@ -52,12 +56,15 @@ module.exports = {
   module: {
     rules: [
       {
-        test: /\.js$/,
+        test: /\.[jt]s$/,
         exclude: /node_modules/,
         use: {
           options: {
             cacheDirectory: true,
-            presets: [['@babel/preset-env', { modules: false }]],
+            presets: [
+              ['@babel/preset-env', { modules: false }],
+              '@babel/preset-typescript',
+            ],
           },
           loader: 'babel-loader',
         },

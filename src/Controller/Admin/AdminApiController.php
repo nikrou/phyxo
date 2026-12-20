@@ -12,23 +12,21 @@
 namespace App\Controller\Admin;
 
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 class AdminApiController extends AbstractController
 {
     #[Route('/admin/api', name: 'api')]
-    public function index(CsrfTokenManagerInterface $csrfTokenManager): Response
+    public function index(Request $request): Response
     {
-        $tpl_params = [];
-
-        $tpl_params['ws'] = $this->generateUrl('ws');
-        $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
-        $tpl_params['U_PAGE'] = $this->generateUrl('api');
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('api');
-        $tpl_params['PAGE_TITLE'] = 'API';
-
-        return $this->render('api.html.twig', $tpl_params);
+        return $this->render('api.html.twig', [
+            'openapi_url' => $this->generateUrl('api_doc', ['_format' => 'jsonopenapi']),
+            'api_url' => $request->getSchemeAndHttpHost() . $request->getBasePath() . '/api',
+            'U_PAGE' => $this->generateUrl('api'),
+            'ACTIVE_MENU' => $this->generateUrl('api'),
+            'PAGE_TITLE' => 'API',
+        ]);
     }
 }

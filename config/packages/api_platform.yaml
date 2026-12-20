@@ -3,6 +3,8 @@ api_platform:
   version: 1.0.0
   use_symfony_listeners: true
   show_webby: false
+  # the documentation is shown in the admin (/admin/api), from the OpenAPI description
+  enable_swagger_ui: false
   enable_re_doc: false
 
   formats:
@@ -12,9 +14,18 @@ api_platform:
   docs_formats:
     jsonld: ['application/ld+json']
     jsonopenapi: ['application/vnd.openapi+json']
-    html: ['text/html']
+
+  swagger:
+    http_auth:
+      # personal tokens, see phyxo:api-token:create or POST /api/me/tokens
+      Bearer:
+        scheme: bearer
+        bearerFormat: phyxo_<token>
 
   defaults:
+    # a stable schema for clients: null values are output instead of being omitted
+    normalization_context:
+      skip_null_values: false
     stateless: false
     cache_headers:
       vary: ['Content-Type', 'Authorization', 'Origin']

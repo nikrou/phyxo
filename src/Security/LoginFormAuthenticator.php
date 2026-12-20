@@ -12,6 +12,7 @@
 namespace App\Security;
 
 use Override;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,6 +44,15 @@ class LoginFormAuthenticator extends AbstractLoginFormAuthenticator
     #[Override]
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
+        // API clients cannot follow a redirection to the login form
+        if ($request->getPathInfo() === '/api' || str_starts_with($request->getPathInfo(), '/api/')) {
+            return new JsonResponse(
+                ['title' => 'An error occurred', 'detail' => 'Full authentication is required to access this resource.', 'status' => Response::HTTP_UNAUTHORIZED],
+                Response::HTTP_UNAUTHORIZED,
+                ['Content-Type' => 'application/problem+json', 'WWW-Authenticate' => 'Bearer']
+            );
+        }
+
         if ($authException instanceof AuthenticationException) {
             $request->getSession()->set('_redirect', true);
         }

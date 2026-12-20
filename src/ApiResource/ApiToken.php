@@ -1,0 +1,80 @@
+<?php
+/*
+ * This file is part of Phyxo package
+ *
+ * Copyright(c) Nicolas Roudaire  https://www.phyxo.net/
+ * Licensed under the GPL version 2.0 license.
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+namespace App\ApiResource;
+
+use ApiPlatform\Metadata\ApiProperty;
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
+use App\ApiResource\Input\CreateApiTokenInput;
+use App\Entity\ApiToken as ApiTokenEntity;
+use App\State\ApiToken\ApiTokenProvider;
+use App\State\ApiToken\CreateApiTokenProcessor;
+use App\State\ApiToken\RevokeApiTokenProcessor;
+use DateTimeImmutable;
+
+#[ApiResource(
+    shortName: 'ApiToken',
+    operations: [
+        new GetCollection(
+            uriTemplate: '/me/tokens',
+            description: 'Lists the API tokens of the authenticated user.',
+            paginationEnabled: false,
+        ),
+        new Get(
+            uriTemplate: '/me/tokens/{id}',
+            requirements: ['id' => '\d+'],
+        ),
+        new Post(
+            uriTemplate: '/me/tokens',
+            description: 'Creates an API token. The token value is only returned in this response. Requires a session: an API token cannot create other tokens.',
+            input: CreateApiTokenInput::class,
+            processor: CreateApiTokenProcessor::class,
+        ),
+        new Delete(
+            uriTemplate: '/me/tokens/{id}',
+            requirements: ['id' => '\d+'],
+            description: 'Revokes an API token.',
+            processor: RevokeApiTokenProcessor::class,
+        ),
+    ],
+    security: "is_granted('IS_AUTHENTICATED')",
+    provider: ApiTokenProvider::class,
+)]
+final class ApiToken
+{
+    public function __construct(
+        #[ApiProperty(identifier: true)]
+        public int $id,
+        public string $name,
+        public DateTimeImmutable $createdAt,
+        public ?DateTimeImmutable $expiresAt = null,
+        public ?DateTimeImmutable $lastUsedAt = null,
+        #[ApiProperty(description: 'Plain token value, only returned when the token is created.')]
+        public ?string $token = null,
+    ) {
+    }
+
+    public static function fromEntity(ApiTokenEntity $apiToken, ?string $plainToken = null): self
+    {
+        return new self(
+            (int) $apiToken->getId(),
+            $apiToken->getName(),
+            $apiToken->getCreatedAt(),
+            $apiToken->getExpiresAt(),
+            $apiToken->getLastUsedAt(),
+            $plainToken,
+        );
+    }
+}

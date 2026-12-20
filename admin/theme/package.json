@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "NODE_ENV=dev webpack serve --mode=development --history-api-fallback --progress",
-    "build": "NODE_ENV=production webpack --mode=production --progress"
+    "build": "NODE_ENV=production webpack --mode=production --progress",
+    "typecheck": "tsc --noEmit"
   },
   "author": "Nicolas Roudaire <nikrou77@gmail.com>",
   "license": "GPL-2.0",
@@ -44,9 +45,11 @@
     "webpack-dev-server": "~6.4.1"
   },
   "devDependencies": {
+    "@babel/preset-typescript": "~8.1.8",
     "prettier": "~3.10.3",
     "pretty-quick": "~4.2.2",
-    "sass-loader": "~17.2.0"
+    "sass-loader": "~17.2.0",
+    "typescript": "~7.1.2"
   },
   "prettier": {
     "singleQuote": true,

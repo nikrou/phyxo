@@ -1,58 +1,63 @@
-@import '~normalize.css/normalize.css';
+.api-operations {
+  max-height: calc(100vh - 12rem);
+  overflow-y: auto;
+}
 
-section.api {
+.api-tag {
+  margin-top: 0.5rem;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+.api-operation-link {
   display: flex;
-  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
 
-  #methods {
-    flex-basis: 20em;
-    gap: 1em;
+  code {
+    word-break: break-all;
   }
 
-  #methodsList {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  #methodParams {
-    table caption {
-      p {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  #main {
-    flex-grow: 1;
-    padding: 1em;
-  }
-
-  pre {
-    border: 1px outset gray;
-    padding: 1em;
-    width: 100%;
-  }
-
-  #results pre {
-    min-height: 200px;
+  &.active code {
+    color: inherit;
   }
 }
 
-#errorWrapper {
-  color: #f42c00;
-  font-weight: normal;
-  background: #eaeaea;
+.api-method {
+  min-width: 4.5em;
+  font-family: var(--bs-font-monospace);
 }
 
-#iframeWrapper {
-  width: 100%;
-  height: auto;
-  overflow: hidden;
+.api-method-get {
+  background-color: var(--bs-primary);
+}
 
-  iframe {
-    width: 100%;
-    height: 100%;
-    background: #fff;
-  }
+.api-method-post {
+  background-color: var(--bs-success);
+}
+
+.api-method-put,
+.api-method-patch {
+  background-color: var(--bs-warning);
+  color: var(--bs-dark);
+}
+
+.api-method-delete {
+  background-color: var(--bs-danger);
+}
+
+.api-operation-title code {
+  font-size: 1.25rem;
+}
+
+.api-request,
+.api-response {
+  padding: 1rem;
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background-color: var(--bs-tertiary-bg);
+}
+
+.api-response {
+  max-height: 30rem;
 }
