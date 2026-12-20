@@ -9,6 +9,6 @@
  * file that was distributed with this source code.
  */
 
-foreach (glob(dirname(__DIR__).'/var/cache/prod/*.preload.php') ?: [] as $file) {
+foreach (glob(dirname(__DIR__).'/var/cache/prod/*/main/*.preload.php') ?: [] as $file) {
     require $file;
 }

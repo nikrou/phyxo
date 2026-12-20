@@ -1,4 +1,8 @@
 # yaml-language-server: $schema=../schema.json
+parameters:
+  # The installer does not write MAILER_DSN: without this default, every page that needs the mailer fails in production.
+  env(MAILER_DSN): 'native://default'
+
 mailer:
   dsn: '%env(MAILER_DSN)%'
 

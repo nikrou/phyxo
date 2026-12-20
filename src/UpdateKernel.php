@@ -20,6 +20,6 @@ class UpdateKernel extends Kernel
     #[Override]
     public function getCacheDir(): string
     {
-        return $this->getProjectDir() . '/var/cache/' . $this->environment . '/update/';
+        return $this->getReleaseCacheDir() . '/update/';
     }
 }

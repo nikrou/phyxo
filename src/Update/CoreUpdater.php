@@ -22,8 +22,9 @@ use Throwable;
  * archive, is optional. Phyxo 5.0 reads the same list and archives (one directory "phyxo"): their format must be kept.
  *
  * The update runs while the site is in update mode (file .update.mode, see public/index.php): the kernel then uses its
- * own cache directory, so that the cache of the normal kernel can be removed once the files are replaced. The
- * migrations are applied by the first request after the update (SchemaUpgradeSubscriber).
+ * own cache directory. Each release has its own cache directories (see Kernel::getReleaseCacheDir()): those of the
+ * other releases, the one just replaced included, are removed once the files are replaced. The migrations are applied
+ * by the first request after the update (SchemaUpgradeSubscriber).
  */
 class CoreUpdater
 {
@@ -47,8 +48,6 @@ class CoreUpdater
         private readonly string $projectDir,
         #[Autowire('%kernel.cache_dir%')]
         private readonly string $cacheDir,
-        #[Autowire('%kernel.environment%')]
-        private readonly string $environment,
         #[Autowire('%update_mode%')]
         private readonly string $updateModeFile,
     ) {
@@ -172,10 +171,22 @@ class CoreUpdater
             $this->fs->remove($archive);
         }
 
+        $this->resetOpcache();
         $this->removeObsoleteFiles();
         $this->cache->invalidate();
-        $this->fs->remove($this->getMainCacheDir());
+        $this->removeOtherCaches();
         $this->fs->remove($this->updateModeFile);
+    }
+
+    /**
+     * Otherwise, for opcache.revalidate_freq seconds (2 by default), the next requests run the scripts compiled before
+     * the files were replaced, mixed with the new ones: the redirection following the update falls in that window.
+     */
+    private function resetOpcache(): void
+    {
+        if (function_exists('opcache_reset') && in_array(ini_get('opcache.restrict_api'), ['', false], true)) {
+            opcache_reset();
+        }
     }
 
     private function download(CoreVersion $version): string
@@ -262,14 +273,29 @@ class CoreUpdater
         }
     }
 
-    private function getMainCacheDir(): string
+    /**
+     * Everything but the cache directory of this request: the cache of the release just replaced, and those left by
+     * older releases (before 6.0, var/cache/<env>/main and update).
+     */
+    private function removeOtherCaches(): void
     {
-        return $this->projectDir . '/var/cache/' . $this->environment . '/main';
+        $releaseCacheDir = $this->getReleaseCacheDir();
+        $environmentCacheDir = dirname($releaseCacheDir);
+        foreach (array_diff(scandir($environmentCacheDir) ?: [], ['.', '..', basename($releaseCacheDir)]) as $entry) {
+            $this->fs->remove($environmentCacheDir . '/' . $entry);
+        }
+
+        $this->fs->remove($releaseCacheDir . '/main');
+    }
+
+    private function getReleaseCacheDir(): string
+    {
+        return dirname($this->normalize($this->cacheDir));
     }
 
     private function getUpdateCacheDir(): string
     {
-        return $this->projectDir . '/var/cache/' . $this->environment . '/update';
+        return $this->getReleaseCacheDir() . '/update';
     }
 
     private function normalize(string $path): string

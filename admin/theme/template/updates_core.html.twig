@@ -39,7 +39,7 @@
 		    <p>
 			{{'This is a major update, with <a href="%s">new exciting features</a>.'|trans|format(RELEASE_URLS[upgrade.version]|e('html_attr'))|raw}}
 			{{'Some themes and plugins may be not available yet.'|trans}}
-			{{'Active plugins will be deactivated, and themes other than the default one.'|trans}}
+			{{'Active plugins will be deactivated.'|trans}}
 		    </p>
 		{% endif %}
 		<input type="hidden" name="_token" value="{{ csrf_token('core-update') }}">

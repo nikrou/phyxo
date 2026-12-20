@@ -133,3 +133,14 @@ install/phyxo_structure-sqlite.sql
 src/Phyxo/Upgrade.php
 src/Entity/Upgrade.php
 src/Repository/UpgradeRepository.php
+src/EventSubscriber/CoreInstalledSubscriber.php
+src/Phyxo/Extension/ExtensionCollection.php
+src/Phyxo/Functions/Ws/Extension.php
+src/Phyxo/Plugin/DummyPluginMaintain.php
+src/Phyxo/Plugin/PluginMaintain.php
+src/Phyxo/Theme/DummyThemeMaintain.php
+src/Phyxo/Theme/ThemeMaintain.php
+src/Phyxo/Update
+themes/treflez/Config.php
+vendor/brick
+vendor/ramsey

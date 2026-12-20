@@ -13,9 +13,8 @@ namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
 use App\Enum\ExtensionCategory;
+use App\Enum\ExtensionStateType;
 use App\Repository\PluginRepository;
-use App\Repository\ThemeRepository;
-use App\Repository\UserInfosRepository;
 use App\Update\CoreUpdater;
 use App\Update\ExtensionCatalog;
 use App\Update\UpdateCheckCache;
@@ -25,7 +24,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUpdateController extends AbstractController
@@ -98,10 +96,6 @@ class AdminUpdateController extends AbstractController
         UserMapper $userMapper,
         TranslatorInterface $translator,
         PluginRepository $pluginRepository,
-        ThemeRepository $themeRepository,
-        UserInfosRepository $userInfosRepository,
-        TokenStorageInterface $tokenStorage,
-        string $defaultTheme,
     ): Response {
         if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
             $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
@@ -135,23 +129,28 @@ class AdminUpdateController extends AbstractController
             return $this->redirectToRoute('admin_home');
         }
 
-        // the extensions may not be compatible with the new branch
+        // the plugins may not be compatible with the new branch
+        $deactivated_plugins = [];
+        foreach ($pluginRepository->findAllByState(ExtensionStateType::ACTIVE) as $plugin) {
+            $deactivated_plugins[] = $plugin->getId();
+        }
+
         $pluginRepository->deactivateNonStandardPlugins();
-        $deactivated_themes = [];
-        foreach ($themeRepository->findExcept([$defaultTheme]) as $theme) {
-            $deactivated_themes[] = $theme->getId();
-        }
-
-        $themeRepository->deleteByIds($deactivated_themes);
-        if (in_array($userMapper->getDefaultTheme(), $deactivated_themes, true)) {
-            $userInfosRepository->updateFieldForUsers('theme', $defaultTheme, [$userMapper->getDefaultUser()->getId()]);
-        }
-
+        $userMapper->invalidateUserCache(true);
         $this->addFlash('success', $translator->trans('Upgrade complete.', [], 'admin'));
-        $tokenStorage->setToken(null);
-        $request->getSession()->invalidate();
 
-        return $this->redirectToRoute('admin_home');
+        if ($deactivated_plugins === []) {
+            return $this->redirectToRoute('admin_home');
+        }
+
+        sort($deactivated_plugins);
+        $this->addFlash('warning', $translator->trans(
+            'These plugins have been deactivated by the update to Phyxo {version}: {plugins}. Reactivate them once you have checked that they are compatible.',
+            ['version' => $version->version, 'plugins' => implode(', ', $deactivated_plugins)],
+            'admin'
+        ));
+
+        return $this->redirectToRoute('admin_plugins_installed');
     }
 
     #[Route('/admin/update/extensions', name: 'admin_update_extensions')]

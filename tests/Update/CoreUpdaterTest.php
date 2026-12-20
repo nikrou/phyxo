@@ -92,12 +92,12 @@ class CoreUpdaterTest extends TestCase
     public function testEnterUpdateModeRemovesTheOldUpdateCache(): void
     {
         $fs = new Filesystem();
-        $fs->dumpFile($this->projectDir . '/var/cache/prod/update/old.php', '');
+        $fs->dumpFile($this->projectDir . '/var/cache/prod/6.0.0/update/old.php', '');
 
         $this->createUpdater('6.0.0', false, [])->enterUpdateMode();
 
         $this->assertFileExists($this->projectDir . '/.update.mode');
-        $this->assertDirectoryDoesNotExist($this->projectDir . '/var/cache/prod/update');
+        $this->assertDirectoryDoesNotExist($this->projectDir . '/var/cache/prod/6.0.0/update');
     }
 
     public function testUpgradeNeedsTheUpdateMode(): void
@@ -117,7 +117,11 @@ class CoreUpdaterTest extends TestCase
         $fs = new Filesystem();
         $fs->dumpFile($this->projectDir . '/src/Kept.php', 'old');
         $fs->dumpFile($this->projectDir . '/src/Obsolete.php', 'old');
+        $fs->dumpFile($this->projectDir . '/var/cache/prod/6.0.0/main/container.php', '');
+        $fs->dumpFile($this->projectDir . '/var/cache/prod/6.0.0/update/container.php', '');
+        $fs->dumpFile($this->projectDir . '/var/cache/prod/5.9.0/main/container.php', '');
         $fs->dumpFile($this->projectDir . '/var/cache/prod/main/container.php', '');
+        $fs->dumpFile($this->projectDir . '/var/cache/prod/update/container.php', '');
         $fs->touch($this->projectDir . '/.update.mode');
         $archive = ZipBuilder::create($this->projectDir . '/../' . basename($this->projectDir) . '.zip', [
             'phyxo/' => '',
@@ -144,7 +148,9 @@ class CoreUpdaterTest extends TestCase
         $this->assertStringEqualsFile($this->projectDir . '/src/New.php', 'new');
         $this->assertFileDoesNotExist($this->projectDir . '/src/Obsolete.php');
         $this->assertFileDoesNotExist($this->projectDir . '/other/ignored.php');
-        $this->assertDirectoryDoesNotExist($this->projectDir . '/var/cache/prod/main');
+        // the cache of this request stays, every other one goes, those of the releases before 6.0 included
+        $this->assertSame(['6.0.0'], array_values(array_diff(scandir($this->projectDir . '/var/cache/prod') ?: [], ['.', '..'])));
+        $this->assertSame(['update'], array_values(array_diff(scandir($this->projectDir . '/var/cache/prod/6.0.0') ?: [], ['.', '..'])));
         $this->assertFileDoesNotExist($this->projectDir . '/.update.mode');
         $this->assertSame([], glob($this->projectDir . '/.phyxo-update-*') ?: []);
     }
@@ -192,7 +198,7 @@ class CoreUpdaterTest extends TestCase
      */
     private function createUpdater(string $coreVersion, bool $inUpdateMode, array $responses): CoreUpdater
     {
-        $cacheDir = $this->projectDir . '/var/cache/prod/' . ($inUpdateMode ? 'update/' : 'main/');
+        $cacheDir = $this->projectDir . '/var/cache/prod/' . $coreVersion . '/' . ($inUpdateMode ? 'update/' : 'main/');
 
         return new CoreUpdater(
             new MockHttpClient($responses),
@@ -202,7 +208,6 @@ class CoreUpdaterTest extends TestCase
             $coreVersion,
             $this->projectDir,
             $cacheDir,
-            'prod',
             $this->projectDir . '/.update.mode',
         );
     }

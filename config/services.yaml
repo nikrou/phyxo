@@ -102,9 +102,10 @@ services:
   Phyxo\MenuBar: ~
 
   Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
+    factory: ['App\Session\PdoSessionHandlerFactory', 'create']
     arguments:
       - '%env(project_dir:DATABASE_URL)%'
-      - { db_table: '%env(DATABASE_PREFIX)%sessions' }
+      - '%env(DATABASE_PREFIX)%'
 
   App\Utils\RuntimeTranslator:
     decorates: 'translator'

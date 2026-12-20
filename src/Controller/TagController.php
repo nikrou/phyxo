@@ -164,10 +164,8 @@ class TagController extends AbstractController
             $tpl_params['album_view'] = $request->cookies->get('album_view');
         }
 
-        $requested_tag_ids = array_map(
-            fn ($tag): string => substr($tag, 0, (int) strpos($tag, '-')),
-            explode('/', $tag_ids)
-        );
+        // "12-sunset", or "12" alone: the name only helps the reader
+        $requested_tag_ids = array_values(array_filter(array_map(intval(...), explode('/', $tag_ids)), static fn (int $id): bool => $id > 0));
 
         $tpl_params['tags'] = [];
         foreach ($tagRepository->findBy(['id' => $requested_tag_ids]) as $tag) {

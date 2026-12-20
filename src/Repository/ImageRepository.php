@@ -1000,7 +1000,7 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * Visible images carrying the given validated tags: every one of them in AND mode, at least one in OR mode.
      *
-     * @param string[] $tag_ids
+     * @param array<int|string> $tag_ids
      *
      * @return Image[]
      */

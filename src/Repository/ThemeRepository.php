@@ -31,19 +31,6 @@ class ThemeRepository extends ServiceEntityRepository
         $this->getEntityManager()->flush();
     }
 
-    /**
-     * @param string[] $ids
-     *
-     * @return Theme[]
-     */
-    public function findExcept(array $ids)
-    {
-        $qb = $this->createQueryBuilder('t');
-        $qb->where($qb->expr()->notIn('id', $ids));
-
-        return $qb->getQuery()->getResult();
-    }
-
     public function updateVersion(string $theme_id, string $version): void
     {
         $qb = $this->createQueryBuilder('t');
@@ -67,7 +54,8 @@ class ThemeRepository extends ServiceEntityRepository
     public function deleteByIds(array $theme_ids): void
     {
         $qb = $this->createQueryBuilder('t');
-        $qb->where($qb->expr()->in('t.id', $theme_ids));
+        $qb->where($qb->expr()->in('t.id', ':ids'));
+        $qb->setParameter('ids', $theme_ids);
         $qb->delete();
 
         $qb->getQuery()->getResult();

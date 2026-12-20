@@ -16,6 +16,7 @@ use App\Migrations\Version20261215000001;
 use App\Migrations\Version20261215000002;
 use App\Migrations\Version20261216000000;
 use App\Migrations\Version20261219000000;
+use App\Migrations\Version20261219100000;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
@@ -47,6 +48,7 @@ class DatabaseMigratorTest extends KernelTestCase
     private const string PREFIX_FOREIGN_KEYS = Version20261215000002::class;
     private const string SQLITE_FEED_UUID = Version20261216000000::class;
     private const string NAME_SHIPPED_LANGUAGES = Version20261219000000::class;
+    private const string FEED_UUID = Version20261219100000::class;
 
     private Connection $connection;
     private string $rootProjectDir;
@@ -76,7 +78,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
 
-        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES], $applied);
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID], $applied);
         $tables = $this->getTableNames(self::NEW_INSTALL);
         $this->assertContains('config', $tables);
         $this->assertContains('images', $tables);
@@ -134,7 +136,7 @@ class DatabaseMigratorTest extends KernelTestCase
         $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
 
         // the baseline is recognized, not run again: its tables already exist
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES], $applied);
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID], $applied);
         $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
         $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
         $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
@@ -190,6 +192,39 @@ class DatabaseMigratorTest extends KernelTestCase
         $this->connection->insert(self::OLD_INSTALL . 'user_feed', ['id' => 'feed3', 'user_id' => 3, 'uuid' => $uuids[0]]);
     }
 
+    public function testFeedsOfAnInstallationUpgradedFromBefore50GetAUuid(): void
+    {
+        // an installation made before 5.0 and upgraded to it: its feeds have no uuid, whatever the database
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        $feeds = self::OLD_INSTALL . 'user_feed';
+        if (!$this->connection->getDatabasePlatform() instanceof SQLitePlatform) {
+            $this->connection->executeStatement(sprintf('ALTER TABLE %s DROP COLUMN uuid', $feeds));
+        }
+
+        foreach ([1 => 'john', 2 => 'jane', 3 => 'jim'] as $id => $username) {
+            $this->connection->insert(self::OLD_INSTALL . 'users', ['id' => $id, 'username' => $username]);
+        }
+
+        $this->connection->insert($feeds, ['id' => 1, 'user_id' => 1]);
+        $this->connection->insert($feeds, ['id' => 2, 'user_id' => 2]);
+
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $uuids = $this->connection->fetchFirstColumn(sprintf('SELECT uuid FROM %s ORDER BY id', $feeds));
+        $this->assertCount(2, $uuids);
+        foreach ($uuids as $uuid) {
+            $this->assertIsString($uuid);
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid);
+        }
+
+        $this->assertNotSame($uuids[0], $uuids[1]);
+
+        // the uuid is unique
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->connection->insert($feeds, ['id' => 3, 'user_id' => 3, 'uuid' => $uuids[0]]);
+    }
+
     public function testLegacyForeignKeysArePrefixed(): void
     {
         if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
@@ -210,7 +245,7 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertNotEmpty($expected);
 
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES], $this->createMigrator(self::OLD_INSTALL)->migrate());
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID], $this->createMigrator(self::OLD_INSTALL)->migrate());
 
         $foreignKeys = $this->getForeignKeys(self::OLD_INSTALL);
         $names = array_keys($foreignKeys);

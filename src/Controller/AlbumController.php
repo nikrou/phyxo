@@ -63,6 +63,9 @@ class AlbumController extends AbstractController
         }
 
         $album = $albumMapper->getRepository()->find($album_id);
+        if ($album === null) {
+            throw $this->createNotFoundException('Album not found');
+        }
 
         if (in_array($album_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
             throw new AccessDeniedHttpException('Access denied to that album');
@@ -74,7 +77,7 @@ class AlbumController extends AbstractController
         $preferred_image_orders = [
             [$translator->trans('Default'), '[]', true],
             [$translator->trans('Photo title, A &rarr; Z'), '[["name", "ASC"]]', true],
-            [$translator->trans('Photo title, Z &rarr; A'), '["name", "DESC"]]', true],
+            [$translator->trans('Photo title, Z &rarr; A'), '[["name", "DESC"]]', true],
             [$translator->trans('Date created, new &rarr; old'), '[["date_creation", "DESC"]]', true],
             [$translator->trans('Date created, old &rarr; new'), '[["date_creation", "ASC"]]', true],
             [$translator->trans('Date posted, new &rarr; old'), '[["date_available", "DESC"]]', true],
@@ -86,13 +89,13 @@ class AlbumController extends AbstractController
             [$translator->trans('Permissions'), '[["level", "DESC"]]', $security->isGranted('ROLE_ADMIN'), true],
         ];
 
-        $order_index = 0;
-        if ($request->getSession()->has('image_order_index')) {
-            $order_index = $request->getSession()->get('image_order_index');
+        $order_index = $request->query->has('order') ? $request->query->getInt('order') : (int) $request->getSession()->get('image_order_index', 0);
+        // an order the user cannot choose (unknown, or hidden from them) falls back to the default one
+        if (($preferred_image_orders[$order_index][2] ?? false) !== true) {
+            $order_index = 0;
         }
 
-        if ($request->query->get('order')) {
-            $order_index = (int) $request->query->get('order');
+        if ($request->query->has('order')) {
             $request->getSession()->set('image_order_index', $order_index);
         }
 
@@ -103,12 +106,11 @@ class AlbumController extends AbstractController
                 $tpl_params['image_orders'][] = [
                     'DISPLAY' => $order[0],
                     'URL' => $this->generateUrl('album', ['album_id' => $album->getId(), 'start' => $start, 'order' => $order_id]),
-                    'SELECTED' => false,
+                    'SELECTED' => $order_id === $order_index,
                 ];
             }
         }
 
-        $tpl_params['image_orders'][$order_index]['SELECTED'] = true;
         if ($preferred_image_orders[$order_index][1] !== '[]') {
             $order_by = array_merge(json_decode($preferred_image_orders[$order_index][1], true, 512, JSON_THROW_ON_ERROR), $order_by);
         }
