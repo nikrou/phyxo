@@ -27,6 +27,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminTagsController extends AbstractController
 {
+    private const string PENDING_CSRF_TOKEN_ID = 'admin_tags_pending';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'all'): TabSheet
@@ -285,7 +287,9 @@ class AdminTagsController extends AbstractController
         $tpl_params = [];
 
         if ($request->isMethod('POST') && $request->request->has('tag_ids')) {
-            if ($request->request->get('validate')) {
+            if (!$this->isCsrfTokenValid(self::PENDING_CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+            } elseif ($request->request->get('validate')) {
                 $tagMapper->validateTags($request->request->all('tag_ids'));
                 $this->addFlash('success', $translator->trans('Tags have been validated', [], 'admin'));
             } elseif ($request->request->get('reject')) {
@@ -293,12 +297,12 @@ class AdminTagsController extends AbstractController
                 $this->addFlash('success', $translator->trans('Tags have been rejected', [], 'admin'));
             }
 
-            $this->redirectToRoute('admin_tags_pending');
+            return $this->redirectToRoute('admin_tags_pending');
         }
 
         $tpl_params['tags'] = $tagMapper->getPendingTags();
 
-        $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
+        $tpl_params['csrf_token'] = $tokenManager->getToken(self::PENDING_CSRF_TOKEN_ID);
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_tags_pending');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Pending tags', [], 'admin');
 

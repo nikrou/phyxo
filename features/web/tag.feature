@@ -60,12 +60,12 @@ Feature: Tag
     When I follow "album 1"
     And I follow "photo 1"
     Then I should not be able to edit tags
-    When config for "tags_permission_add" equals to "normal"
+    When config for "tags_who_can_add" equals to "normal"
     And I reload the page
     Then I should be able to edit tags
 
   Scenario: Add tags can be allowed but not for all statuses
-    And config for "tags_permission_add" equals to "webmaster"
+    And config for "tags_who_can_add" equals to "webmaster"
     Given I am logged in as "user1" with password "pass1"
     When I follow "album 1"
     And I follow "photo 1"
@@ -76,9 +76,9 @@ Feature: Tag
     And I follow "photo 1"
     Then I should be able to edit tags
 
-  Scenario: Show tags mark as added (but not validated) for creator only, when show_pending_added_tags is true
+  Scenario: Show tags mark as added (but not validated) for creator only, when tags_show_pending_added is true
     Given I am logged in as "user1" with password "pass1"
-    And config for "show_pending_added_tags" of type "boolean" equals to "true"
+    And config for "tags_show_pending_added" of type "boolean" equals to "true"
     And I add tag "tag 4" on photo "photo 5" by user "user1" not validated
     When I follow "album 2"
     And I follow "photo 5"
@@ -90,9 +90,9 @@ Feature: Tag
     And I follow "photo 5"
     Then I should not see tag "tag 4"
 
-  Scenario: Don't show tags mark as added but not validated, when show_pending_added_tags is false
+  Scenario: Don't show tags mark as added but not validated, when tags_show_pending_added is false
     Given I am logged in as "user1" with password "pass1"
-    And config for "show_pending_added_tags" of type "boolean" equals to "false"
+    And config for "tags_show_pending_added" of type "boolean" equals to "false"
     And I add tag "tag 4" on photo "photo 5" by user "user1" not validated
     When I follow "album 2"
     And I follow "photo 5"
@@ -104,19 +104,19 @@ Feature: Tag
     And I follow "photo 5"
     Then I should not see tag "tag 4"
 
-  Scenario: Show tags mark as deleted but not validated, when show_pending_deleted_tags is true
+  Scenario: Show tags mark as deleted but not validated, when tags_show_pending_deleted is true
     Given I am logged in as "user1" with password "pass1"
-    And config for "publish_tags_immediately" of type "boolean" equals to "false"
-    And config for "show_pending_deleted_tags" of type "boolean" equals to "true"
+    And config for "tags_moderate_deleted" of type "boolean" equals to "true"
+    And config for "tags_show_pending_deleted" of type "boolean" equals to "true"
     And I remove tag "tag 5" on photo "photo 5" by user "user1" not validated
     When I follow "album 2"
     And I follow "photo 5"
     Then I should see tag "tag 5"
 
-  Scenario: Don't show tags mark as deleted but not validated, when show_pending_deleted_tags is false
+  Scenario: Don't show tags mark as deleted but not validated, when tags_show_pending_deleted is false
     Given I am logged in as "user1" with password "pass1"
-    And config for "publish_tags_immediately" of type "boolean" equals to "false"
-    And config for "show_pending_deleted_tags" of type "boolean" equals to "false"
+    And config for "tags_moderate_deleted" of type "boolean" equals to "true"
+    And config for "tags_show_pending_deleted" of type "boolean" equals to "false"
     And I remove tag "tag 5" on photo "photo 5" by user "user1" not validated
     When I follow "album 2"
     And I follow "photo 5"

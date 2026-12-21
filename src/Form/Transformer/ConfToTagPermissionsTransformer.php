@@ -29,11 +29,11 @@ class ConfToTagPermissionsTransformer implements DataTransformerInterface
     public function transform($conf): TagPermissionsModel
     {
         $model = new TagPermissionsModel();
-        $model->setTagsPermissionAdd($conf[TagPermissionEnum::ADD->value] ? UserStatusType::from($conf[TagPermissionEnum::ADD->value]) : null);
-        $model->setTagsPermissionDelete($conf[TagPermissionEnum::DELETE->value] ? UserStatusType::from($conf[TagPermissionEnum::DELETE->value]) : null);
-        $model->setTagsExistingOnly($conf[TagPermissionEnum::EXISTING_TAGS_ONLY->value] ?? false);
-        $model->setTagsPublishImmediately($conf[TagPermissionEnum::PUBLISH_IMMEDIATELY->value] ?? false);
-        $model->setTagsDeleteImmediately($conf[TagPermissionEnum::DELETE_IMMEDIATELY->value] ?? false);
+        $model->setTagsWhoCanAdd($conf[TagPermissionEnum::WHO_CAN_ADD->value] ? UserStatusType::from($conf[TagPermissionEnum::WHO_CAN_ADD->value]) : null);
+        $model->setTagsWhoCanDelete($conf[TagPermissionEnum::WHO_CAN_DELETE->value] ? UserStatusType::from($conf[TagPermissionEnum::WHO_CAN_DELETE->value]) : null);
+        $model->setTagsAddExistingOnly($conf[TagPermissionEnum::ADD_EXISTING_ONLY->value] ?? false);
+        $model->setTagsModerateAdded($conf[TagPermissionEnum::MODERATE_ADDED->value] ?? false);
+        $model->setTagsModerateDeleted($conf[TagPermissionEnum::MODERATE_DELETED->value] ?? false);
         $model->setTagsShowPendingAdded($conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false);
         $model->setTagsShowPendingDeleted($conf[TagPermissionEnum::SHOW_PENDING_DELETED->value] ?? false);
 
@@ -46,11 +46,11 @@ class ConfToTagPermissionsTransformer implements DataTransformerInterface
     public function reverseTransform(mixed $model): mixed
     {
         return [
-            TagPermissionEnum::ADD->value => ['value' => $model->getTagsPermissionAdd() ? $model->getTagsPermissionAdd()->value : '', 'type' => ConfEnum::STRING],
-            TagPermissionEnum::DELETE->value => ['value' => $model->getTagsPermissionDelete() ? $model->getTagsPermissionDelete()->value : '', 'type' => ConfEnum::STRING],
-            TagPermissionEnum::EXISTING_TAGS_ONLY->value => ['value' => $model->getTagsExistingOnly(), 'type' => ConfEnum::BOOLEAN],
-            TagPermissionEnum::PUBLISH_IMMEDIATELY->value => ['value' => $model->getTagsPublishImmediately(), 'type' => ConfEnum::BOOLEAN],
-            TagPermissionEnum::DELETE_IMMEDIATELY->value => ['value' => $model->getTagsDeleteImmediately(), 'type' => ConfEnum::BOOLEAN],
+            TagPermissionEnum::WHO_CAN_ADD->value => ['value' => $model->getTagsWhoCanAdd() ? $model->getTagsWhoCanAdd()->value : '', 'type' => ConfEnum::STRING],
+            TagPermissionEnum::WHO_CAN_DELETE->value => ['value' => $model->getTagsWhoCanDelete() ? $model->getTagsWhoCanDelete()->value : '', 'type' => ConfEnum::STRING],
+            TagPermissionEnum::ADD_EXISTING_ONLY->value => ['value' => $model->getTagsAddExistingOnly(), 'type' => ConfEnum::BOOLEAN],
+            TagPermissionEnum::MODERATE_ADDED->value => ['value' => $model->getTagsModerateAdded(), 'type' => ConfEnum::BOOLEAN],
+            TagPermissionEnum::MODERATE_DELETED->value => ['value' => $model->getTagsModerateDeleted(), 'type' => ConfEnum::BOOLEAN],
             TagPermissionEnum::SHOW_PENDING_ADDED->value => ['value' => $model->getTagsShowPendingAdded(), 'type' => ConfEnum::BOOLEAN],
             TagPermissionEnum::SHOW_PENDING_DELETED->value => ['value' => $model->getTagsShowPendingDeleted(), 'type' => ConfEnum::BOOLEAN],
         ];

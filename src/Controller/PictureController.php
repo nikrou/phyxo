@@ -21,6 +21,7 @@ use App\Entity\Image;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
 use App\Enum\PictureSectionType;
+use App\Enum\TagPermissionEnum;
 use App\Events\HistoryEvent;
 use App\Exception\CommentRejectedException;
 use App\Form\DeleteCommentType;
@@ -355,8 +356,8 @@ class PictureController extends AbstractController
 
         $tpl_params['TAGS_PERMISSION_ADD'] = (int) $this->isGranted(TagVoter::ADD, $image);
         $tpl_params['TAGS_PERMISSION_DELETE'] = (int) $this->isGranted(TagVoter::DELETE, $image);
-        if (isset($conf['tags_existing_tags_only'])) {
-            $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = $conf['tags_existing_tags_only'] == 1 ? 0 : 1;
+        if (isset($conf[TagPermissionEnum::ADD_EXISTING_ONLY->value])) {
+            $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = $conf[TagPermissionEnum::ADD_EXISTING_ONLY->value] == 1 ? 0 : 1;
         } else {
             $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = 1;
         }

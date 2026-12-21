@@ -16,6 +16,7 @@ use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
+use App\Enum\TagPermissionEnum;
 use App\Metadata;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageRepository;
@@ -117,7 +118,7 @@ class TagMapper
 
     private function showPendingAddedTags(): bool
     {
-        return (bool) ($this->conf['show_pending_added_tags'] ?? false);
+        return (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false);
     }
 
     /**
@@ -132,8 +133,8 @@ class TagMapper
             $user->getId(),
             $image_id,
             $max_tags,
-            $this->conf['show_pending_added_tags'] ?? false,
-            $this->conf['show_pending_deleted_tags'] ?? false
+            (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false),
+            (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_DELETED->value] ?? false)
         );
         foreach ($related_tags as $tag) {
             $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
@@ -413,29 +414,32 @@ class TagMapper
     }
 
     /**
-     * @param array<int, int> $elements is an array of tags indexed by image_id
+     * @param array<int, array<int>> $tagIdsByImageId
      */
-    public function rejectTags(array $elements): void
+    public function rejectTags(array $tagIdsByImageId): void
     {
-        if ($elements === []) {
+        if ($tagIdsByImageId === []) {
             return;
         }
 
-        $this->imageTagRepository->deleteImageTags($elements);
+        $this->imageTagRepository->deleteRequestedAdditions($tagIdsByImageId);
+        $this->imageTagRepository->cancelRequestedDeletions($tagIdsByImageId);
+        $this->invalidateUserCacheNbTags();
     }
 
     /**
-     * @param array<int, array<int>> $elements is in an array of tags indexed by image_id
+     * @param array<int, array<int>> $tagIdsByImageId
      */
-    public function validateTags(array $elements): void
+    public function validateTags(array $tagIdsByImageId): void
     {
-        if ($elements === []) {
+        if ($tagIdsByImageId === []) {
             return;
         }
 
-        $image_id = array_keys($elements)[0];
-        foreach ($elements[$image_id] as $tag_id) {
-            $this->imageTagRepository->validatedImageTag($image_id, $tag_id);
+        foreach ($tagIdsByImageId as $image_id => $tag_ids) {
+            foreach ($tag_ids as $tag_id) {
+                $this->imageTagRepository->validatedImageTag((int) $image_id, (int) $tag_id);
+            }
         }
 
         $this->imageTagRepository->deleteMarkDeletedAndValidated();

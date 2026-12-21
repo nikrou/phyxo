@@ -16,6 +16,7 @@ use App\ApiResource\ImageTags;
 use App\Entity\Image;
 use App\Entity\ImageTag;
 use App\Entity\Tag;
+use App\Enum\TagPermissionEnum;
 use App\Security\TagVoter;
 use Phyxo\Conf;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -62,16 +63,16 @@ final readonly class ImageTagsFactory
 
     public function canCreate(): bool
     {
-        return empty($this->conf['tags_existing_tags_only']);
+        return empty($this->conf[TagPermissionEnum::ADD_EXISTING_ONLY->value]);
     }
 
-    public function publishesAdditionsAtOnce(): bool
+    public function moderatesAdditions(): bool
     {
-        return !isset($this->conf['publish_tags_immediately']) || (bool) $this->conf['publish_tags_immediately'];
+        return !empty($this->conf[TagPermissionEnum::MODERATE_ADDED->value]);
     }
 
-    public function appliesDeletionsAtOnce(): bool
+    public function moderatesDeletions(): bool
     {
-        return !isset($this->conf['delete_tags_immediately']) || (bool) $this->conf['delete_tags_immediately'];
+        return !empty($this->conf[TagPermissionEnum::MODERATE_DELETED->value]);
     }
 }

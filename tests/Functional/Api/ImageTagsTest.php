@@ -15,6 +15,7 @@ use App\Entity\Image;
 use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Enum\ConfEnum;
+use App\Enum\TagPermissionEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,7 +59,7 @@ class ImageTagsTest extends ApiTestCase
         $this->jsonRequest('PUT', $this->url($this->sunset), $this->johnToken, ['tagIds' => [$this->beach->getId(), $this->sea->getId()]]);
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $this->allow('tags_permission_add');
+        $this->allow(TagPermissionEnum::WHO_CAN_ADD);
         $this->jsonRequest('PUT', $this->url($this->sunset), $this->johnToken, ['tagIds' => []]);
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
@@ -68,8 +69,8 @@ class ImageTagsTest extends ApiTestCase
 
     public function testAddAndDeleteAtOnce(): void
     {
-        $this->allow('tags_permission_add');
-        $this->allow('tags_permission_delete');
+        $this->allow(TagPermissionEnum::WHO_CAN_ADD);
+        $this->allow(TagPermissionEnum::WHO_CAN_DELETE);
 
         $data = $this->jsonRequest('PUT', $this->url($this->sunset), $this->johnToken, ['tagIds' => [$this->sea->getId()], 'newTags' => ['Sunset sky']]);
         $this->assertResponseIsSuccessful();
@@ -80,10 +81,10 @@ class ImageTagsTest extends ApiTestCase
 
     public function testChangesWaitingForAnAdministrator(): void
     {
-        $this->allow('tags_permission_add');
-        $this->allow('tags_permission_delete');
-        $this->setConf('publish_tags_immediately', false);
-        $this->setConf('delete_tags_immediately', false);
+        $this->allow(TagPermissionEnum::WHO_CAN_ADD);
+        $this->allow(TagPermissionEnum::WHO_CAN_DELETE);
+        $this->setConf(TagPermissionEnum::MODERATE_ADDED->value, true);
+        $this->setConf(TagPermissionEnum::MODERATE_DELETED->value, true);
 
         $data = $this->jsonRequest('PUT', $this->url($this->sunset), $this->johnToken, ['tagIds' => [$this->sea->getId()]]);
         $this->assertResponseIsSuccessful();
@@ -96,8 +97,8 @@ class ImageTagsTest extends ApiTestCase
 
     public function testOnlyExistingTags(): void
     {
-        $this->allow('tags_permission_add');
-        $this->setConf('tags_existing_tags_only', true);
+        $this->allow(TagPermissionEnum::WHO_CAN_ADD);
+        $this->setConf(TagPermissionEnum::ADD_EXISTING_ONLY->value, true);
 
         $data = $this->jsonRequest('PUT', $this->url($this->sunset), $this->johnToken, ['tagIds' => [$this->beach->getId()], 'newTags' => ['Unknown']]);
         $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -118,9 +119,9 @@ class ImageTagsTest extends ApiTestCase
         return array_map(static fn (array $tag): array => array_diff_key($tag, ['@type' => true]), $data['tags']);
     }
 
-    private function allow(string $permission): void
+    private function allow(TagPermissionEnum $permission): void
     {
-        $this->setConf($permission, UserStatusType::NORMAL->value, ConfEnum::STRING);
+        $this->setConf($permission->value, UserStatusType::NORMAL->value, ConfEnum::STRING);
     }
 
     private function url(Image $image): string

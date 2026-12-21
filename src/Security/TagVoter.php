@@ -13,6 +13,7 @@ namespace App\Security;
 
 use App\Entity\Image;
 use App\Entity\User;
+use App\Enum\TagPermissionEnum;
 use App\Enum\UserStatusType;
 use LogicException;
 use Phyxo\Conf;
@@ -66,19 +67,19 @@ class TagVoter extends Voter
 
     private function canAddTag(): bool
     {
-        if (empty($this->conf['tags_permission_add'])) {
+        if (empty($this->conf[TagPermissionEnum::WHO_CAN_ADD->value])) {
             return false;
         }
 
-        return $this->security->isGranted(User::getRoleFromStatus(UserStatusType::from($this->conf['tags_permission_add'])));
+        return $this->security->isGranted(User::getRoleFromStatus(UserStatusType::from($this->conf[TagPermissionEnum::WHO_CAN_ADD->value])));
     }
 
     private function canDeleteTag(): bool
     {
-        if (empty($this->conf['tags_permission_delete'])) {
+        if (empty($this->conf[TagPermissionEnum::WHO_CAN_DELETE->value])) {
             return false;
         }
 
-        return $this->security->isGranted(User::getRoleFromStatus(UserStatusType::from($this->conf['tags_permission_delete'])));
+        return $this->security->isGranted(User::getRoleFromStatus(UserStatusType::from($this->conf[TagPermissionEnum::WHO_CAN_DELETE->value])));
     }
 }

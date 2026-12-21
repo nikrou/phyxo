@@ -81,10 +81,10 @@ final readonly class SetImageTagsProcessor implements ProcessorInterface
                 throw new AccessDeniedException('You are not allowed to delete tags.');
             }
 
-            if ($this->imageTagsFactory->appliesDeletionsAtOnce()) {
-                $this->tagMapper->dissociateTags($removedTagIds, (int) $image->getId());
-            } else {
+            if ($this->imageTagsFactory->moderatesDeletions()) {
                 $this->tagMapper->toBeValidatedTags($image, $removedTagIds, $user, ImageTag::STATUS_TO_DELETE);
+            } else {
+                $this->tagMapper->dissociateTags($removedTagIds, (int) $image->getId());
             }
         }
 
@@ -93,10 +93,10 @@ final readonly class SetImageTagsProcessor implements ProcessorInterface
                 throw new AccessDeniedException('You are not allowed to add tags.');
             }
 
-            if ($this->imageTagsFactory->publishesAdditionsAtOnce()) {
-                $this->tagMapper->associateTags($addedTagIds, (int) $image->getId(), $user);
-            } else {
+            if ($this->imageTagsFactory->moderatesAdditions()) {
                 $this->tagMapper->toBeValidatedTags($image, $addedTagIds, $user, ImageTag::STATUS_TO_ADD);
+            } else {
+                $this->tagMapper->associateTags($addedTagIds, (int) $image->getId(), $user);
             }
         }
 

@@ -11,13 +11,16 @@
 
 namespace App\Enum;
 
+/**
+ * Configuration keys of the tag permissions: each key is named after its label on the admin page.
+ */
 enum TagPermissionEnum: string
 {
-    case ADD = 'tags_permission_add';
-    case DELETE = 'tags_permission_delete';
-    case EXISTING_TAGS_ONLY = 'tags_existing_only';
-    case PUBLISH_IMMEDIATELY = 'tags_publish_immediately';
-    case DELETE_IMMEDIATELY = 'tags_delete_immediately';
+    case WHO_CAN_ADD = 'tags_who_can_add';
+    case WHO_CAN_DELETE = 'tags_who_can_delete';
+    case ADD_EXISTING_ONLY = 'tags_add_existing_only';
+    case MODERATE_ADDED = 'tags_moderate_added';
+    case MODERATE_DELETED = 'tags_moderate_deleted';
     case SHOW_PENDING_ADDED = 'tags_show_pending_added';
     case SHOW_PENDING_DELETED = 'tags_show_pending_deleted';
 }

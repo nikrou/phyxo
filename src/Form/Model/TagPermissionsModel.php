@@ -15,70 +15,70 @@ use App\Enum\UserStatusType;
 
 class TagPermissionsModel
 {
-    private ?UserStatusType $tags_permission_add = null;
-    private ?UserStatusType $tags_permission_delete = null;
-    private bool $tags_existing_only = false;
-    private bool $tags_publish_immediately = false;
-    private bool $tags_delete_immediately = false;
+    private ?UserStatusType $tags_who_can_add = null;
+    private ?UserStatusType $tags_who_can_delete = null;
+    private bool $tags_add_existing_only = false;
+    private bool $tags_moderate_added = false;
+    private bool $tags_moderate_deleted = false;
     private bool $tags_show_pending_added = false;
     private bool $tags_show_pending_deleted = false;
 
-    public function getTagsPermissionAdd(): ?UserStatusType
+    public function getTagsWhoCanAdd(): ?UserStatusType
     {
-        return $this->tags_permission_add;
+        return $this->tags_who_can_add;
     }
 
-    public function setTagsPermissionAdd(?UserStatusType $tags_permission_add = null): self
+    public function setTagsWhoCanAdd(?UserStatusType $tags_who_can_add = null): self
     {
-        $this->tags_permission_add = $tags_permission_add;
+        $this->tags_who_can_add = $tags_who_can_add;
 
         return $this;
     }
 
-    public function getTagsPermissionDelete(): ?UserStatusType
+    public function getTagsWhoCanDelete(): ?UserStatusType
     {
-        return $this->tags_permission_delete;
+        return $this->tags_who_can_delete;
     }
 
-    public function setTagsPermissionDelete(?UserStatusType $tags_permission_delete = null): self
+    public function setTagsWhoCanDelete(?UserStatusType $tags_who_can_delete = null): self
     {
-        $this->tags_permission_delete = $tags_permission_delete;
+        $this->tags_who_can_delete = $tags_who_can_delete;
 
         return $this;
     }
 
-    public function getTagsExistingOnly(): bool
+    public function getTagsAddExistingOnly(): bool
     {
-        return $this->tags_existing_only;
+        return $this->tags_add_existing_only;
     }
 
-    public function setTagsExistingOnly(bool $tags_existing_only): self
+    public function setTagsAddExistingOnly(bool $tags_add_existing_only): self
     {
-        $this->tags_existing_only = $tags_existing_only;
+        $this->tags_add_existing_only = $tags_add_existing_only;
 
         return $this;
     }
 
-    public function getTagsPublishImmediately(): bool
+    public function getTagsModerateAdded(): bool
     {
-        return $this->tags_publish_immediately;
+        return $this->tags_moderate_added;
     }
 
-    public function setTagsPublishImmediately(bool $tags_publish_immediately): self
+    public function setTagsModerateAdded(bool $tags_moderate_added): self
     {
-        $this->tags_publish_immediately = $tags_publish_immediately;
+        $this->tags_moderate_added = $tags_moderate_added;
 
         return $this;
     }
 
-    public function getTagsDeleteImmediately(): bool
+    public function getTagsModerateDeleted(): bool
     {
-        return $this->tags_delete_immediately;
+        return $this->tags_moderate_deleted;
     }
 
-    public function setTagsDeleteImmediately(bool $tags_delete_immediately): self
+    public function setTagsModerateDeleted(bool $tags_moderate_deleted): self
     {
-        $this->tags_delete_immediately = $tags_delete_immediately;
+        $this->tags_moderate_deleted = $tags_moderate_deleted;
 
         return $this;
     }

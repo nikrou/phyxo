@@ -11,6 +11,7 @@
 
 namespace App\Form;
 
+use App\Enum\TagPermissionEnum;
 use App\Enum\UserStatusType;
 use App\Form\Model\TagPermissionsModel;
 use App\Form\Transformer\ConfToTagPermissionsTransformer;
@@ -30,7 +31,7 @@ class TagPermissionsType extends AbstractType
             'title' => 'Who can add tags?',
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add(
-                    'tags_permission_add',
+                    TagPermissionEnum::WHO_CAN_ADD->value,
                     EnumType::class,
                     [
                         'label' => 'Who can add tags?',
@@ -38,8 +39,8 @@ class TagPermissionsType extends AbstractType
                         'placeholder' => 'Choose an option',
                     ]
                 );
-                $builder->add('tags_existing_only', CheckboxType::class, ['label' => 'Only add existing tags']);
-                $builder->add('tags_publish_immediately', CheckboxType::class, ['label' => 'Moderate added tags']);
+                $builder->add(TagPermissionEnum::ADD_EXISTING_ONLY->value, CheckboxType::class, ['label' => 'Only add existing tags']);
+                $builder->add(TagPermissionEnum::MODERATE_ADDED->value, CheckboxType::class, ['label' => 'Moderate added tags']);
             },
         ]);
 
@@ -47,7 +48,7 @@ class TagPermissionsType extends AbstractType
             'title' => 'Who can delete related tags?',
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add(
-                    'tags_permission_delete',
+                    TagPermissionEnum::WHO_CAN_DELETE->value,
                     EnumType::class,
                     [
                         'label' => 'Who can delete related tags?',
@@ -57,7 +58,7 @@ class TagPermissionsType extends AbstractType
                     ]
                 );
                 $builder->add(
-                    'tags_delete_immediately',
+                    TagPermissionEnum::MODERATE_DELETED->value,
                     CheckboxType::class,
                     [
                         'label' => 'Moderate deleted tags',
@@ -72,7 +73,7 @@ class TagPermissionsType extends AbstractType
             'help' => 'By default, if you allow some users to add tags, theses tags are not shown to them (nor others users). And pending deleted tags are shown.',
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add(
-                    'tags_show_pending_added',
+                    TagPermissionEnum::SHOW_PENDING_ADDED->value,
                     CheckboxType::class,
                     [
                         'label' => 'Show added pending tags to the user who add them',
@@ -80,7 +81,7 @@ class TagPermissionsType extends AbstractType
                     ]
                 );
                 $builder->add(
-                    'tags_show_pending_deleted',
+                    TagPermissionEnum::SHOW_PENDING_DELETED->value,
                     CheckboxType::class,
                     [
                         'label' => 'Show deleted pending tags to the user who delete them',

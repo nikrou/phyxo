@@ -13,6 +13,7 @@ namespace App\Repository;
 
 use App\Entity\ImageTag;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -101,27 +102,59 @@ class ImageTagRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param array<int, int> $datas
+     * @param array<int, array<int>> $tagIdsByImageId
      */
-    public function deleteImageTags(array $datas): void
+    public function deleteRequestedAdditions(array $tagIdsByImageId): void
     {
         $qb = $this->createQueryBuilder('it');
         $qb->delete();
-
-        $bind_param_index = 0;
-        foreach ($datas as $image_id => $tag_id) {
-            $bind_param_index++;
-            $qb->orWhere(
-                $qb->expr()->andX(
-                    $qb->expr()->eq('it.image', ':image_id' . $bind_param_index),
-                    $qb->expr()->eq('it.tag', ':tag_id' . $bind_param_index)
-                )
-            );
-            $qb->setParameter('image_id' . $bind_param_index, $image_id);
-            $qb->setParameter('tag_id' . $bind_param_index, $tag_id);
-        }
+        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_ADD, $tagIdsByImageId);
 
         $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @param array<int, array<int>> $tagIdsByImageId
+     */
+    public function cancelRequestedDeletions(array $tagIdsByImageId): void
+    {
+        $qb = $this->createQueryBuilder('it');
+        $qb->update();
+        $qb->set('it.validated', ':now_validated');
+        $qb->setParameter('now_validated', true);
+        $qb->set('it.status', ':now_status');
+        $qb->setParameter('now_status', ImageTag::STATUS_TO_ADD);
+        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_DELETE, $tagIdsByImageId);
+
+        $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @param array<int, array<int>> $tagIdsByImageId
+     */
+    private function wherePendingRequest(QueryBuilder $qb, int $status, array $tagIdsByImageId): void
+    {
+        $qb->where('it.validated = :validated');
+        $qb->setParameter('validated', false);
+        $qb->andWhere('it.status = :status');
+        $qb->setParameter('status', $status);
+
+        $images = $qb->expr()->orX();
+
+        $bind_param_index = 0;
+        foreach ($tagIdsByImageId as $image_id => $tag_ids) {
+            $bind_param_index++;
+            $images->add(
+                $qb->expr()->andX(
+                    $qb->expr()->eq('it.image', ':image_id' . $bind_param_index),
+                    $qb->expr()->in('it.tag', ':tag_ids' . $bind_param_index)
+                )
+            );
+            $qb->setParameter('image_id' . $bind_param_index, (int) $image_id);
+            $qb->setParameter('tag_ids' . $bind_param_index, array_map(intval(...), $tag_ids));
+        }
+
+        $qb->andWhere($images);
     }
 
     /**

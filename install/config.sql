@@ -55,10 +55,10 @@ INSERT INTO phyxo_config (param,value,type) VALUES ('original_resize_maxheight',
 INSERT INTO phyxo_config (param,value,type) VALUES ('original_resize_quality','95','integer');
 INSERT INTO phyxo_config (param,value,type) VALUES ('mail_theme','clear','string');
 
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_permission_add','','string');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_permission_delete','','string');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_existing_tags_only','false','boolean');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_publish_immediately','false','boolean');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_delete_immediately','false','boolean');
+INSERT INTO phyxo_config (param,value,type) VALUES ('tags_who_can_add','','string');
+INSERT INTO phyxo_config (param,value,type) VALUES ('tags_who_can_delete','','string');
+INSERT INTO phyxo_config (param,value,type) VALUES ('tags_add_existing_only','false','boolean');
+INSERT INTO phyxo_config (param,value,type) VALUES ('tags_moderate_added','false','boolean');
+INSERT INTO phyxo_config (param,value,type) VALUES ('tags_moderate_deleted','false','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('tags_show_pending_added','false','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('tags_show_pending_deleted','false','boolean');
