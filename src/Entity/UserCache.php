@@ -42,10 +42,10 @@ class UserCache
     private ?DateTimeInterface $last_photo_date = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $nb_available_tags = 0;
+    private ?int $nb_available_tags = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $nb_available_comments = 0;
+    private ?int $nb_available_comments = null;
 
     #[ORM\Column(type: Types::STRING, length: 255)]
     private string $image_access_type = self::ACCESS_NOT_IN;

@@ -103,19 +103,21 @@ class TagMapper
     public function getAvailableTags(User $user): array
     {
         $tags = [];
-        $available_tags = $this->imageTagRepository->getAvailableTags($user->getId(), VisibleImageCriteria::forUser($user), $this->conf['show_pending_added_tags'] ?? false);
-        foreach ($available_tags as $row) {
-            $tag = $row[0]->getTag();
-            if (isset($tags[$tag->getId()])) {
-                $tag->setCounter($tags[$tag->getId()]->getCounter() + $row['counter']);
-            } else {
-                $tag->setCounter($row['counter']);
-            }
-
-            $tags[$tag->getId()] = $tag;
+        foreach ($this->tagRepository->findAvailableWithImageCount((int) $user->getId(), VisibleImageCriteria::forUser($user), $this->showPendingAddedTags()) as $row) {
+            $tags[] = $row['tag']->setCounter($row['image_count']);
         }
 
-        return array_values($tags);
+        return $tags;
+    }
+
+    public function countAvailableTags(User $user): int
+    {
+        return $this->tagRepository->countAvailable((int) $user->getId(), VisibleImageCriteria::forUser($user), $this->showPendingAddedTags());
+    }
+
+    private function showPendingAddedTags(): bool
+    {
+        return (bool) ($this->conf['show_pending_added_tags'] ?? false);
     }
 
     /**
@@ -535,7 +537,7 @@ class TagMapper
     }
 
     /**
-     * Invalidates cached tags counter for all users.
+     * Forgets the cached number of available tags of all users: UserMapper::getNumberAvailableTags() counts them again.
      */
     public function invalidateUserCacheNbTags(): void
     {

@@ -225,6 +225,47 @@ class TagRepository extends ServiceEntityRepository
     }
 
     /**
+     * Unlike findVisibleWithImageCount(), the tags waiting for validation that the user added or removed count when the configuration shows them.
+     *
+     * @return list<array{tag: Tag, image_count: int}>
+     */
+    public function findAvailableWithImageCount(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false): array
+    {
+        $qb = $this->createAvailableQueryBuilder($user_id, $criteria, $show_pending_added_tags, $show_pending_deleted_tags);
+        // an image_tag row is unique for an image and a tag, and the criteria filter the images without joining their albums
+        $qb->addSelect('COUNT(it.image) AS image_count');
+        $qb->groupBy('t.id');
+
+        $tags = [];
+        foreach ($qb->getQuery()->getResult() as $row) {
+            if (is_array($row) && ($row[0] ?? null) instanceof Tag && is_numeric($row['image_count'] ?? null)) {
+                $tags[] = ['tag' => $row[0], 'image_count' => (int) $row['image_count']];
+            }
+        }
+
+        return $tags;
+    }
+
+    public function countAvailable(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false): int
+    {
+        $qb = $this->createAvailableQueryBuilder($user_id, $criteria, $show_pending_added_tags, $show_pending_deleted_tags);
+        $qb->select('COUNT(DISTINCT t.id)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function createAvailableQueryBuilder(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags, bool $show_pending_deleted_tags): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('t');
+        $qb->innerJoin('t.imageTags', 'it');
+        $qb->innerJoin('it.image', 'i');
+        $this->addValidatedCondition($qb, $user_id, $show_pending_added_tags, $show_pending_deleted_tags);
+        $criteria->apply($qb, 'i');
+
+        return $qb;
+    }
+
+    /**
      * @param list<int> $image_ids
      *
      * @return array<int, list<Tag>>

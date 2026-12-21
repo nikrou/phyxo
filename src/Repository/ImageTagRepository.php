@@ -12,7 +12,6 @@
 namespace App\Repository;
 
 use App\Entity\ImageTag;
-use App\Repository\Criteria\VisibleImageCriteria;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -21,8 +20,6 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class ImageTagRepository extends ServiceEntityRepository
 {
-    use ValidatedConditionTrait;
-
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ImageTag::class);
@@ -63,28 +60,6 @@ class ImageTagRepository extends ServiceEntityRepository
 
             return (int) $qb->getQuery()->getSingleScalarResult();
         }
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @return array<array{ImageTag, counter: int}>
-     */
-    public function getAvailableTags(int $user_id, VisibleImageCriteria $access, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false)
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->addSelect('COUNT(it.image) AS counter');
-        $qb->leftJoin('it.tag', 't');
-        $qb->addSelect('t');
-        $qb->join('it.image', 'i');
-
-        $this->addValidatedCondition($qb, $user_id, $show_pending_added_tags, $show_pending_deleted_tags);
-
-        // no join on the albums, so that an image in several albums is counted once for each tag
-        $access->apply($qb, 'i');
-
-        $qb->groupBy('it.validated, it.status, it.image, it.tag, t.id');
-        $qb->orderBy('it.tag');
 
         return $qb->getQuery()->getResult();
     }

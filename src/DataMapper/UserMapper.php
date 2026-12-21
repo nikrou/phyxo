@@ -26,6 +26,7 @@ use App\Repository\UserInfosRepository;
 use App\Repository\UserMailNotificationRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
+use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 class UserMapper
@@ -53,6 +54,7 @@ class UserMapper
         private readonly CaddieRepository $caddieRepository,
         private readonly FavoriteRepository $favoriteRepository,
         private readonly ImageTagRepository $imageTagRepository,
+        private readonly LockFactory $lockFactory,
     ) {
     }
 
@@ -139,23 +141,62 @@ class UserMapper
      */
     public function getNumberAvailableTags(): int
     {
-        $number_of_available_tags = count($this->tagMapper->getAvailableTags($this->getUser()));
+        $user = $this->getUser();
+        $user_id = (int) $user->getId();
 
-        $this->userCacheRepository->invalidateNumberbAvailableTags($this->getUser()->getId());
-
-        return $number_of_available_tags;
+        return $this->getCachedNumber(
+            'available_tags_' . $user_id,
+            fn (): ?int => $this->userCacheRepository->findNumberAvailableTags($user_id),
+            fn (): int => $this->tagMapper->countAvailableTags($user),
+            fn (int $number) => $this->userCacheRepository->saveNumberAvailableTags($user_id, $number),
+        );
     }
 
     /**
-     * returns the number of available comments for the connected user.
+     * Returns the number of available comments for the connected user.
      */
     public function getNumberAvailableComments(): int
     {
-        $number_of_available_comments = $this->commentRepository->countAvailableComments(VisibleImageCriteria::forUser($this->getUser()), $this->isAdmin());
+        $user = $this->getUser();
+        $user_id = (int) $user->getId();
 
-        $this->userCacheRepository->invalidateNumberAvailableComments($this->getUser()->getId());
+        return $this->getCachedNumber(
+            'available_comments_' . $user_id,
+            fn (): ?int => $this->userCacheRepository->findNumberAvailableComments($user_id),
+            fn (): int => $this->commentRepository->countAvailableComments(VisibleImageCriteria::forUser($user), $this->isAdmin()),
+            fn (int $number) => $this->userCacheRepository->saveNumberAvailableComments($user_id, $number),
+        );
+    }
 
-        return $number_of_available_comments;
+    /**
+     * @param callable(): ?int    $find
+     * @param callable(): int     $count
+     * @param callable(int): void $save
+     */
+    private function getCachedNumber(string $lockName, callable $find, callable $count, callable $save): int
+    {
+        $number = $find();
+        if ($number !== null) {
+            return $number;
+        }
+
+        // Only one request counts the number of a user, the others wait for its result instead of running the same query
+        // (see https://github.com/Piwigo/Piwigo/issues/2630). If the request holding the lock dies, the flock store releases it
+        // with the process, and the stores that expire release it after 60 seconds.
+        $lock = $this->lockFactory->createLock($lockName, 60);
+        $lock->acquire(true);
+
+        try {
+            $number = $find();
+            if ($number === null) {
+                $number = $count();
+                $save($number);
+            }
+        } finally {
+            $lock->release();
+        }
+
+        return $number;
     }
 
     /**

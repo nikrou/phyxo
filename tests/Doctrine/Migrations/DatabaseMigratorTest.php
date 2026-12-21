@@ -18,6 +18,7 @@ use App\Migrations\Version20261216000000;
 use App\Migrations\Version20261219000000;
 use App\Migrations\Version20261219100000;
 use App\Migrations\Version20261220000000;
+use App\Migrations\Version20261221132536;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -54,6 +55,7 @@ class DatabaseMigratorTest extends KernelTestCase
     private const string NAME_SHIPPED_LANGUAGES = Version20261219000000::class;
     private const string FEED_UUID = Version20261219100000::class;
     private const string API_TOKENS = Version20261220000000::class;
+    private const string FORGET_MENU_COUNTERS = Version20261221132536::class;
 
     private Connection $connection;
     private string $rootProjectDir;
@@ -83,7 +85,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
 
-        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS], $applied);
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS], $applied);
         $tables = $this->getTableNames(self::NEW_INSTALL);
         $this->assertContains('config', $tables);
         $this->assertContains('images', $tables);
@@ -141,7 +143,7 @@ class DatabaseMigratorTest extends KernelTestCase
         $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
 
         // the baseline is recognized, not run again: its tables already exist
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS], $applied);
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS], $applied);
         $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
         $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
         $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
@@ -230,6 +232,22 @@ class DatabaseMigratorTest extends KernelTestCase
         $this->connection->insert($feeds, ['id' => 3, 'user_id' => 3, 'uuid' => $uuids[0]]);
     }
 
+    public function testTheStoredNumbersOfAvailableTagsAndCommentsAreForgotten(): void
+    {
+        // an installation of Phyxo 5.0, whose user cache holds 0, the value it used to reset these columns to
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        $this->connection->insert(self::OLD_INSTALL . 'users', ['id' => 1, 'username' => 'john']);
+        $this->connection->insert(self::OLD_INSTALL . 'user_cache', ['user_id' => 1, 'cache_update_time' => 0, 'nb_available_tags' => 0, 'nb_available_comments' => 0]);
+
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $row = $this->connection->fetchAssociative(sprintf('SELECT nb_available_tags, nb_available_comments FROM %suser_cache WHERE user_id = 1', self::OLD_INSTALL));
+        $this->assertIsArray($row);
+        $this->assertNull($row['nb_available_tags']);
+        $this->assertNull($row['nb_available_comments']);
+    }
+
     public function testLegacyForeignKeysArePrefixed(): void
     {
         if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
@@ -250,7 +268,7 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertNotEmpty($expected);
 
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS], $this->createMigrator(self::OLD_INSTALL)->migrate());
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS], $this->createMigrator(self::OLD_INSTALL)->migrate());
 
         // and the tables created after 5.0 get prefixed names from their migrations
         $expected[] = self::OLD_INSTALL . 'fk_api_tokens_user_id';
