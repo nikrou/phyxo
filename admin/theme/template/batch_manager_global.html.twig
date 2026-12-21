@@ -10,7 +10,6 @@
 
 {% block javascripts %}
   <script>
-    var ws_url = '{{ ws }}';
     var phyxo_msg = phyxo_msg || {};
     phyxo_msg.cancel = "{{ 'Cancel'|trans }}";
     phyxo_msg.areyousure = "{{ 'Are you sure?'|trans }}";
@@ -536,8 +535,8 @@
           <!-- generate derivatives -->
           <div id="action_generate_derivatives">
             <p>
-              <a href="javascript:selectGenerateDerivAll()">{{'All'|trans}}</a>,
-              <a href="javascript:selectGenerateDerivNone()">{{'None'|trans}}</a>
+              <button type="button" class="btn btn-link p-0 align-baseline" data-check-all="true">{{'All'|trans}}</button>,
+              <button type="button" class="btn btn-link p-0 align-baseline" data-check-all="false">{{'None'|trans}}</button>
             </p>
             {% for type, disp in generate_derivatives_types %}
               <p class="form-check">
@@ -550,11 +549,11 @@
           <!-- delete derivatives -->
           <div id="action_delete_derivatives">
             <p>
-              <a href="javascript:selectDelDerivAll()">{{'All'|trans}}</a>,
-              <a href="javascript:selectDelDerivNone()">{{'None'|trans}}</a>
+              <button type="button" class="btn btn-link p-0 align-baseline" data-check-all="true">{{'All'|trans}}</button>,
+              <button type="button" class="btn btn-link p-0 align-baseline" data-check-all="false">{{'None'|trans}}</button>
             </p>
 
-            {% for type, disp in generate_derivatives_types %}
+            {% for type, disp in del_derivatives_types %}
               <p class="form-check">
                 <input class="form-check-input" type="checkbox" id="del_derivatives_type_{{type}}" name="del_derivatives_type[]" value="{{type}}">
                 <label class="form-check-label" for="del_derivatives_type_{{type}}">{{disp}}</label>

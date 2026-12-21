@@ -23,7 +23,7 @@ class ApiTokenTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($user);
 
-        $response = $client->request('POST', '/api/me/tokens', ['json' => ['name' => 'my script', 'expiresAt' => '+1 week']]);
+        $response = $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => 'my script', 'expiresAt' => '+1 week']]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
         $this->assertJsonContains(['name' => 'my script']);
@@ -58,7 +58,7 @@ class ApiTokenTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($this->createUser());
 
-        $client->request('POST', '/api/me/tokens', ['json' => ['name' => '', 'expiresAt' => '-1 day']]);
+        $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => '', 'expiresAt' => '-1 day']]);
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertJsonContains(['violations' => [['propertyPath' => 'name'], ['propertyPath' => 'expiresAt']]]);
@@ -90,7 +90,7 @@ class ApiTokenTest extends ApiTestCase
         $client->request('GET', sprintf('/api/me/tokens/%d', $janeToken->getId()));
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
 
-        $client->request('DELETE', sprintf('/api/me/tokens/%d', $janeToken->getId()));
+        $client->request('DELETE', sprintf('/api/me/tokens/%d', $janeToken->getId()), ['headers' => self::SESSION_WRITE_HEADERS]);
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
@@ -101,7 +101,7 @@ class ApiTokenTest extends ApiTestCase
         $client = static::createClient();
         $client->loginUser($user);
 
-        $client->request('DELETE', sprintf('/api/me/tokens/%d', $apiToken->getId()));
+        $client->request('DELETE', sprintf('/api/me/tokens/%d', $apiToken->getId()), ['headers' => self::SESSION_WRITE_HEADERS]);
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
 
         static::createClient()->request('GET', '/api/me', ['auth_bearer' => $plainToken]);

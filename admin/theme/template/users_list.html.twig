@@ -12,7 +12,6 @@
 {% block javascripts %}
   {{parent()}}
   <script>
-    var ws_url = '{{ ws }}';
     var phyxo_msg = phyxo_msg || {};
     phyxo_msg.n_users_selected = "{{ '%d users selected'|trans }}";
     phyxo_msg.no_user_selected = "{{ 'No user selected'|trans }}";
@@ -84,16 +83,16 @@
           data: 'username'
         },
         {
-          data: 'userInfos.status'
+          data: 'status'
         },
         {
-          data: 'mail_address'
+          data: 'email'
         }, {
-          data: 'groups'
+          data: 'groupIds'
         }, {
-          data: 'userInfos.level'
+          data: 'level'
         }, {
-          data: 'registration_date_string'
+          data: 'registrationDate'
         }
       ],
       language: {
@@ -133,6 +132,7 @@
 {% endblock %}
 
 {% block content %}
+  <div class="alert users-messages" role="alert" aria-live="polite" style="display: none"></div>
   <p>
     <a href="{{ path('admin_user_add') }}" class="btn btn-submit">
       <i class="fa fa-plus-circle"></i>
@@ -404,7 +404,7 @@
           <% if (!user.isProtected) { %>
             <select class="form-select" name="status">
               <% _.each( user.statusOptions, function( option ){ %>
-                <optionselected="selected"<% value="<%- option.value%>" <% if (option.isSelected) { %> } %>><%- option.label %></option>
+                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
               <% }); %>
             </select>
           <% } else { %>
@@ -417,7 +417,7 @@
         <label>{{'Privacy level'|trans}}
           <select class="form-select" name="level">
             <% _.each( user.levelOptions, function( option ){ %>
-              <optionselected="selected"<% value="<%- option.value%>" <% if (option.isSelected) { %> } %>><%- option.label %></option>
+              <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
             <% }); %>
           </select>
         </label>
@@ -425,8 +425,8 @@
 
       <div class="form-check">
         <input type="checkbox" class="form-check-input" id="enabled_high" name="enabled_high" <% if (user.enabled_high === true) { %> checked="checked" <% } %>>
-        <label class="form-check-label" for="enabled_high">{{'High definition enabled'|trans}}
-        </div>
+        <label class="form-check-label" for="enabled_high">{{'High definition enabled'|trans}}</label>
+      </div>
 
         <div class="userProperty">
           <label>{{'Groups'|trans}}
@@ -447,7 +447,7 @@
           <label>{{'Theme'|trans}}
             <select class="form-select" name="theme">
               <% _.each( user.themeOptions, function( option ){ %>
-                <optionselected="selected"<% value="<%- option.value%>" <% if (option.isSelected) { %> } %>><%- option.label %></option>
+                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
               <% }); %>
             </select>
           </label>
@@ -457,7 +457,7 @@
           <label>{{'Language'|trans}}
             <select class="form-select" name="language">
               <% _.each( user.languageOptions, function( option ){ %>
-                <optionselected="selected"<% value="<%- option.value%>" <% if (option.isSelected) { %> } %>><%- option.label %></option>
+                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
               <% }); %>
             </select>
           </label>

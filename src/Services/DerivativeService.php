@@ -11,6 +11,7 @@
 
 namespace App\Services;
 
+use App\Entity\Image;
 use App\Enum\ImageSizeType;
 use Phyxo\Image\DerivativeParams;
 use Symfony\Component\Filesystem\Filesystem;
@@ -18,7 +19,7 @@ use Symfony\Component\Finder\Finder;
 
 class DerivativeService
 {
-    public function __construct(private readonly string $mediaCacheDir, private readonly string $rootProjectDir, private readonly string $uploadDir)
+    public function __construct(private readonly string $mediaCacheDir)
     {
     }
 
@@ -62,27 +63,21 @@ class DerivativeService
         }
     }
 
-    /**
-     * Deletes derivatives of a particular element.
-     */
-    public function deleteForElement(string $path, string $type = 'all'): void
+    public function deleteForImage(Image $image, string $type = 'all'): void
     {
+        if (!is_dir($this->mediaCacheDir)) {
+            return;
+        }
+
+        // names built by MediaController: <path>-<type>.<extension>, <path>-cu_<sizes>.<extension> for a custom size
+        $type_pattern = $type === 'all' ? '[a-z0-9]{2}' : preg_quote(DerivativeParams::derivativeToUrl($type), '#');
+        $pattern = '#^' . preg_quote($image->getPathBasename(), '#') . '-' . $type_pattern . '(_[a-zA-Z0-9]+)?\.[a-zA-Z0-9]+$#';
+
         $fs = new Filesystem();
-
-        $relative_path = $fs->makePathRelative(sprintf('%s/%s', $this->rootProjectDir, $path), $this->uploadDir);
-        $relative_path = sprintf('%s/%s', basename($this->uploadDir), $relative_path);
-        $relative_path = rtrim($relative_path, '/');
-
-        $dot = strrpos($relative_path, '.');
-        $pattern = $type === 'all' ? '-.*' : '-' . DerivativeParams::derivativeToUrl($type) . '.*';
-        $pattern = '#' . substr_replace($relative_path, $pattern, $dot === false ? 0 : $dot, 0) . '#';
-
         $finder = new Finder();
         $finder->files()->in($this->mediaCacheDir)->path($pattern);
-        if ($finder->hasResults()) {
-            foreach ($finder as $file) {
-                $fs->remove($file->getPathname());
-            }
+        foreach ($finder as $file) {
+            $fs->remove($file->getPathname());
         }
     }
 }

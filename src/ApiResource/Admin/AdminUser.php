@@ -89,6 +89,8 @@ final class AdminUser
         #[ApiProperty(description: 'Can see images in high definition.')]
         public bool $enabledHigh,
         public ?DateTimeInterface $registrationDate,
+        #[ApiProperty(description: 'Date of the last page seen by the user, from the history.')]
+        public ?DateTimeInterface $lastVisit = null,
     ) {
     }
 }

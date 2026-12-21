@@ -145,7 +145,6 @@ class AdminPhotosController extends AbstractController
         }
 
         $tpl_params['CACHE_KEYS'] = Utils::getAdminClientCacheKeys($managerRegistry, ['categories'], $this->generateUrl('homepage'));
-        $tpl_params['ws'] = $this->generateUrl('ws');
 
         $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
         $tpl_params['U_EDIT_PATTERN'] = $this->generateUrl('admin_photo', ['image_id' => 0]);

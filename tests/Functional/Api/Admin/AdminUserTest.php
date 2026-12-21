@@ -166,6 +166,30 @@ class AdminUserTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
     }
 
+    public function testLastVisitAndSessionAuthentication(): void
+    {
+        foreach (['2026-03-01 10:00:00', '2026-03-02 08:30:15'] as $date) {
+            $history = new History();
+            $history->setUser($this->john);
+            $history->setDate(new DateTime($date));
+            $history->setTime(new DateTime($date));
+            $history->setIp('127.0.0.1');
+            $history->setSection(PictureSectionType::ALBUMS);
+            $this->getEntityManager()->persist($history);
+        }
+
+        $this->getEntityManager()->flush();
+
+        // the administration pages call the API with the session cookie
+        $client = static::createClient();
+        $client->loginUser($this->admin);
+        $data = $client->request('GET', '/api/admin/users?username=john', ['headers' => ['Accept' => 'application/ld+json']])->toArray();
+        $this->assertResponseIsSuccessful();
+        $this->assertStringStartsWith('2026-03-02T08:30:15', $data['member'][0]['lastVisit']);
+        $this->assertNull($this->jsonRequest('GET', sprintf('/api/admin/users/%d', $this->admin->getId()), $this->adminToken)['lastVisit']);
+        $this->assertStringStartsWith('2026-03-02T08:30:15', $this->jsonRequest('GET', sprintf('/api/admin/users/%d', $this->john->getId()), $this->adminToken)['lastVisit']);
+    }
+
     public function testDeleteUser(): void
     {
         $album = $this->createAlbum('Private', status: Album::STATUS_PRIVATE);

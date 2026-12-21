@@ -1,3 +1,7 @@
+import { AlbumsApi } from './albums-api';
+import { adminApiClient } from './api-client';
+import { TagsApi } from './tags-api';
+
 (function ($, exports) {
   'use strict';
 
@@ -208,24 +212,12 @@
    * @param options {object}
    *    - serverId (recommended) identifier of the Phyxo instance
    *    - serverKey (required) state of collection server-side
-   *    - rootUrl (required) used for WS call
    */
   var CategoriesCache = function (options) {
     options.key = 'categoriesAdminList';
 
     options.loader = function (callback) {
-      $.getJSON(ws_url + '?method=pwg.categories.getAdminList', function (
-        data
-      ) {
-        var cats = data.result.categories.map(function (c, i) {
-          c.pos = i;
-          delete c['comment'];
-          delete c['uppercats'];
-          return c;
-        });
-
-        callback(cats);
-      });
+      new AlbumsApi(adminApiClient()).listForCache().then(callback);
     };
 
     this._init(options);
@@ -258,22 +250,12 @@
    * @param options {object}
    *    - serverId (recommended) identifier of the Phyxo instance
    *    - serverKey (required) state of collection server-side
-   *    - rootUrl (required) used for WS call
    */
   var TagsCache = function (options) {
     options.key = 'tagsAdminList';
 
     options.loader = function (callback) {
-      $.getJSON(ws_url + '?method=pwg.tags.getAdminList', function (data) {
-        var tags = data.result.tags.map(function (t) {
-          t.id = '~~' + t.id + '~~';
-          delete t['url_name'];
-          delete t['lastmodified'];
-          return t;
-        });
-
-        callback(tags);
-      });
+      new TagsApi(adminApiClient()).listForCache().then(callback);
     };
 
     this._init(options);
@@ -306,21 +288,17 @@
    * @param options {object}
    *    - serverId (recommended) identifier of the Phyxo instance
    *    - serverKey (required) state of collection server-side
-   *    - rootUrl (required) used for WS call
    */
   var GroupsCache = function (options) {
     options.key = 'groupsAdminList';
 
     options.loader = function (callback) {
-      $.getJSON(ws_url + '?method=pwg.groups.getList&per_page=9999', function (
-        data
-      ) {
-        var groups = data.result.groups.map(function (g) {
-          delete g['lastmodified'];
-          return g;
-        });
-
-        callback(groups);
+      adminApiClient().fetchAll('/admin/groups').then(function (groups) {
+        callback(
+          groups.map(function (group) {
+            return { id: group.id, name: group.name, is_default: group.isDefault };
+          })
+        );
       });
     };
 
@@ -354,31 +332,18 @@
    * @param options {object}
    *    - serverId (recommended) identifier of the Phyxo instance
    *    - serverKey (required) state of collection server-side
-   *    - rootUrl (required) used for WS call
    */
   var UsersCache = function (options) {
     options.key = 'usersAdminList';
 
     options.loader = function (callback) {
-      var users = [];
-
-      // recursive loader
-      (function load(page) {
-        jQuery.getJSON(
-          ws_url +
-            '?method=pwg.users.getList&display=username&per_page=9999&page=' +
-            page,
-          function (data) {
-            users = users.concat(data.result.users);
-
-            if (data.result.paging.count == data.result.paging.per_page) {
-              load(++page);
-            } else {
-              callback(users);
-            }
-          }
+      adminApiClient().fetchAll('/admin/users').then(function (users) {
+        callback(
+          users.map(function (user) {
+            return { id: user.id, username: user.username };
+          })
         );
-      })(0);
+      });
     };
 
     this._init(options);

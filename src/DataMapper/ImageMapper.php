@@ -274,7 +274,7 @@ class ImageMapper
             }
 
             if ($ok) {
-                $this->derivativeService->deleteForElement($image->getPath());
+                $this->derivativeService->deleteForImage($image);
                 $new_ids[] = $image->getId();
             } else {
                 break;

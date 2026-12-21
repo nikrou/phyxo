@@ -27,6 +27,8 @@ abstract class ApiTestCase extends BaseApiTestCase
     use ResetDatabase;
     use Factories;
     use GalleryFixturesTrait;
+    /** Requests authenticated by the session cookie need it to change anything (ApiSessionWriteSubscriber). */
+    protected const array SESSION_WRITE_HEADERS = ['X-Requested-With' => 'phyxo'];
 
     protected static ?bool $alwaysBootKernel = true;
 

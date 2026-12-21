@@ -1,4 +1,5 @@
 import 'selectize';
+import { searchTags, setImageTags } from './api/image';
 
 $.flashMessage = function(source, data) {
     $(source).html('');
@@ -28,16 +29,16 @@ function changeSubmitStatus(status) {
     }
 }
 
-function formResponse(data, textStatus) {
+function formResponse(errorMessage) {
     let message = '';
     changeSubmitStatus('disabled');
 
     message += '<div class="alert-dissmissible';
 
-    if (data.stat == 'ok') {
+    if (errorMessage === null) {
         message += ' alert alert-info">' + user_tags.tags_updated;
     } else {
-        message += 'alert alert-error">' + data.message;
+        message += ' alert alert-error">' + $('<span>').text(errorMessage).html();
     }
     message += '<button type="button" class="close" data-dismiss="alert" aria-label="Close">';
     message += '<span aria-hidden="true">&times;</span>';
@@ -72,12 +73,15 @@ $(function() {
             if (!query.length) {
                 return callback;
             }
-            $.getJSON(user_tags.ws_getList, 'q=' + query, function(data) {
-                for (var i = 0; i < data.result.tags.length; i++) {
-                    data.result.tags[i]['id'] = '~~' + data.result.tags[i]['id'] + '~~';
-                }
-                callback(data.result.tags);
-            });
+            searchTags(phyxo_root_url, query)
+                .then(function(tags) {
+                    callback(tags.map(function(tag) {
+                        return { id: '~~' + tag.id + '~~', name: tag.name };
+                    }));
+                })
+                .catch(function() {
+                    callback();
+                });
         },
         onChange: function() {
             changeSubmitStatus('enabled');
@@ -94,18 +98,14 @@ $(function() {
 });
 
 $('#user-tags-form').submit(function(e) {
-    var serialized_form = $(this).serialize();
-    serialized_form = serialized_form.replace(/user_tags/g, 'tags');
-
-    $.post(
-        $(this).attr('action'),
-        serialized_form,
-        function(data, textStatus) {
-            formResponse(data, textStatus);
-        },
-        'json'
-    ).fail(function(data, textStatus) {
-        formResponse(data.responseJSON, textStatus);
-    });
     e.preventDefault();
+
+    const imageId = $(this).find('input[name="image_id"]').val();
+    setImageTags(phyxo_root_url, imageId, $.user_tags_target.val() || [])
+        .then(function() {
+            formResponse(null);
+        })
+        .catch(function(error) {
+            formResponse(error.message);
+        });
 });

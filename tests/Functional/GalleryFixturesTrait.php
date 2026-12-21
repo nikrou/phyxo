@@ -40,6 +40,20 @@ trait GalleryFixturesTrait
             ->create();
     }
 
+    /**
+     * The configuration the installer inserts, without which some pages cannot be displayed.
+     */
+    protected function insertInstallationConfiguration(): void
+    {
+        $connection = $this->getEntityManager()->getConnection();
+        $prefix = $_SERVER['DATABASE_PREFIX'] ?? 'phyxo_';
+        $sql = (string) file_get_contents(static::getContainer()->getParameter('kernel.project_dir') . '/install/config.sql');
+        $sql = preg_replace('/^--.*$/m', '', $sql);
+        foreach (array_filter(array_map(trim(...), explode(";\n", (string) $sql))) as $query) {
+            $connection->executeStatement(str_replace('phyxo_', $prefix, rtrim($query, ';')));
+        }
+    }
+
     protected function getEntityManager(): EntityManagerInterface
     {
         /** @var EntityManagerInterface $entityManager */

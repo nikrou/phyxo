@@ -1,13 +1,24 @@
 import plupload from 'plupload'
 
+import { AlbumsApi } from './albums-api'
+import { adminApiClient } from './api-client'
+import {
+  parseUploadedImage,
+  uploadErrorMessage,
+  uploadFields,
+  uploadSettings,
+} from './upload-api'
+
 $(function () {
   if (phyxo === undefined || phyxo.uploader_id === undefined) {
     return
   }
 
+  const apiClient = adminApiClient()
+  const { url: uploadUrl, headers: uploadHeaders } = uploadSettings(apiClient)
   const uploadedPhotos = []
   let filesList = []
-  let uploadCategory = null
+  let uploadAlbumId = null
 
   const startUploadButton = $('#startUpload')
   const addFilesButton = $('#addFiles')
@@ -20,7 +31,8 @@ $(function () {
     browse_button: 'addFiles',
     container: document.getElementById(phyxo.uploader_id),
     runtimes: 'html5',
-    url: ws_url + '?method=pwg.images.upload',
+    url: uploadUrl,
+    headers: uploadHeaders,
     chunk_size: '500kb',
     filters: {
       max_file_size: '1000mb',
@@ -94,26 +106,42 @@ $(function () {
     $('#uploadingActions').show()
 
     $('select[name="level"]').attr('disabled', 'disabled')
-    up.setOption('multipart_params', {
-      category: $('select[name="category"] option:selected').val(),
-      level: $('select[name="level"] option:selected').val(),
-    })
+    uploadAlbumId = parseInt(
+      $('select[name="category"] option:selected').val(),
+      10
+    )
+    up.setOption(
+      'multipart_params',
+      uploadFields(
+        uploadAlbumId,
+        parseInt($('select[name="level"] option:selected').val(), 10),
+        file.name,
+        file.id
+      )
+    )
+  })
+
+  // plupload always sends the file name as "name", which the API takes as the title of the image:
+  // the file name goes in "fileName" (uploadFields)
+  uploader.bind('BeforeChunkUpload', function (up, file, args) {
+    delete args.name
   })
 
   uploader.bind('FileUploaded', function (up, file, info) {
     handleStatus(file)
 
-    const data = JSON.parse(info.response)
-    const image = `<a href="${phyxo_msg.u_edit_pattern.replace(
-      0,
-      data.result.image_id
-    )}"><img src="${data.result.src}" class="thumbnail" title="${
-      data.result.name
-    }" alt=""></a>`
-    uploadedPhotosArea.find('.photos').prepend(image)
+    const image = parseUploadedImage(info.response)
+    const link = $('<a>').attr(
+      'href',
+      phyxo_msg.u_edit_pattern.replace(0, image.id)
+    )
+    $('<img class="thumbnail" alt="">')
+      .attr('src', image.thumbnailUrl ?? '')
+      .attr('title', image.name)
+      .appendTo(link)
+    uploadedPhotosArea.find('.photos').prepend(link)
 
-    uploadedPhotos.push(parseInt(data.result.image_id))
-    uploadCategory = data.result.category
+    uploadedPhotos.push(image.id)
   })
 
   uploader.bind('StateChanged', function (up) {
@@ -141,18 +169,25 @@ $(function () {
       )}</li></ul>`
     )
 
-    const album_link = `<a href="${phyxo_msg.u_album_pattern.replace(
-      '0',
-      uploadCategory.id
-    )}">${uploadCategory.label}</a>`
+    if (uploadAlbumId !== null && uploadedPhotos.length > 0) {
+      new AlbumsApi(apiClient)
+        .get(uploadAlbumId)
+        .then((album) => {
+          const album_link = $('<a>')
+            .attr('href', phyxo_msg.u_album_pattern.replace('0', album.id))
+            .text(album.fullName)
 
-    const html_link = sprintf(
-      phyxo_msg.albumSummary_label,
-      album_link,
-      parseInt(uploadCategory.nb_photos)
-    )
+          const html_link = sprintf(
+            phyxo_msg.albumSummary_label,
+            album_link.prop('outerHTML'),
+            album.imageCount
+          )
 
-    $('.infos ul').append(`<li>${html_link}</li>`)
+          $('.infos ul').append(`<li>${html_link}</li>`)
+        })
+        .catch(() => {})
+    }
+
     $('.infos').show()
 
     $('#batch_photos').val(uploadedPhotos.join(','))
@@ -173,7 +208,7 @@ $(function () {
     let message
 
     if (file) {
-      message = err.message
+      message = uploadErrorMessage(err.response) ?? err.message
 
       if (err.details) {
         message += ' (' + err.details + ')'

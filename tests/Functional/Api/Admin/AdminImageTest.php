@@ -137,6 +137,51 @@ class AdminImageTest extends ApiTestCase
         $this->assertFileExists(dirname(__DIR__, 3) . substr($path, 1));
     }
 
+    public function testUploadImageInChunks(): void
+    {
+        $sample = (string) file_get_contents(dirname(__DIR__, 3) . '/fixtures/media/sample.jpg');
+        $chunks = str_split($sample, (int) ceil(strlen($sample) / 3));
+        $this->assertCount(3, $chunks);
+        $fields = ['albumIds' => [$this->travels->getId()], 'uploadId' => 'o_1abc-2', 'chunks' => '3', 'fileName' => 'sample.jpg'];
+        $imageCount = $this->getEntityManager()->getRepository(Image::class)->count([]);
+
+        // out of order
+        $this->upload([...$fields, 'chunk' => '1'], $this->chunkFile($chunks[1]), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->upload([...$fields, 'chunk' => '0'], $this->chunkFile($chunks[0]), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $this->upload([...$fields, 'chunk' => '1'], $this->chunkFile($chunks[1]), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+        $this->assertSame($imageCount, $this->getEntityManager()->getRepository(Image::class)->count([]));
+
+        $data = $this->upload([...$fields, 'chunk' => '2'], $this->chunkFile($chunks[2]), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertSame('sample.jpg', $data['file']);
+        $this->assertSame(md5($sample), $data['md5sum']);
+
+        $image = $this->getEntityManager()->getRepository(Image::class)->find($data['id']);
+        $this->assertInstanceOf(Image::class, $image);
+        $this->uploadedFiles[] = dirname(__DIR__, 3) . substr((string) $image->getPath(), 1);
+        $this->assertSame([], glob(dirname(__DIR__, 3) . '/upload/buffer/chunks-*') ?: []);
+    }
+
+    public function testChunksOfAnotherUserAreNotMixed(): void
+    {
+        $fields = ['albumIds' => [$this->travels->getId()], 'uploadId' => 'shared-id', 'chunks' => '2'];
+        $this->upload([...$fields, 'chunk' => '0'], $this->chunkFile('first part'), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_ACCEPTED);
+
+        [, $otherToken] = $this->createApiToken($this->createUser('other admin', UserStatusType::ADMIN));
+        $this->upload([...$fields, 'chunk' => '1'], $this->chunkFile('second part'), 'blob', $otherToken);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        $this->upload([...$fields, 'uploadId' => '../etc', 'chunk' => '0'], $this->chunkFile('first part'), 'blob');
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+
+        new Filesystem()->remove(glob(dirname(__DIR__, 3) . '/upload/buffer/chunks-*') ?: []);
+    }
+
     public function testInvalidUploads(): void
     {
         $this->upload([]);
@@ -156,14 +201,14 @@ class AdminImageTest extends ApiTestCase
      *
      * @return array<string, mixed>
      */
-    private function upload(array $fields, ?string $source = null, string $name = 'sample.jpg'): array
+    private function upload(array $fields, ?string $source = null, string $name = 'sample.jpg', ?string $token = null): array
     {
         // the uploaded file is moved into the gallery: send a copy
         $copy = (string) tempnam(sys_get_temp_dir(), 'phyxo');
         copy($source ?? dirname(__DIR__, 3) . '/fixtures/media/sample.jpg', $copy);
 
         $response = static::createClient()->request('POST', '/api/admin/images', [
-            'auth_bearer' => $this->adminToken,
+            'auth_bearer' => $token ?? $this->adminToken,
             'headers' => ['Content-Type' => 'multipart/form-data'],
             'extra' => [
                 'parameters' => $fields,
@@ -171,7 +216,15 @@ class AdminImageTest extends ApiTestCase
             ],
         ]);
 
-        return $response->toArray(false);
+        return $response->getStatusCode() === Response::HTTP_ACCEPTED ? [] : $response->toArray(false);
+    }
+
+    private function chunkFile(string $content): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'phyxo');
+        file_put_contents($path, $content);
+
+        return $path;
     }
 
     /**

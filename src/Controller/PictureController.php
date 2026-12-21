@@ -42,6 +42,7 @@ use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\File\Exception\AccessDeniedException;
@@ -87,6 +88,7 @@ class PictureController extends AbstractController
         EventDispatcherInterface $eventDispatcher,
         AppUserService $appUserService,
         array $publicTemplates,
+        string $rootProjectDir,
         PictureSectionType $section = PictureSectionType::ALBUM,
         array $extra = [],
     ): Response {
@@ -359,9 +361,6 @@ class PictureController extends AbstractController
             $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = 1;
         }
 
-        $tpl_params['USER_TAGS_WS_GETLIST'] = $this->generateUrl('ws', ['method' => 'pwg.tags.getFilteredList']);
-        $tpl_params['USER_TAGS_UPDATE_SCRIPT'] = $this->generateUrl('ws', ['method' => 'pwg.images.setRelatedTags']);
-
         $tpl_params['related_categories'] = [];
         foreach ($imageAlbumRepository->findBy(['image' => $image_id]) as $image_album) {
             $tpl_params['related_categories'][] = $albumMapper->getBreadcrumb($image_album->getAlbum())[0];
@@ -372,7 +371,7 @@ class PictureController extends AbstractController
         }
 
         if ($conf['show_exif'] || $conf['show_iptc']) {
-            $tpl_params = array_merge($tpl_params, $this->addMetadataInfos($metadata, $conf, $picture['path']));
+            $tpl_params = array_merge($tpl_params, $this->addMetadataInfos($metadata, $conf, Path::makeAbsolute($picture['path'], $rootProjectDir)));
         }
 
         if ($conf['activate_comments']) {

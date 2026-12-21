@@ -242,7 +242,6 @@ class AdminPhotoController extends AbstractController
         $tpl_params['represented_albums'] = $represented_albums;
         $tpl_params['STORAGE_ALBUM'] = $storage_category_id;
         $tpl_params['CACHE_KEYS'] = Utils::getAdminClientCacheKeys($managerRegistry, ['tags', 'categories'], $this->generateUrl('homepage'));
-        $tpl_params['ws'] = $this->generateUrl('ws');
 
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
@@ -331,11 +330,11 @@ class AdminPhotoController extends AbstractController
 
             foreach ($image_std_params->getDefinedTypeMap() as $std_params) {
                 if ($std_params->getSizing()->getMaxCrop() !== 0.0) {
-                    $derivativeService->deleteForElement($image->getPath(), $std_params->type->value);
+                    $derivativeService->deleteForImage($image, $std_params->type->value);
                 }
             }
 
-            $derivativeService->deleteForElement($image->getPath(), ImageSizeType::CUSTOM->value);
+            $derivativeService->deleteForImage($image, ImageSizeType::CUSTOM->value);
 
             return $this->redirectToRoute('admin_photo_coi', ['image_id' => $image_id, 'category_id' => $category_id]);
         }
@@ -403,7 +402,7 @@ class AdminPhotoController extends AbstractController
             $imageOptimizer->write($image_src);
             $imageRepository->addOrUpdateImage($image);
 
-            $derivativeService->deleteForElement($image->getPath());
+            $derivativeService->deleteForImage($image);
         }
 
         $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);

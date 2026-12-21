@@ -152,7 +152,6 @@ class AdminUsersController extends AbstractController
         $tpl_params['level_options'] = $level_options;
         $tpl_params['level_selected'] = $guestUser->getUserInfos()->getLevel()->value;
 
-        $tpl_params['ws'] = $this->generateUrl('ws');
         $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
 
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_users');

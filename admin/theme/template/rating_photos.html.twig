@@ -90,7 +90,7 @@
 				    </td>
 				    <td>{{rate.date|date}}</td>
 				    <td>
-					<button data-confirm="{{'Are you sure?'|trans}}" data-action="{{WS_RATES_DELETE}}" data-data="{'image_id': {{image.id}},'user_id': {{rate.user_id}}{% if rate.anonymous_id %},'anonymous_id': '{{rate.anonymous_id}}'{% endif %}}" data-method="POST" data-delete="#rate-{{rate.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
+					<button data-delete-rates-of="{{rate.user_id}}" data-rate-image="{{image.id}}"{% if rate.anonymous_id %} data-rate-anonymous-id="{{rate.anonymous_id}}"{% endif %} data-delete="#rate-{{rate.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
 				    </td>
 				</tr>
 			    {% endfor %}

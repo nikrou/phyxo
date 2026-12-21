@@ -1,4 +1,5 @@
 import { addImagesToCaddie } from './api/caddie'
+import { rateImage, setPrivacyLevel } from './api/image'
 
 $.flashMessage = function (source, data) {
   $(source).find('.message').remove()
@@ -12,65 +13,38 @@ $.fn.flashMessage = function (data) {
 }
 
 $(function () {
-  function setPrivacyLevel(id, level, label) {
-    const url = phyxo_root_url + 'ws?method=pwg.images.setPrivacyLevel'
-
-    const fetch_params = {
-      method: 'POST',
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      headers: new Headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ image_id: id, level: level }),
-    }
-
-    fetch(url, fetch_params)
-      .then((response) => response.json())
-      .then((json) => {
-        $('#dropdownPermissions').html(label)
-        $('.permission-li').removeClass('active')
-        $('#permission-' + level).addClass('active')
-      })
-      .catch((err) => console.log(err))
+  function showPrivacyLevel(level, label) {
+    $('#dropdownPermissions').html(label)
+    $('.permission-li').removeClass('active')
+    $('#permission-' + level).addClass('active')
   }
 
-  function updateRating(image_id, rate) {
-    const url = phyxo_root_url + 'ws?method=pwg.images.rate'
-
-    const fetch_params = {
-      method: 'POST',
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      headers: new Headers({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ image_id: image_id, rate: rate }),
+  function showRating(rating) {
+    $('#updateRate').html(phyxo_update_your_rating)
+    $('#ratingScore').html(
+      rating.score === null ? '' : String(Math.round(rating.score * 100) / 100)
+    )
+    let count_message = ''
+    if (rating.count == 1) {
+      count_message = phyxo_rating_1.replace('%d', rating.count)
+    } else {
+      count_message = phyxo_ratings.replace('%d', rating.count)
     }
-
-    fetch(url, fetch_params)
-      .then((response) => response.json())
-      .then((json) => json.result)
-      .then((rating) => {
-        $('#updateRate').html(phyxo_update_your_rating)
-        $('#ratingScore').html(rating.score)
-        let count_message = ''
-        if (rating.count == 1) {
-          count_message = phyxo_rating_1.replace('%d', rating.count)
-        } else {
-          count_message = phyxo_ratings.replace('%d', rating.count)
-        }
-        $('#ratingCount').html(' (' + count_message + ')')
-      })
-      .catch((err) => console.log(err))
+    $('#ratingCount').html(' (' + count_message + ')')
   }
 
   $('#rateForm input[name="rating"]').change(function (e) {
-    updateRating(phyxo_image_id, this.value)
+    rateImage(phyxo_root_url, phyxo_image_id, this.value)
+      .then(showRating)
+      .catch((err) => console.log(err))
   })
 
   $('[data-action="setPrivacyLevel"]').click(function (e) {
-    setPrivacyLevel(
-      $(this).data('id'),
-      $(this).data('level'),
-      $(this).data('label')
-    )
+    const level = $(this).data('level')
+    const label = $(this).data('label')
+    setPrivacyLevel(phyxo_root_url, $(this).data('id'), level)
+      .then(() => showPrivacyLevel(level, label))
+      .catch((err) => console.log(err))
   })
 
   $('[data-action="addToCaddie"]').click(async function (e) {

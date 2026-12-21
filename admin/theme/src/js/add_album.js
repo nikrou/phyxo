@@ -1,5 +1,7 @@
 import 'selectize'
 import './LocalStorageCache'
+import { AlbumsApi } from './albums-api'
+import { adminApiClient } from './api-client'
 
 $(function () {
   if ($('#addAlbumForm').length === 0) {
@@ -30,6 +32,7 @@ $.fn.pwgAddAlbum = function (options) {
   }
 
   var $popup = $('#addAlbumForm')
+  var albumsApi = new AlbumsApi(adminApiClient())
 
   function init() {
     if ($popup.data('init')) {
@@ -43,7 +46,7 @@ $.fn.pwgAddAlbum = function (options) {
         categories.push({
           id: 0,
           fullname: '------------',
-          global_rank: 0,
+          pos: -1,
         })
 
         return categories
@@ -60,33 +63,20 @@ $.fn.pwgAddAlbum = function (options) {
         name = $popup.find('[name=category_name]').val(),
         target = $popup.data('target')
 
-      $.ajax({
-        url: ws_url,
-        type: 'POST',
-        dataType: 'json',
-        data: {
-          method: 'pwg.categories.add',
-          parent: parent_id,
-          name: name,
-        },
-        beforeSend: function () {
-          $('#albumCreationLoading').show()
-        },
-        success: function (data) {
+      $('#albumCreationLoading').show()
+
+      albumsApi
+        .create(name, parent_id != 0 ? parseInt(parent_id, 10) : null)
+        .then(function (album) {
           $('#albumCreationLoading').hide()
           $('[data-add-album="' + target + '"]').colorbox.close()
 
-          var newAlbum = data.result.id,
-            newAlbum_name = '',
-            newAlbum_rank = '0'
-
-          if (parent_id != 0) {
-            newAlbum_name =
-              albumParent[0].selectize.options[parent_id].fullname + ' / '
-            newAlbum_rank =
-              albumParent[0].selectize.options[parent_id].global_rank + '.1'
-          }
-          newAlbum_name += name
+          var newAlbum = album.id,
+            newAlbum_name = album.fullName,
+            newAlbum_pos =
+              parent_id != 0
+                ? albumParent[0].selectize.options[parent_id].pos + 0.5
+                : -1
 
           var $albumSelect = $('[name="' + target + '"]')
 
@@ -118,22 +108,25 @@ $.fn.pwgAddAlbum = function (options) {
             } else {
               $albumSelect[0].selectize.addOption({
                 id: newAlbum,
+                name: album.name,
                 fullname: newAlbum_name,
-                global_rank: newAlbum_rank,
+                pos: newAlbum_pos,
               })
 
               $albumSelect[0].selectize.setValue(newAlbum)
             }
           }
 
+          // the next page load fetches the albums again
+          options.cache.clear()
+
           albumParent.val('')
           $('#albumSelection, .selectFiles, .showFieldset').show()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {
+        })
+        .catch(function (error) {
           $('#albumCreationLoading').hide()
-          $('#categoryNameError').text(errorThrows).css('color', 'red')
-        },
-      })
+          $('#categoryNameError').text(error.message).css('color', 'red')
+        })
     })
   }
 

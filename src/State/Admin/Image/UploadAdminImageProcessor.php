@@ -21,19 +21,23 @@ use App\Exception\InvalidUploadException;
 use App\Repository\AlbumRepository;
 use App\Repository\ImageRepository;
 use App\Services\ImageUploader;
+use App\Services\UploadChunkBuffer;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Override;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
- * Multipart upload: "file", "albumIds[]", and optional "name" and "level".
+ * Multipart upload: "file", "albumIds[]", and optional "name", "level" and "fileName". A file larger than the
+ * upload limits of PHP is sent in several requests with "uploadId", "chunk" and "chunks": each request but the
+ * last one gets 202 and no content.
  *
- * @implements ProcessorInterface<mixed, AdminImage>
+ * @implements ProcessorInterface<mixed, AdminImage|Response>
  */
 final readonly class UploadAdminImageProcessor implements ProcessorInterface
 {
@@ -44,11 +48,12 @@ final readonly class UploadAdminImageProcessor implements ProcessorInterface
         private AdminImageFactory $adminImageFactory,
         private EntityManagerInterface $entityManager,
         private Security $security,
+        private UploadChunkBuffer $uploadChunkBuffer,
     ) {
     }
 
     #[Override]
-    public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): AdminImage
+    public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): AdminImage|Response
     {
         $request = $context['request'] ?? null;
         $user = $this->security->getUser();
@@ -92,11 +97,35 @@ final readonly class UploadAdminImageProcessor implements ProcessorInterface
         }
 
         $name = trim($request->request->getString('name'));
+        $fileName = trim($request->request->getString('fileName'));
+        if ($fileName === '') {
+            $fileName = $file->getClientOriginalName();
+        }
+
+        $path = $file->getPathname();
+        $uploadId = null;
+        if ($request->request->has('chunks')) {
+            $uploadId = $request->request->getString('uploadId');
+
+            try {
+                $path = $this->uploadChunkBuffer->append((int) $user->getId(), $uploadId, $request->request->getInt('chunk', -1), $request->request->getInt('chunks'), $file->getPathname());
+            } catch (InvalidUploadException $e) {
+                throw self::invalid('chunk', $e->getMessage());
+            }
+
+            if ($path === null) {
+                return new Response(null, Response::HTTP_ACCEPTED);
+            }
+        }
 
         try {
-            $image = $this->imageUploader->add($file->getPathname(), $file->getClientOriginalName(), $user, $albumIds, $level);
+            $image = $this->imageUploader->add($path, $fileName, $user, $albumIds, $level);
         } catch (InvalidUploadException $e) {
             throw self::invalid('file', $e->getMessage());
+        } finally {
+            if ($uploadId !== null) {
+                $this->uploadChunkBuffer->remove((int) $user->getId(), $uploadId);
+            }
         }
 
         if ($name !== '') {

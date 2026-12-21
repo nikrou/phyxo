@@ -17,7 +17,6 @@ use App\Entity\User;
 use App\Enum\UserStatusType;
 use App\Tests\Factory\UserFactory;
 use App\Update\UpdateCheckCache;
-use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -33,6 +32,7 @@ use Zenstruck\Foundry\Test\ResetDatabase;
  */
 class AdminPagesTest extends WebTestCase
 {
+    use GalleryFixturesTrait;
     use ResetDatabase;
     use Factories;
 
@@ -158,7 +158,7 @@ class AdminPagesTest extends WebTestCase
         $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
         $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
         $entityManager->flush();
-        $this->insertInstallationConfiguration($entityManager->getConnection());
+        $this->insertInstallationConfiguration();
 
         $userInfos = ['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7];
         UserFactory::new(['username' => 'guest'])->withUserInfos([...$userInfos, 'status' => UserStatusType::GUEST])->create();
@@ -169,18 +169,5 @@ class AdminPagesTest extends WebTestCase
         $client->loginUser($admin);
 
         return $client;
-    }
-
-    /**
-     * The configuration the installer inserts, without which some pages cannot be displayed.
-     */
-    private function insertInstallationConfiguration(Connection $connection): void
-    {
-        $prefix = $_SERVER['DATABASE_PREFIX'] ?? 'phyxo_';
-        $sql = (string) file_get_contents(static::getContainer()->getParameter('kernel.project_dir') . '/install/config.sql');
-        $sql = preg_replace('/^--.*$/m', '', $sql);
-        foreach (array_filter(array_map(trim(...), explode(";\n", (string) $sql))) as $query) {
-            $connection->executeStatement(str_replace('phyxo_', $prefix, rtrim($query, ';')));
-        }
     }
 }

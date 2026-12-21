@@ -1,6 +1,8 @@
 import '../scss/style.scss'
 
 import 'bootstrap'
+import { adminApiClient } from './api-client'
+import { deleteUserRates } from './rates-api'
 import './cat-list'
 import './users-list'
 import './groups-list'
@@ -47,42 +49,30 @@ $(function () {
     return false
   })
 
-  $('[data-confirm]').on('click', function () {
+  // buttons that delete rates (rating pages), after the confirmation dialog
+  $('[data-delete-rates-of]').on('click', function () {
     const button = $(this)
-    const fetch_url = button.data('action')
-    const http_method =
-      button.data('method') !== undefined ? button.data('method') : 'GET'
-    let fetch_params = {}
-    if (http_method === 'POST') {
-      fetch_params.headers = {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      } // @TODO: send application/json but need to retrieve stream in WS
-      const post_params = []
-      for (let param in button.data('data')) {
-        post_params.push(
-          param + '=' + encodeURIComponent(button.data('data')[param])
-        )
-      }
-      fetch_params.body = post_params.join('&')
-    } else {
-      fetch_params = button.data('data')
+    const selection = {}
+    if (button.data('rateImage') !== undefined) {
+      selection.imageId = parseInt(button.data('rateImage'), 10)
     }
-    fetch_params.method = http_method
-    fetch_params.credentials = 'same-origin'
+    // attr: data() would turn an anonymous id like 192.168 into a number
+    const anonymousId = button.attr('data-rate-anonymous-id')
+    if (anonymousId !== undefined) {
+      selection.anonymousId = anonymousId
+    }
 
-    $('#confirm-delete').on('click', '.btn.btn-delete', function (e) {
-      fetch(fetch_url, fetch_params)
-        .then(function (response) {
-          if (response.ok) {
-            $(button.data('delete')).remove() // @TODO: need to remove whole table row
-          } else {
-            console.log(response.statusText)
-          }
-        })
-        .catch(function (err) {
-          console.log(err)
-        })
-    })
+    $('#confirm-delete')
+      .off('click', '.btn.btn-delete')
+      .on('click', '.btn.btn-delete', function () {
+        deleteUserRates(
+          adminApiClient(),
+          parseInt(button.data('deleteRatesOf'), 10),
+          selection
+        )
+          .then(() => $(button.data('delete')).remove())
+          .catch((error) => window.alert(error.message))
+      })
   })
 
   $.fn.fontCheckbox = function () {

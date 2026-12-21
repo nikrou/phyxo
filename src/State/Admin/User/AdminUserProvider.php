@@ -20,9 +20,12 @@ use App\ApiResource\Admin\AdminUser;
 use App\Entity\Group;
 use App\Entity\User;
 use App\Enum\UserStatusType;
+use App\Repository\HistoryRepository;
 use App\Repository\UserRepository;
 use App\State\QueryFilters;
 use ArrayIterator;
+use DateTime;
+use DateTimeInterface;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Override;
 use SortDirection;
@@ -35,6 +38,7 @@ final readonly class AdminUserProvider implements ProviderInterface
     public function __construct(
         private UserRepository $userRepository,
         private Pagination $pagination,
+        private HistoryRepository $historyRepository,
     ) {
     }
 
@@ -48,7 +52,7 @@ final readonly class AdminUserProvider implements ProviderInterface
             $id = $uriVariables['id'] ?? null;
             $user = is_int($id) ? $this->userRepository->find($id) : null;
 
-            return $user instanceof User ? self::create($user) : null;
+            return $user instanceof User ? self::create($user, $this->findLastVisits([(int) $user->getId()])[(int) $user->getId()] ?? null) : null;
         }
 
         $filters = QueryFilters::fromContext($context);
@@ -79,15 +83,45 @@ final readonly class AdminUserProvider implements ProviderInterface
         /** @var Paginator<User> $users */
         $users = new Paginator($qb);
 
+        $pageUsers = iterator_to_array($users, false);
+        $lastVisits = $this->findLastVisits(array_map(static fn (User $user): int => (int) $user->getId(), $pageUsers));
         $resources = [];
-        foreach ($users as $user) {
-            $resources[] = self::create($user);
+        foreach ($pageUsers as $user) {
+            $resources[] = self::create($user, $lastVisits[(int) $user->getId()] ?? null);
         }
 
         return new TraversablePaginator(new ArrayIterator($resources), $this->pagination->getPage($context), $limit, count($users));
     }
 
-    public static function create(User $user): AdminUser
+    /**
+     * @param list<int> $userIds
+     *
+     * @return array<int, DateTimeInterface>
+     */
+    private function findLastVisits(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        $lastVisits = [];
+        foreach ($this->historyRepository->findBy(['id' => $this->historyRepository->getMaxIdForUsers($userIds)]) as $history) {
+            $day = $history->getDate();
+            $time = $history->getTime();
+            $user = $history->getUser();
+            if ($day === null || $time === null || $user === null) {
+                continue;
+            }
+
+            $date = DateTime::createFromInterface($day);
+            $date->setTime((int) $time->format('H'), (int) $time->format('i'), (int) $time->format('s'));
+            $lastVisits[(int) $user->getId()] = $date;
+        }
+
+        return $lastVisits;
+    }
+
+    public static function create(User $user, ?DateTimeInterface $lastVisit = null): AdminUser
     {
         $infos = $user->getUserInfos();
 
@@ -107,6 +141,7 @@ final readonly class AdminUserProvider implements ProviderInterface
             (bool) $infos->getShowNbHits(),
             (bool) $infos->hasEnabledHigh(),
             $infos->getRegistrationDate(),
+            $lastVisit,
         );
     }
 }

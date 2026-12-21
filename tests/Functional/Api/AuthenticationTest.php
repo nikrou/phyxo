@@ -12,7 +12,9 @@
 namespace App\Tests\Functional\Api;
 
 use App\Entity\ApiToken;
+use App\Enum\UserStatusType;
 use App\Repository\ApiTokenRepository;
+use App\Tests\Factory\ImageFactory;
 use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -38,6 +40,33 @@ class AuthenticationTest extends ApiTestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertJsonContains(['id' => $user->getId(), 'username' => 'john', 'status' => 'normal']);
+    }
+
+    public function testSessionWritesNeedThePhyxoHeader(): void
+    {
+        $user = $this->createUser('admin', UserStatusType::ADMIN);
+        [, $plainToken] = $this->createApiToken($user);
+        $client = static::createClient();
+        $client->loginUser($user);
+
+        // a form of another site can make the browser post with the session cookie, not add a header
+        $client->request('POST', '/api/me/tokens', ['json' => ['name' => 'forged']]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertJsonContains(['detail' => 'A request that sends cookies must send the header "X-Requested-With: phyxo".']);
+
+        $client->request('POST', '/api/me/tokens', ['headers' => ['X-Requested-With' => 'other'], 'json' => ['name' => 'forged']]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+
+        $client->request('GET', '/api/me/tokens');
+        $this->assertResponseIsSuccessful();
+        $this->assertJsonContains(['totalItems' => 1]);
+
+        $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => 'from the admin']]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        // a Bearer token cannot be forged by another site, even when the request also carries cookies
+        $client->request('POST', '/api/admin/caddie/images', ['auth_bearer' => $plainToken, 'json' => ['imageIds' => [ImageFactory::createOne()->getId()]]]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
     public function testBearerTokenAuthenticationIsStateless(): void

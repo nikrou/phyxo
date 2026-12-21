@@ -93,7 +93,6 @@ class AdminTagsController extends AbstractController
 
         $tpl_params['all_tags'] = $all_tags;
 
-        $tpl_params['ws'] = $this->generateUrl('ws');
         $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
 
         $tpl_params['F_ACTION_ADD'] = $this->generateUrl('admin_tags_add');

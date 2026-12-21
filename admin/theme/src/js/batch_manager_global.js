@@ -1,4 +1,9 @@
 import './doubleSlider'
+import { adminApiClient } from './api-client'
+import {
+  MAX_IMAGES_PER_REQUEST,
+  missingDerivativeUrls,
+} from './derivatives-api'
 
 var derivatives = {
   elements: null,
@@ -347,33 +352,31 @@ function progress(success) {
 }
 
 function getDerivativeUrls() {
-  var ids = derivatives.elements.splice(0, 500)
-  var params = { max_urls: 100000, ids: ids, types: [] }
+  var ids = derivatives.elements.splice(0, MAX_IMAGES_PER_REQUEST)
+  var types = []
   $('#action_generate_derivatives input').each(function (i, t) {
-    if ($(t).is(':checked')) params.types.push(t.value)
+    if ($(t).is(':checked')) types.push(t.value)
   })
 
-  $.ajax({
-    type: 'POST',
-    url: 'ws?method=pwg.getMissingDerivatives',
-    data: params,
-    dataType: 'json',
-    success: function (data) {
-      if (!data.stat || data.stat != 'ok') {
-        return
-      }
-      derivatives.total += data.result.urls.length
+  missingDerivativeUrls(
+    adminApiClient(),
+    ids.map((id) => parseInt(id, 10)),
+    types
+  )
+    .then(function (urls) {
+      derivatives.total += urls.length
       progress()
-      for (var i = 0; i < data.result.urls.length; i++) {
+      for (var i = 0; i < urls.length; i++) {
+        // requesting the url generates the file and answers with the image
         $.manageAjax.add('queued', {
           type: 'GET',
-          url: data.result.urls[i] + '&ajaxload=true',
-          dataType: 'json',
-          success: function (data) {
+          url: urls[i],
+          dataType: 'text',
+          success: function () {
             derivatives.done++
             progress(true)
           },
-          error: function (data) {
+          error: function () {
             derivatives.done++
             progress(false)
           },
@@ -384,20 +387,15 @@ function getDerivativeUrls() {
           getDerivativeUrls,
           25 * (derivatives.total - derivatives.done)
         )
-    },
-  })
+    })
+    .catch(function (error) {
+      console.error(error)
+    })
 }
 
-function selectGenerateDerivAll() {
-  $('#action_generate_derivatives input[type=checkbox]').prop('checked', true)
-}
-function selectGenerateDerivNone() {
-  $('#action_generate_derivatives input[type=checkbox]').prop('checked', false)
-}
-
-function selectDelDerivAll() {
-  $('#action_delete_derivatives input[type=checkbox]').prop('checked', true)
-}
-function selectDelDerivNone() {
-  $('#action_delete_derivatives input[type=checkbox]').prop('checked', false)
-}
+$(document).on('click', '[data-check-all]', function () {
+  $(this)
+    .closest('#action_generate_derivatives, #action_delete_derivatives')
+    .find('input[type=checkbox]')
+    .prop('checked', $(this).data('check-all') === true)
+})

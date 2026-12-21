@@ -10,14 +10,18 @@ $(function () {
   categoriesCache.selectize($('[data-selectize="parent-categories"]'), {
     default: 0,
     filter: function (categories, options) {
+      // an album cannot move into itself or into one of its sub-albums
+      const albumId = parseInt(phyxo.cat_id, 10)
       const filtered = categories.filter(
-        (category) => !/\b`${phyxo.cat_id}`\b/.test(category.uppercats)
+        (category) =>
+          category.id !== albumId &&
+          !(category.ancestorIds ?? []).includes(albumId)
       )
 
       filtered.push({
         id: 0,
         fullname: '------------',
-        global_rank: 0,
+        pos: -1,
       })
 
       return filtered

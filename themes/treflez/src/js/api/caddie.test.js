@@ -16,7 +16,7 @@ describe('addImagesToCaddie', () => {
     vi.unstubAllGlobals()
   })
 
-  it('posts the image ids as JSON with the session cookie', async () => {
+  it('posts the image ids as JSON with the session cookie and the Phyxo header', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetch)
 
@@ -28,6 +28,7 @@ describe('addImagesToCaddie', () => {
     expect(options.method).toBe('POST')
     expect(options.credentials).toBe('same-origin')
     expect(options.headers['Content-Type']).toBe('application/json')
+    expect(options.headers['X-Requested-With']).toBe('phyxo')
     expect(JSON.parse(options.body)).toEqual({ imageIds: [12, 34] })
   })
 

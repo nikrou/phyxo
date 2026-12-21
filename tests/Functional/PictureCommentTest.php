@@ -20,7 +20,6 @@ use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Repository\CommentRepository;
 use App\Tests\Factory\UserFactory;
-use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Zenstruck\Foundry\Test\Factories;
@@ -46,7 +45,8 @@ class PictureCommentTest extends WebTestCase
         $entityManager = $this->getEntityManager();
         $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
         $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
-        $this->insertInstallationConfiguration($entityManager->getConnection());
+        // comments are activated and not moderated there, with an anti-flood time of 60 seconds (include/config_default.inc.php)
+        $this->insertInstallationConfiguration();
         $entityManager->flush();
 
         $this->album = $this->createAlbum('Holidays');
@@ -110,18 +110,5 @@ class PictureCommentTest extends WebTestCase
             ->withUserInfos([...$userInfos, 'status' => UserStatusType::NORMAL, 'level' => UserPrivacyLevelType::DEFAULT])
             ->afterInstantiate(static fn (User $user) => $user->addRole('ROLE_NORMAL'))
             ->create();
-    }
-
-    /**
-     * Comments are activated and not moderated there, with an anti-flood time of 60 seconds (include/config_default.inc.php).
-     */
-    private function insertInstallationConfiguration(Connection $connection): void
-    {
-        $prefix = $_SERVER['DATABASE_PREFIX'] ?? 'phyxo_';
-        $sql = (string) file_get_contents(static::getContainer()->getParameter('kernel.project_dir') . '/install/config.sql');
-        $sql = preg_replace('/^--.*$/m', '', $sql);
-        foreach (array_filter(array_map(trim(...), explode(";\n", (string) $sql))) as $query) {
-            $connection->executeStatement(str_replace('phyxo_', $prefix, rtrim($query, ';')));
-        }
     }
 }

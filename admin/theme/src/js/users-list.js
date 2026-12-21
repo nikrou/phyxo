@@ -8,7 +8,11 @@ import 'datatables.net-select'
 import 'datatables.net-buttons'
 import 'sprintf-js'
 
+import { adminApiClient } from './api-client'
+import { failureMessages, UsersApi } from './users-api'
+
 $(function () {
+  const usersApi = new UsersApi(adminApiClient())
   const users_list = $('#users-list')
   let datatable
 
@@ -16,11 +20,14 @@ $(function () {
     datatable = users_list.DataTable({
       lengthMenu: [5, 10, 25],
       pageLength: users_list_config.pageLength,
-      ajax: {
-        url: `${ws_url}?method=pwg.users.getList&display=all`,
-        dataSrc: function (json) {
-          return json.result.users
-        },
+      ajax: function (data, callback) {
+        usersApi
+          .list()
+          .then((users) => callback({ data: users }))
+          .catch((error) => {
+            callback({ data: [] })
+            showMessages('danger', [error.message])
+          })
       },
       columns: users_list_config.columns,
       language: users_list_config.language,
@@ -67,23 +74,45 @@ $(function () {
         {
           targets: 1,
           render: function (data, type, user, meta) {
-            return `<a href="${adminUserEdit.replace(dummyUser, user.id)}" class="details-control"><i class="fa fa-edit"></i>${data}</a>`
+            return `<a href="${adminUserEdit.replace(dummyUser, user.id)}" class="details-control"><i class="fa fa-edit"></i>${_.escape(data)}</a>`
+          },
+        },
+        {
+          targets: 2,
+          render: function (data, type, user, meta) {
+            return _.escape(statusLabels[data] ?? data)
+          },
+        },
+        {
+          targets: 3,
+          render: function (data, type, user, meta) {
+            return _.escape(data ?? '')
           },
         },
         {
           targets: 4,
           render: function (data, type, user, meta) {
-            if (data) {
-              return data.map((group) => group.name).join(', ')
-            } else {
-              return ''
-            }
+            return _.escape(
+              (data ?? [])
+                .map((groupId) => groups[groupId] ?? groupId)
+                .join(', ')
+            )
           },
         },
         {
           targets: 5,
           render: function (data, type, user, meta) {
             return levels[data] ?? ''
+          },
+        },
+        {
+          targets: 6,
+          render: function (data, type, user, meta) {
+            if (!data || type !== 'display') {
+              return data ?? ''
+            }
+
+            return formatDate(data)
           },
         },
       ],
@@ -173,9 +202,14 @@ $(function () {
         })
 
         /* recent_period slider */
-        const recent_period_init = $(
-          '#user' + formUser.id + ' input[name="recent_period"]'
-        ).val()
+        const recent_period_init = Math.max(
+          0,
+          recent_period_values.indexOf(
+            Number(
+              $('#user' + formUser.id + ' input[name="recent_period"]').val()
+            )
+          )
+        )
         $('#user' + formUser.id + ' .recent_period_infos').html(
           getRecentPeriodInfoFromIdx(recent_period_init)
         )
@@ -238,7 +272,7 @@ $(function () {
           isSelected: false,
         }
 
-        if (user.groups && user.groups.includes(parseInt($(this).val(), 10))) {
+        if (user.groupIds.includes(parseInt($(this).val(), 10))) {
           option.isSelected = true
         }
 
@@ -278,21 +312,29 @@ $(function () {
       user.isGuest = user.id == guestUser
       user.isProtected = protectedUsers.indexOf(user.id) != -1
 
-      user.registeredOn_string = sprintf(
-        phyxo_msg.registeredOn_pattern,
-        user.registration_date_string
-      )
+      user.registeredOn_string = user.registrationDate
+        ? sprintf(
+            phyxo_msg.registeredOn_pattern,
+            formatDate(user.registrationDate)
+          )
+        : ''
 
       user.lastVisit_string = ''
-      if (user.last_visit !== undefined) {
+      if (user.lastVisit) {
         user.lastVisit_string = sprintf(
           phyxo_msg.lastVisit_pattern,
-          user.last_visit_string,
-          user.last_visit_since
+          formatDate(user.lastVisit, true),
+          formatSince(user.lastVisit)
         )
       }
 
-      user.email = user.email || ''
+      // names used by the template
+      user.mail_address = user.email || ''
+      user.enabled_high = user.enabledHigh
+      user.nb_image_page = user.nbImagePage
+      user.recent_period = user.recentPeriod
+      user.show_nb_comments = user.showNbComments
+      user.show_nb_hits = user.showNbHits
 
       $('#action select[name=status] option').each(function () {
         if (user.status == $(this).val()) {
@@ -301,6 +343,46 @@ $(function () {
       })
 
       return user
+    }
+
+    function formatDate(date, withTime = false) {
+      const options = { dateStyle: 'long' }
+      if (withTime) {
+        options.timeStyle = 'short'
+      }
+
+      return new Intl.DateTimeFormat(
+        document.documentElement.lang || undefined,
+        options
+      ).format(new Date(date))
+    }
+
+    function formatSince(date) {
+      const days = Math.round((new Date(date) - new Date()) / 86400000)
+
+      return new Intl.RelativeTimeFormat(
+        document.documentElement.lang || undefined,
+        { numeric: 'auto' }
+      ).format(days, 'day')
+    }
+
+    function showMessages(type, messages) {
+      const $alert = $('.users-messages')
+      $alert.empty().removeClass('alert-info alert-danger')
+      messages.forEach((message) => {
+        $alert.append(
+          $('<p>').text((type === 'info' ? '\u2714 ' : '') + message)
+        )
+      })
+      $alert.addClass('alert-' + type).show()
+    }
+
+    function hideMessages() {
+      $('.users-messages').empty().removeClass('alert-info alert-danger').hide()
+    }
+
+    function patchUser(userId, body) {
+      return usersApi.update(parseInt(userId, 10), body)
     }
 
     const recent_period_values = [
@@ -328,33 +410,18 @@ $(function () {
         .parent()
         .find('input[name=user_id]')
         .val()
+      const password = $('#changePassword input[type="text"]').val()
 
-      $.ajax({
-        url: `${ws_url}?method=pwg.users.setInfo`,
-        type: 'POST',
-        data: {
-          user_id: userId,
-          password: $('#changePassword input[type="text"]').val(),
-        },
-        beforeSend: function () {
-          $('#changePassword input[type="text"]').val('')
-          $('#changePassword').toggle('slow')
-          $('.alert').find('p').remove()
-          $('.alert')
-            .removeClass('alert-info')
-            .removeClass('alert-danger')
-            .hide()
-        },
-        success: function (data) {
-          $('.alert')
-            .addClass('alert-info')
-            .addClass('show')
-            .append('<p>&#x2714; ' + phyxo_msg.user_password_updated + '</p>')
-            .show()
+      $('#changePassword input[type="text"]').val('')
+      $('#changePassword').toggle('slow')
+      hideMessages()
+
+      patchUser(userId, { password })
+        .then(() => {
+          showMessages('info', [phyxo_msg.user_password_updated])
           datatable.ajax.reload()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {},
-      })
+        })
+        .catch((error) => showMessages('danger', [error.message]))
 
       return false
     })
@@ -365,47 +432,27 @@ $(function () {
         .parent()
         .find('input[name=user_id]')
         .val()
+      const username = $('#changeUsername input[type=text]').val()
 
-      $.ajax({
-        url: `${ws_url}?method=pwg.users.setInfo`,
-        type: 'POST',
-        data: {
-          user_id: userId,
-          username: $('#changeUsername input[type=text]').val(),
-        },
-        beforeSend: function () {
-          $('#changeUsername input[type="text"]').val('')
-          $('#changeUsername').toggle('slow')
-          $('.alert').find('p').remove()
-          $('.alert')
-            .removeClass('alert-info')
-            .removeClass('alert-danger')
-            .hide()
-        },
-        success: function (data) {
-          $('.alert')
-            .addClass('alert-info')
-            .addClass('show')
-            .append(
-              '<p>&#x2714; ' +
-                sprintf(
-                  phyxo_msg.username_changed_pattern,
-                  '<strong>' + data.result.users[0].username + '</strong>'
-                ) +
-                '</p>'
-            )
-            .show()
+      $('#changeUsername input[type="text"]').val('')
+      $('#changeUsername').toggle('slow')
+      hideMessages()
+
+      patchUser(userId, { username })
+        .then((user) => {
+          showMessages('info', [
+            sprintf(phyxo_msg.username_changed_pattern, user.username),
+          ])
           datatable.ajax.reload()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {},
-      })
+        })
+        .catch((error) => showMessages('danger', [error.message]))
 
       return false
     })
 
     $(document).on(
       'change',
-      '.userProperty input, .userProperty select',
+      '.user-infos input, .user-infos select',
       function () {
         const userId = $(this)
           .parentsUntil('form')
@@ -427,126 +474,71 @@ $(function () {
       const username = $(this).data('username')
 
       $('#confirm_deletion').prop('checked', false)
+      hideMessages()
 
-      $.ajax({
-        url: `${ws_url}?method=pwg.users.delete`,
-        type: 'POST',
-        data: {
-          user_id: userId,
-        },
-        beforeSend: function () {
-          $('.alert').find('p').remove()
-          $('.alert')
-            .removeClass('alert-info')
-            .removeClass('alert-danger')
-            .hide()
-        },
-        success: function (data) {
+      usersApi
+        .delete(parseInt(userId, 10))
+        .then(() => {
           datatable.ajax.reload()
-          $('.alert')
-            .addClass('alert-info')
-            .addClass('show')
-            .append(
-              '<p>&#x2714; ' +
-                sprintf(phyxo_msg.user_deleted, username) +
-                '</p>'
-            )
-            .show()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {},
-      })
+          showMessages('info', [sprintf(phyxo_msg.user_deleted, username)])
+        })
+        .catch((error) => showMessages('danger', [error.message]))
 
       return false
     })
 
     $(document).on('click', '.user-infos input[type=submit]', function () {
       const userId = $(this).data('user_id')
+      const $form = $('#user' + userId)
+      const body = {}
 
-      let fd = new FormData()
-      fd.append('user_id', userId)
-
-      if ($('#user' + userId + ' input[name="email"]').val()) {
-        fd.append('email', $('#user' + userId + ' input[name="email"]').val())
+      const email = $form.find('input[name="email"]').val()
+      if (email) {
+        body.email = email
       }
 
-      if ($('#user' + userId + ' [name="status"]').val()) {
-        fd.append('status', $('#user' + userId + ' [name="status"]').val())
+      const status = $form.find('[name="status"]').val()
+      if (status) {
+        body.status = status
       }
 
-      if ($('#user' + userId + ' input[name="level"]').val()) {
-        fd.append('level', $('#user' + userId + ' input[name="level"]').val())
+      const level = $form.find('[name="level"]').val()
+      if (level !== undefined && level !== '') {
+        body.level = parseInt(level, 10)
       }
 
-      fd.append(
-        'enabled_high',
-        $('#user' + userId + ' input[name="enabled_high"]').is(':checked')
+      body.enabledHigh = $form.find('input[name="enabled_high"]').is(':checked')
+      body.groupIds = ($form.find('select[name="group_id[]"]').val() || []).map(
+        (group) => parseInt(group, 10)
       )
+      body.nbImagePage =
+        nb_image_page_values[$form.find('input[name="nb_image_page"]').val()]
 
-      if ($('#user' + userId + ' select[name="group_id[]"]').val().length > 0) {
-        $('#user' + userId + ' select[name="group_id[]"]')
-          .val()
-          .forEach(function (group) {
-            fd.append('group_id[]', group)
-          })
-      } else {
-        fd.append('group_id', -1)
+      const theme = $form.find('[name="theme"]').val()
+      if (theme) {
+        body.theme = theme
       }
 
-      fd.append(
-        'nb_image_page',
-        nb_image_page_values[
-          $('#user' + userId + ' input[name="nb_image_page"]').val()
-        ]
-      )
-
-      if ($('#user' + userId + ' [name="theme"]').val()) {
-        fd.append('theme', $('#user' + userId + ' [name="theme"]').val())
+      const language = $form.find('[name="language"]').val()
+      if (language) {
+        body.language = language
       }
 
-      if ($('#user' + userId + ' [name="language"]').val()) {
-        fd.append('language', $('#user' + userId + ' [name="language"]').val())
-      }
+      body.recentPeriod =
+        recent_period_values[$form.find('input[name="recent_period"]').val()]
+      body.expand = $form.find('input[name="expand"]').is(':checked')
+      body.showNbComments = $form
+        .find('input[name="show_nb_comments"]')
+        .is(':checked')
+      body.showNbHits = $form.find('input[name="show_nb_hits"]').is(':checked')
 
-      fd.append(
-        'recent_period',
-        $('#user' + userId + ' input[name="recent_period"]').val()
-      )
-      fd.append(
-        'expand',
-        $('#user' + userId + ' input[name="expand"]').is(':checked')
-      )
-      fd.append(
-        'show_nb_comments',
-        $('#user' + userId + ' input[name="show_nb_comments"]').is(':checked')
-      )
-      fd.append(
-        'show_nb_hits',
-        $('#user' + userId + ' input[name="show_nb_hits"]').is(':checked')
-      )
-
-      $.ajax({
-        url: `${ws_url}?method=pwg.users.setInfo`,
-        type: 'POST',
-        data: fd,
-        processData: false,
-        contentType: false,
-        beforeSend: function () {
-          $('.alert').find('p').remove()
-          $('.alert')
-            .removeClass('alert-info')
-            .removeClass('alert-danger')
-            .hide()
-        },
-        success: function (data) {
+      hideMessages()
+      patchUser(userId, body)
+        .then(() => {
           datatable.ajax.reload()
-          $('.alert')
-            .addClass('alert-info')
-            .addClass('show')
-            .append('<p>&#x2714; ' + phyxo_msg.user_infos_updated + '</p>')
-            .show()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {},
-      })
+          showMessages('info', [phyxo_msg.user_infos_updated])
+        })
+        .catch((error) => showMessages('danger', [error.message]))
 
       return false
     })
@@ -556,15 +548,30 @@ $(function () {
      */
     $('[id^=action_]').hide()
     $('#permitAction input[type=submit]').prop('disabled', true)
+    let actionSlidersCreated = false
     $('select[name="selectAction"]').change(function () {
       $('#permitAction input[type=submit]').prop('disabled', false)
       $('[id^=action_]').hide()
       $('#action_' + $(this).prop('value')).show()
 
-      /* nb_image_page slider */
-      const nb_image_page_init = $(
-        '#action_nb_image_page input[name="nb_image_page"]'
-      ).val()
+      if (actionSlidersCreated) {
+        if ($(this).val() != -1) {
+          $('#applyActionBlock').show()
+        } else {
+          $('#applyActionBlock').hide()
+        }
+
+        return
+      }
+      actionSlidersCreated = true
+
+      /* nb_image_page slider: the field holds a number of photos, the slider an index */
+      const nb_image_page_init = Math.max(
+        0,
+        nb_image_page_values.indexOf(
+          Number($('#action_nb_image_page input[name="nb_image_page"]').val())
+        )
+      )
       $('#action_nb_image_page .nb_image_page_infos').html(
         getNbImagePageInfoFromIdx(nb_image_page_init)
       )
@@ -584,9 +591,12 @@ $(function () {
       })
 
       /* recent_period slider */
-      const recent_period_init = $(
-        '#action_recent_period input[name="recent_period"]'
-      ).val()
+      const recent_period_init = Math.max(
+        0,
+        recent_period_values.indexOf(
+          Number($('#action_recent_period input[name="recent_period"]').val())
+        )
+      )
       $('#action_recent_period .recent_period_infos').html(
         getRecentPeriodInfoFromIdx(recent_period_init)
       )
@@ -614,11 +624,11 @@ $(function () {
 
     $('#applyAction').click(function () {
       const action = $('select[name="selectAction"]').prop('value')
-      let method = 'pwg.users.setInfo'
-      const rowData = datatable.rows({ selected: true }).data()
-      const data = {
-        user_id: rowData.toArray().map((data) => data.id),
-      }
+      const users = datatable.rows({ selected: true }).data().toArray()
+      const radio = (name) =>
+        $(`input[name="${name}"]:checked`).val() === 'true'
+      let bulkAction
+      const change = (values) => ({ type: 'change', change: values })
 
       switch (action) {
         case 'delete':
@@ -626,86 +636,88 @@ $(function () {
             alert(phyxo_msg.missing_confirm)
             return false
           }
-          method = 'pwg.users.delete'
+          bulkAction = { type: 'delete' }
           break
         case 'group_associate':
-          method = 'pwg.groups.addUser'
-          data.group_id = $('select[name="associate"]').prop('value')
+          bulkAction = {
+            type: 'group_associate',
+            groupId: parseInt($('select[name="associate"]').prop('value'), 10),
+          }
           break
         case 'group_dissociate':
-          method = 'pwg.groups.deleteUser'
-          data.group_id = $('select[name="dissociate"]').prop('value')
+          bulkAction = {
+            type: 'group_dissociate',
+            groupId: parseInt($('select[name="dissociate"]').prop('value'), 10),
+          }
           break
         case 'status':
-          data.status = $('select[name="status"]').prop('value')
+          bulkAction = change({
+            status: $('select[name="status"]').prop('value'),
+          })
           break
         case 'enabled_high':
-          data.enabled_high = $('input[name="enabled_high"]:checked').val()
+          bulkAction = change({ enabledHigh: radio('enabled_high') })
           break
         case 'level':
-          data.level = $('select[name="level"]').val()
+          bulkAction = change({
+            level: parseInt($('select[name="level"]').val(), 10),
+          })
           break
         case 'nb_image_page':
-          data.nb_image_page = $('input[name="nb_image_page"]').val()
+          bulkAction = change({
+            nbImagePage:
+              nb_image_page_values[
+                $('#action_nb_image_page input[name="nb_image_page"]').val()
+              ],
+          })
           break
         case 'theme':
-          data.theme = $('select[name="theme"]').val()
+          bulkAction = change({ theme: $('select[name="theme"]').val() })
           break
         case 'language':
-          data.language = $('select[name="language"]').val()
+          bulkAction = change({ language: $('select[name="language"]').val() })
           break
         case 'recent_period':
-          data.recent_period = $('input[name="recent_period"]').val()
+          bulkAction = change({
+            recentPeriod:
+              recent_period_values[
+                $('#action_recent_period input[name="recent_period"]').val()
+              ],
+          })
           break
         case 'expand':
-          data.expand = $('input[name="expand"]:checked').val()
+          bulkAction = change({ expand: radio('expand') })
           break
         case 'show_nb_comments':
-          data.show_nb_comments = $(
-            'input[name="show_nb_comments"]:checked'
-          ).val()
+          bulkAction = change({ showNbComments: radio('show_nb_comments') })
           break
         case 'show_nb_hits':
-          data.show_nb_hits = $('input[name="show_nb_hits"]:checked').val()
+          bulkAction = change({ showNbHits: radio('show_nb_hits') })
           break
         default:
           alert('Unexpected action')
           return false
       }
 
-      let alert_message = ''
-      if (action === 'delete') {
-        alert_message = phyxo_msg.users_deleted
-      } else {
-        alert_message = phyxo_msg.users_updated
-      }
+      const alert_message =
+        action === 'delete' ? phyxo_msg.users_deleted : phyxo_msg.users_updated
 
       $('#confirm_deletion').prop('checked', false)
-      $.ajax({
-        url: `${ws_url}?method=${method}`,
-        type: 'POST',
-        data: data,
-        beforeSend: function () {
-          $('.alert').find('p').remove()
-          $('.alert')
-            .removeClass('alert-info')
-            .removeClass('alert-danger')
-            .hide()
-        },
-        success: function (data) {
-          datatable.ajax.reload()
-          $('[name="selectAction"]').val(-1)
-          $('[id^=action_]').hide()
-          $('#permitAction input[type=submit]').prop('disabled', true)
-          $('#forbidAction').show()
-          $('#permitAction').hide()
-          $('.alert')
-            .addClass('alert-info')
-            .addClass('show')
-            .append('<p>&#x2714; ' + alert_message + '</p>')
-            .show()
-        },
-        error: function (XMLHttpRequest, textStatus, errorThrows) {},
+      hideMessages()
+
+      usersApi.apply(users, bulkAction).then(({ succeeded, failed }) => {
+        datatable.ajax.reload()
+        $('[name="selectAction"]').val(-1)
+        $('[id^=action_]').hide()
+        $('#permitAction input[type=submit]').prop('disabled', true)
+        $('#forbidAction').show()
+        $('#permitAction').hide()
+
+        if (failed.length > 0) {
+          showMessages('danger', failureMessages(failed))
+        } else if (succeeded.length > 0) {
+          showMessages('info', [alert_message])
+        }
       })
 
       return false

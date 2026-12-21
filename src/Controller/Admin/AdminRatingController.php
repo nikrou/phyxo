@@ -13,6 +13,7 @@ namespace App\Controller\Admin;
 
 use App\DataMapper\ImageMapper;
 use App\DataMapper\UserMapper;
+use App\Entity\Image;
 use App\Enum\ImageSizeType;
 use App\Repository\RateRepository;
 use App\Repository\UserRepository;
@@ -120,12 +121,10 @@ class AdminRatingController extends AbstractController
 
         $tpl_params['images'] = [];
         foreach ($rateRepository->getRatePerImage($guest_id, $available_order_by[$order_by_index][1], $elements_per_page, $operator_user_filter, $start) as $image) {
-            $pathBasename = (($pos = strrpos((string) $image['path'], '.')) === false) ? $image['path'] : substr((string) $image['path'], 0, $pos);
-            $extension = (($pos = strrpos((string) $image['path'], '.')) === false) ? '' : substr((string) $image['path'], $pos + 1);
-
+            $imageFile = new Image()->setPath((string) $image['path']);
             $thumbnail_src = $this->generateUrl(
                 'admin_media',
-                ['path' => $pathBasename, 'derivative' => DerivativeParams::derivativeToUrl(ImageSizeType::THUMB->value), 'image_extension' => $extension]
+                ['path' => $imageFile->getPathBasename(), 'derivative' => DerivativeParams::derivativeToUrl(ImageSizeType::THUMB->value), 'image_extension' => $imageFile->getExtension()]
             );
             $image_url = $this->generateUrl('admin_photo', ['image_id' => $image['id']]);
 
@@ -174,7 +173,6 @@ class AdminRatingController extends AbstractController
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_rating');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Rating', [], 'admin');
         $tpl_params['tabsheet'] = $this->setTabsheet('photos');
-        $tpl_params['WS_RATES_DELETE'] = $this->generateUrl('ws') . '?method=pwg.rates.delete';
 
         return $this->render('rating_photos.html.twig', $tpl_params);
     }
@@ -346,7 +344,6 @@ class AdminRatingController extends AbstractController
         $tpl_params['image_urls'] = $image_urls;
         $tpl_params['TN_WIDTH'] = $image_std_params->getByType(ImageSizeType::SQUARE)->getSizing()->getIdealSize()[0];
 
-        $tpl_params['WS_RATES_DELETE'] = $this->generateUrl('ws') . '?method=pwg.rates.delete';
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_rating');
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_rating');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Rating', [], 'admin');
