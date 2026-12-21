@@ -146,3 +146,6 @@ vendor/brick
 vendor/ramsey
 src/Phyxo/Ws
 src/Controller/WsController.php
+src/Controller/CommentControllerTrait.php
+src/Exception/MissingGuestUserException.php
+admin/theme/themeconf.inc.php
