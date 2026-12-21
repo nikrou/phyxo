@@ -11,9 +11,7 @@
 
 namespace App\Tests\Phyxo\Plugin;
 
-use App\DataMapper\UserMapper;
 use App\Repository\PluginRepository;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Plugin\Plugins;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -51,53 +49,11 @@ class PluginsTest extends TestCase
     {
         $workspace = $this->mirrorToWorkspace();
 
-        $userMapper = $this->prophesize(UserMapper::class);
-        $userMapper->getUser()->willReturn(new class {
-            public function getLanguage(): string
-            {
-                return 'en_GB';
-            }
-        });
-
         $pluginRepository = $this->prophesize(PluginRepository::class);
-        $plugins = new Plugins($pluginRepository->reveal(), $userMapper->reveal());
+        $plugins = new Plugins($pluginRepository->reveal());
         $plugins->setRootPath($workspace);
 
         $this->assertEquals($this->getLocalPlugins(), $plugins->getFsPlugins());
-    }
-
-    #[DataProvider('sortPluginsDataProvider')]
-    public function testSortPlugins(string $sort_type, array $order): void
-    {
-        $workspace = $this->mirrorToWorkspace();
-
-        $userMapper = $this->prophesize(UserMapper::class);
-        $userMapper->getUser()->willReturn(new class {
-            public function getLanguage(): string
-            {
-                return 'en_GB';
-            }
-        });
-
-        $pluginRepository = $this->prophesize(PluginRepository::class);
-        $plugins = new Plugins($pluginRepository->reveal(), $userMapper->reveal());
-        $plugins->setRootPath($workspace);
-
-        $plugins->sortFsPlugins($sort_type);
-
-        $this->assertEquals($this->getLocalPlugins(), $plugins->getFsPlugins());
-        $this->assertEquals($order, array_keys($plugins->getFsPlugins()));
-    }
-
-    // @TODO : need to update that test using Prophecy
-    public static function sortPluginsDataProvider(): array
-    {
-        return [
-            ['author', ['Plugin2', 'Plugin3', 'Plugin4', 'plugin_lowercase', 'Plugin1']],
-            ['id', ['Plugin1', 'Plugin2', 'Plugin3', 'Plugin4', 'plugin_lowercase']],
-            ['status', ['Plugin1', 'plugin_lowercase', 'Plugin3', 'Plugin4', 'Plugin2']],
-            ['name', ['Plugin1', 'plugin_lowercase', 'Plugin3', 'Plugin4', 'Plugin2']],
-        ];
     }
 
     private function getLocalPlugins(): array

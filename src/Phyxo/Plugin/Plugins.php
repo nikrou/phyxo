@@ -11,7 +11,6 @@
 
 namespace Phyxo\Plugin;
 
-use App\DataMapper\UserMapper;
 use App\DependencyInjection\Compiler\ExtensionPass;
 use App\Entity\Plugin;
 use App\Enum\ExtensionStateType;
@@ -23,7 +22,6 @@ use Override;
 use Phyxo\Conf;
 use Phyxo\Extension\AbstractPlugin;
 use Phyxo\Extension\Extensions;
-use Phyxo\Functions\Utils;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
@@ -31,11 +29,18 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
 
+/**
+ * @phpstan-type PluginParameters array{name: string, version: string, uri: string, description: string, author: string, extension?: string}
+ */
 class Plugins extends Extensions
 {
     final public const string CONFIG_FILE = 'config.yaml';
+
+    /** @var array<string, PluginParameters> */
     private array $fs_plugins = [];
-    private $db_plugins = [];
+
+    /** @var array<string, Plugin> */
+    private array $db_plugins = [];
     private bool $fs_plugins_retrieved = false;
     private bool $db_plugins_retrieved = false;
     private ?string $plugins_root_path = null;
@@ -45,7 +50,6 @@ class Plugins extends Extensions
      */
     public function __construct(
         private readonly PluginRepository $pluginRepository,
-        private readonly UserMapper $userMapper,
         #[AutowireLocator(ExtensionPass::PLUGIN_TAG, indexAttribute: ExtensionPass::ID_ATTRIBUTE)]
         private readonly ContainerInterface $pluginServices = new ServiceLocator([]),
         private readonly ?Conf $conf = null,
@@ -188,12 +192,12 @@ class Plugins extends Extensions
     /**
      * Get plugins defined in the plugin directory.
      *
-     * @return array<string, mixed>
+     * @return array<string, PluginParameters>
      */
     public function getFsPlugins(): array
     {
         if (!$this->fs_plugins_retrieved) {
-            foreach (glob($this->plugins_root_path . '/*') as $plugin_dir) {
+            foreach (glob($this->plugins_root_path . '/*') ?: [] as $plugin_dir) {
                 if (!is_readable($plugin_dir . '/' . self::CONFIG_FILE)) {
                     continue;
                 }
@@ -212,8 +216,15 @@ class Plugins extends Extensions
      */
     public function getFsPlugin(string $plugin_id): void
     {
-        $path = $this->plugins_root_path . '/' . $plugin_id;
-        $config_file = $path . '/' . self::CONFIG_FILE;
+        $this->fs_plugins[$plugin_id] = $this->loadPluginParameters($plugin_id);
+    }
+
+    /**
+     * @return PluginParameters
+     */
+    private function loadPluginParameters(string $plugin_id): array
+    {
+        $config_file = $this->plugins_root_path . '/' . $plugin_id . '/' . self::CONFIG_FILE;
 
         $plugin = [
             'name' => $plugin_id,
@@ -222,7 +233,7 @@ class Plugins extends Extensions
             'description' => '',
             'author' => '',
         ];
-        $plugin_data = Yaml::parse(file_get_contents($config_file));
+        $plugin_data = Yaml::parseFile($config_file);
         if (!empty($plugin_data['uri']) && ($pos = strpos((string) $plugin_data['uri'], 'extension_view.php?eid=')) !== false) {
             [, $extension] = explode('extension_view.php?eid=', (string) $plugin_data['uri']);
             if (is_numeric($extension)) {
@@ -230,90 +241,27 @@ class Plugins extends Extensions
             }
         }
 
-        $plugin = array_merge($plugin, $plugin_data);
-        $this->fs_plugins[$plugin_id] = $plugin;
+        return array_merge($plugin, $plugin_data);
     }
 
     /**
-     * Returns an array of plugins defined in the database.
-     *
-     * @param ExtensionStateType $state optional filter
-     * @param string             $id    returns only data about given plugin
+     * @return array<string, Plugin>
      */
-    public function getDbPlugins(?ExtensionStateType $state = null, string $id = ''): array
+    public function getDbPlugins(?ExtensionStateType $state = null): array
     {
         if (!$this->db_plugins_retrieved) {
             $this->db_plugins = [];
-            foreach ($this->pluginRepository->findAllByState($state) as $plugin) {
+            foreach ($this->pluginRepository->findAllByState() as $plugin) {
                 $this->db_plugins[$plugin->getId()] = $plugin;
             }
 
             $this->db_plugins_retrieved = true;
         }
 
-        if ($id !== '' && $id !== '0') {
-            return $this->db_plugins[$id] ?? [];
+        if (!$state instanceof ExtensionStateType) {
+            return $this->db_plugins;
         }
 
-        return $this->db_plugins;
-    }
-
-    /**
-     * Sort fs_plugins.
-     */
-    public function sortFsPlugins($order = 'name'): void
-    {
-        if (!$this->fs_plugins_retrieved) {
-            $this->getFsPlugins();
-        }
-
-        switch ($order) {
-            case 'name':
-                uasort($this->fs_plugins, Utils::nameCompare(...));
-                break;
-            case 'status':
-                $this->sortPluginsByState();
-                break;
-            case 'author':
-                uasort($this->fs_plugins, $this->pluginAuthorCompare(...));
-                break;
-            case 'id':
-                uksort($this->fs_plugins, strcasecmp(...));
-                break;
-        }
-    }
-
-    protected function pluginAuthorCompare(array $a, array $b): int
-    {
-        $r = strcasecmp((string) $a['author'], (string) $b['author']);
-        if ($r == 0) {
-            return Utils::nameCompare($a, $b);
-        }
-
-        return $r;
-    }
-
-    public function sortPluginsByState(): void
-    {
-        if (!$this->fs_plugins_retrieved) {
-            $this->getFsPlugins();
-        }
-
-        uasort($this->fs_plugins, Utils::nameCompare(...));
-
-        $active_plugins = [];
-        $inactive_plugins = [];
-        $not_installed = [];
-
-        foreach ($this->fs_plugins as $plugin_id => $plugin) {
-            if (isset($this->db_plugins[$plugin_id])) {
-                $this->db_plugins[$plugin_id]['state'] === ExtensionStateType::ACTIVE ?
-                    $active_plugins[$plugin_id] = $plugin : $inactive_plugins[$plugin_id] = $plugin;
-            } else {
-                $not_installed[$plugin_id] = $plugin;
-            }
-        }
-
-        $this->fs_plugins = $active_plugins + $inactive_plugins + $not_installed;
+        return array_filter($this->db_plugins, static fn (Plugin $plugin): bool => $plugin->getState() === $state);
     }
 }

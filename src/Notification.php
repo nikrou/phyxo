@@ -14,11 +14,8 @@ namespace App;
 use App\DataMapper\AlbumMapper;
 use App\DataMapper\ImageMapper;
 use App\DataMapper\UserMapper;
-use App\Entity\Album;
-use App\Entity\Comment;
 use App\Entity\Image;
 use App\Entity\User;
-use App\Entity\UserInfos;
 use App\Entity\UserMailNotification;
 use App\Enum\ImageSizeType;
 use App\Repository\CommentRepository;
@@ -36,8 +33,12 @@ use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Core\Authorization\UserAuthorizationCheckerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
+/**
+ * @phpstan-type RecentPostDate array{date_available: DateTimeInterface, nb_elements: int|numeric-string, nb_albums: int|numeric-string, elements?: list<Image>, albums?: array<string, array{upp: ?string, img_count: int|string}>}
+ */
 class Notification
 {
     /** @var array<string, User|int|float|string|bool> */
@@ -60,6 +61,7 @@ class Notification
         private readonly CommentRepository $commentRepository,
         private readonly UserMailNotificationRepository $userMailNotificationRepository,
         private readonly UserInfosRepository $userInfosRepository,
+        private readonly UserAuthorizationCheckerInterface $userAuthorizationChecker,
     ) {
         $this->env = [
             'start_time' => microtime(true),
@@ -76,19 +78,9 @@ class Notification
     /**
      * Returns number of new comments between two dates.
      */
-    public function nb_new_comments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    public function nb_new_comments(User $user, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->commentRepository->getNewComments(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
-    }
-
-    /**
-     * Returns new comments between two dates.
-     *
-     * @return Comment[]
-     */
-    public function new_comments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
-    {
-        return $this->commentRepository->getNewComments(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
+        return $this->commentRepository->countNewComments(VisibleImageCriteria::forUser($user), $start, $end);
     }
 
     /**
@@ -96,43 +88,23 @@ class Notification
      */
     public function nb_unvalidated_comments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->commentRepository->getUnvalidatedComments($count_only = true, $start, $end);
+        return $this->commentRepository->countUnvalidatedComments($start, $end);
     }
 
     /**
      * Returns number of new photos between two dates.
      */
-    public function nb_new_elements(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    public function nb_new_elements(User $user, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->imageMapper->getRepository()->getNewElements(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
-    }
-
-    /**
-     * Returns new photos between two dates.
-     *
-     * @return Image[]
-     */
-    public function new_elements(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
-    {
-        return $this->imageMapper->getRepository()->getNewElements(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
+        return $this->imageMapper->getRepository()->countNewElements(VisibleImageCriteria::forUser($user), $start, $end);
     }
 
     /**
      * Returns number of updated albums between two dates.
      */
-    public function nb_updated_albums(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    public function nb_updated_albums(User $user, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
-        return $this->imageMapper->getRepository()->getUpdatedAlbums(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end, $count_only = true);
-    }
-
-    /**
-     * Returns updated albums between two dates.
-     *
-     * @return Album[]|int
-     */
-    public function updated_albums(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array|int
-    {
-        return $this->imageMapper->getRepository()->getUpdatedAlbums(VisibleImageCriteria::forUser($this->userMapper->getUser()), $start, $end);
+        return $this->imageMapper->getRepository()->countUpdatedAlbums(VisibleImageCriteria::forUser($user), $start, $end);
     }
 
     /**
@@ -144,16 +116,6 @@ class Notification
     }
 
     /**
-     * Returns new users between two dates.
-     *
-     * @return UserInfos[]
-     */
-    public function new_users(?DateTimeInterface $start = null, ?DateTimeInterface $end = null)
-    {
-        return $this->userInfosRepository->getNewUsers($start, $end);
-    }
-
-    /**
      * Returns if there was new activity between two dates.
      *
      * Takes in account: number of new comments, number of new elements, number of
@@ -162,11 +124,16 @@ class Notification
      *
      * @todo number of unvalidated elements
      */
-    public function news_exists(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): bool
+    public function news_exists(User $user, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): bool
     {
-        return ($this->nb_new_comments($start, $end) > 0) || ($this->nb_new_elements($start, $end) > 0)
-            || ($this->nb_updated_albums($start, $end) > 0) || ($this->userMapper->isAdmin()
-            && ($this->nb_unvalidated_comments($start, $end) > 0)) || ($this->userMapper->isAdmin() && ($this->nb_new_users($start, $end) > 0));
+        return ($this->nb_new_comments($user, $start, $end) > 0) || ($this->nb_new_elements($user, $start, $end) > 0)
+            || ($this->nb_updated_albums($user, $start, $end) > 0) || ($this->isAdmin($user)
+            && ($this->nb_unvalidated_comments($start, $end) > 0)) || ($this->isAdmin($user) && ($this->nb_new_users($start, $end) > 0));
+    }
+
+    private function isAdmin(User $user): bool
+    {
+        return $this->userAuthorizationChecker->isGrantedForUser($user, 'ROLE_ADMIN');
     }
 
     /**
@@ -204,14 +171,14 @@ class Notification
      *
      * @return string[]
      */
-    public function news(?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $exclude_img_cats = false, bool $add_url = false): array
+    public function news(User $user, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $exclude_img_cats = false, bool $add_url = false): array
     {
         $news = [];
 
         if (!$exclude_img_cats) {
             $news = $this->add_news_line(
                 $news,
-                $this->nb_new_elements($start, $end),
+                $this->nb_new_elements($user, $start, $end),
                 'number_of_new_photos',
                 $this->router->generate('recent_pics', [], UrlGeneratorInterface::ABSOLUTE_URL),
                 $add_url
@@ -221,7 +188,7 @@ class Notification
         if (!$exclude_img_cats) {
             $news = $this->add_news_line(
                 $news,
-                $this->nb_updated_albums($start, $end),
+                $this->nb_updated_albums($user, $start, $end),
                 'number_of_albums_updated',
                 $this->router->generate('recent_albums', [], UrlGeneratorInterface::ABSOLUTE_URL),
                 $add_url
@@ -230,13 +197,13 @@ class Notification
 
         $news = $this->add_news_line(
             $news,
-            $this->nb_new_comments($start, $end),
+            $this->nb_new_comments($user, $start, $end),
             'number_of_new_comments',
             $this->router->generate('comments', [], UrlGeneratorInterface::ABSOLUTE_URL),
             $add_url
         );
 
-        if ($this->userMapper->isAdmin()) {
+        if ($this->isAdmin($user)) {
             $news = $this->add_news_line(
                 $news,
                 $this->nb_unvalidated_comments($start, $end),
@@ -263,28 +230,27 @@ class Notification
      * @param int $max_dates    maximum number of recent dates
      * @param int $max_elements maximum number of elements per date
      * @param int $max_cats     maximum number of albums per date
+     *
+     * @return list<RecentPostDate>
      */
-    public function get_recent_post_dates(int $max_dates, int $max_elements, int $max_cats): array
+    public function get_recent_post_dates(User $user, int $max_dates, int $max_elements, int $max_cats): array
     {
-        $dates = $this->imageMapper->getRepository()->getRecentPostedImages($max_dates, VisibleImageCriteria::forUser($this->userMapper->getUser()));
-        $counter = count($dates);
-
-        for ($i = 0; $i < $counter; $i++) {
+        $access = VisibleImageCriteria::forUser($user);
+        $dates = [];
+        foreach ($this->imageMapper->getRepository()->getRecentPostedImages($max_dates, $access) as $date) {
             if ($max_elements > 0) {
-                $ids = $this->imageMapper->getRepository()->findRandomImages($max_elements, VisibleImageCriteria::forUser($this->userMapper->getUser()));
-                $elements = [];
-                foreach ($this->imageMapper->getRepository()->findBy(['id' => $ids]) as $image) {
-                    $elements[] = $image;
-                }
-                $dates[$i]['elements'] = $elements;
+                $ids = $this->imageMapper->getRepository()->findRandomImages($max_elements, $access, $date['date_available']);
+                $date['elements'] = array_values($this->imageMapper->getRepository()->findBy(['id' => $ids]));
             }
 
             if ($max_cats > 0) { // get some albums ...
-                $recentImages = $this->imageMapper->getRepository()->getRecentImages($max_cats, $dates[$i]['date_available'], VisibleImageCriteria::forUser($this->userMapper->getUser()));
+                $recentImages = $this->imageMapper->getRepository()->getRecentImages($max_cats, $date['date_available'], $access);
                 if ($recentImages !== []) {
-                    $dates[$i]['albums'] = $recentImages;
+                    $date['albums'] = $recentImages;
                 }
             }
+
+            $dates[] = $date;
         }
 
         return $dates;
@@ -295,10 +261,15 @@ class Notification
      * Same as get_recent_post_dates() but parameters as an indexed array.
      *
      * @see get_recent_post_dates()
+     *
+     * @param array{max_dates?: int, max_elements?: int, max_cats?: int} $args
+     *
+     * @return list<RecentPostDate>
      */
-    public function get_recent_post_dates_array(array $args): array
+    public function get_recent_post_dates_array(User $user, array $args): array
     {
         return $this->get_recent_post_dates(
+            $user,
             empty($args['max_dates']) ? 3 : $args['max_dates'],
             empty($args['max_elements']) ? 3 : $args['max_elements'],
             empty($args['max_cats']) ? 3 : $args['max_cats']
@@ -310,9 +281,9 @@ class Notification
      *
      * @todo clean up HTML output, currently messy and invalid !
      *
-     * @param array $date_detail returned value of get_recent_post_dates()
+     * @param RecentPostDate $date_detail
      */
-    public function get_html_description_recent_post_date(array $date_detail, array $picture_ext): string
+    public function get_html_description_recent_post_date(array $date_detail): string
     {
         $description = '<ul>';
 
@@ -328,7 +299,7 @@ class Notification
         $image_std_params = new ImageStandardParams($this->conf);
         $params = $image_std_params->getByType(ImageSizeType::THUMB);
 
-        foreach ($date_detail['elements'] as $element) {
+        foreach ($date_detail['elements'] ?? [] as $element) {
             $derivative = new DerivativeImage($element, $params);
             $tn_src = $this->router->generate('media', ['path' => $element->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $element->getExtension()]);
             $description .= '<a href="';
@@ -345,7 +316,7 @@ class Notification
         if (!empty($date_detail['albums'])) {
             $description .=
                 '<li>'
-                . $this->translator->trans('number_of_albums_updated', ['count' => $date_detail['albums']])
+                . $this->translator->trans('number_of_albums_updated', ['count' => $date_detail['nb_albums']])
                 . '</li>';
 
             $description .= '<ul>';
@@ -368,7 +339,7 @@ class Notification
     /**
      * Returns title about recently published elements grouped by post date.
      *
-     * @param array $date_detail returned value of get_recent_post_dates()
+     * @param RecentPostDate $date_detail
      */
     public function get_title_recent_post_date(array $date_detail): string
     {
@@ -724,10 +695,10 @@ class Notification
                         $return_list[] = $nbm_user->getCheckKey();
                         $news = '';
                         if ($this->conf['nbm_send_detailed_content']) {
-                            $news = $this->news($nbm_user->getLastSend(), $now, false, $this->conf['nbm_send_html_mail']);
+                            $news = $this->news($nbm_user->getUser(), $nbm_user->getLastSend(), $now, false, $this->conf['nbm_send_html_mail']);
                             $exist_data = $news !== [];
                         } else {
-                            $exist_data = $this->news_exists($nbm_user->getLastSend(), $now);
+                            $exist_data = $this->news_exists($nbm_user->getUser(), $nbm_user->getLastSend(), $now);
                         }
 
                         if ($exist_data) {
@@ -757,12 +728,13 @@ class Notification
 
                             if ($this->conf['nbm_send_html_mail'] && $this->conf['nbm_send_recent_post_dates']) {
                                 $recent_post_dates = $this->get_recent_post_dates_array(
+                                    $nbm_user->getUser(),
                                     $this->conf['recent_post_dates']['NBM']
                                 );
                                 foreach ($recent_post_dates as $date_detail) {
                                     $tpl_params['recent_posts'][] = [
                                         'TITLE' => $this->get_title_recent_post_date($date_detail),
-                                        'HTML_DATA' => $this->get_html_description_recent_post_date($date_detail, $this->conf['picture_ext']),
+                                        'HTML_DATA' => $this->get_html_description_recent_post_date($date_detail),
                                     ];
                                 }
                             }
@@ -790,7 +762,7 @@ class Notification
                                 $this->inc_mail_sent_failed($nbm_user);
                             }
                         }
-                    } elseif ($this->news_exists($nbm_user->getLastSend(), $now)) {
+                    } elseif ($this->news_exists($nbm_user->getUser(), $nbm_user->getLastSend(), $now)) {
                         // Fill return list of "selected" users for 'list_to_send'
                         $return_list[] = $nbm_user;
                     }

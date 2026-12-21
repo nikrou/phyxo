@@ -99,7 +99,7 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertImages(['Beach'], $this->imageRepository->findImagesPerDate(new DateTime('2026-01-01'), 'posted', $this->everybody));
         $this->assertImages(['Beach'], $this->imageRepository->findOneImagePerYear([2026], 'posted', $this->everybody));
         $this->assertSame([$this->beach->getId()], $this->imageRepository->findRandomImages(10, $this->everybody));
-        $this->assertSame(1, $this->imageRepository->getNewElements($this->everybody, null, null, true));
+        $this->assertSame(1, $this->imageRepository->countNewElements($this->everybody));
         $this->assertSame(
             1,
             array_sum(array_column($this->imageRepository->countImagesByYear('posted', $this->everybody), 'nb_images'))
@@ -142,12 +142,13 @@ class ImagePrivacyLevelTest extends KernelTestCase
     public function testNewElements(): void
     {
         // "Family secret" belongs to two albums: it must be counted and listed once
-        $this->assertSame(2, $this->imageRepository->getNewElements($this->family, null, null, true));
+        $this->assertSame(2, $this->imageRepository->countNewElements($this->family));
         $this->assertCount(2, $this->imageRepository->getNewElements($this->family));
-        $this->assertSame(2, $this->imageRepository->getUpdatedAlbums($this->family, null, null, true));
+        // the albums of these photos: Holidays and Other
+        $this->assertSame(2, $this->imageRepository->countUpdatedAlbums($this->family));
 
         // privacy level
-        $this->assertSame(1, $this->imageRepository->getNewElements($this->everybody, null, null, true));
+        $this->assertSame(1, $this->imageRepository->countNewElements($this->everybody));
         $this->assertImages(['Beach'], $this->imageRepository->getNewElements($this->everybody));
 
         // forbidden albums: an image stays visible through another allowed album
@@ -155,9 +156,9 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertImages(['Family secret'], $this->imageRepository->getNewElements($noHolidays));
 
         // period: images added after the start (excluded) and up to the end (included)
-        $this->assertSame(2, $this->imageRepository->getNewElements($this->family, new DateTime('2025-12-31'), new DateTime('2026-01-01 10:00:00'), true));
-        $this->assertSame(0, $this->imageRepository->getNewElements($this->family, new DateTime('2026-01-01 10:00:00'), null, true));
-        $this->assertSame(0, $this->imageRepository->getNewElements($this->family, null, new DateTime('2025-12-31'), true));
+        $this->assertSame(2, $this->imageRepository->countNewElements($this->family, new DateTime('2025-12-31'), new DateTime('2026-01-01 10:00:00')));
+        $this->assertSame(0, $this->imageRepository->countNewElements($this->family, new DateTime('2026-01-01 10:00:00')));
+        $this->assertSame(0, $this->imageRepository->countNewElements($this->family, null, new DateTime('2025-12-31')));
     }
 
     public function testMostVisited(): void
@@ -487,20 +488,41 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $commentedImages = static fn (array $comments): array => array_map(static fn (Comment $comment): Image => $comment->getImage(), $comments);
 
         // the comment on "Family secret", which belongs to two albums, must be counted and listed once
-        $this->assertSame(2, $commentRepository->getNewComments($this->family, null, null, true));
+        $this->assertSame(2, $commentRepository->countNewComments($this->family));
         $this->assertImages(['Beach', 'Family secret'], $commentedImages($commentRepository->getNewComments($this->family)));
         $this->assertCount(2, $commentRepository->getNewComments($this->family));
 
         // privacy level
-        $this->assertSame(1, $commentRepository->getNewComments($this->everybody, null, null, true));
+        $this->assertSame(1, $commentRepository->countNewComments($this->everybody));
 
         // forbidden albums: an image stays visible through another allowed album
         $noHolidays = new VisibleImageCriteria([(int) $this->holidays->getId()], UserPrivacyLevelType::FAMILY);
         $this->assertImages(['Family secret'], $commentedImages($commentRepository->getNewComments($noHolidays)));
 
         // period: comments validated after the start (excluded) and up to the end (included)
-        $this->assertSame(2, $commentRepository->getNewComments($this->family, new DateTime('2026-01-01'), new DateTime('2026-01-02'), true));
-        $this->assertSame(0, $commentRepository->getNewComments($this->family, new DateTime('2026-01-02'), null, true));
+        $this->assertSame(2, $commentRepository->countNewComments($this->family, new DateTime('2026-01-01'), new DateTime('2026-01-02')));
+        $this->assertSame(0, $commentRepository->countNewComments($this->family, new DateTime('2026-01-02')));
+    }
+
+    public function testCommentsWaitingForValidation(): void
+    {
+        /** @var CommentRepository $commentRepository */
+        $commentRepository = static::getContainer()->get(CommentRepository::class);
+
+        $pending = new Comment();
+        $pending->setImage($this->beach);
+        $pending->setDate(new DateTime('2026-01-03'));
+        $pending->setValidated(false);
+        $pending->setContent('Waiting for validation');
+        $this->getEntityManager()->persist($pending);
+        $this->getEntityManager()->flush();
+
+        // a comment waiting for validation is not a new comment yet
+        $this->assertSame(2, $commentRepository->countNewComments($this->family));
+
+        // it has no validation date: its period is the one of its posting
+        $this->assertSame(1, $commentRepository->countUnvalidatedComments(new DateTime('2026-01-02'), new DateTime('2026-01-03')));
+        $this->assertSame(0, $commentRepository->countUnvalidatedComments(new DateTime('2026-01-03')));
     }
 
     public function testCountAvailableComments(): void
@@ -718,7 +740,7 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertCount(1, $favoriteRepository->findUserFavorites((int) $this->john->getId(), $this->everybody));
         $this->assertCount(2, $favoriteRepository->findUserFavorites((int) $this->john->getId(), $this->family));
         $this->assertSame(1, $commentRepository->getLastComments($this->everybody, [], 0, 0, true));
-        $this->assertSame(1, $commentRepository->getNewComments($this->everybody, null, null, true));
+        $this->assertSame(1, $commentRepository->countNewComments($this->everybody));
         $this->assertSame(1, $commentRepository->countAvailableComments($this->everybody));
         $this->assertSame(2, $commentRepository->countAvailableComments($this->family));
         $this->assertSame([1], array_column($tagRepository->findAvailableWithImageCount((int) $this->john->getId(), $this->everybody), 'image_count'));

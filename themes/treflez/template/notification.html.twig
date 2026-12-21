@@ -29,6 +29,13 @@
 		<p>{{'The RSS notification feed provides notification on news from this website : new photos, updated albums, new comments. Use a RSS feed reader.'|trans}}</p>
 		<p><a href="{{U_FEED_IMAGE_ONLY}}">{{'Photos only RSS feed'|trans}}</a></p>
 		<p><a href="{{U_FEED}}">{{'Complete RSS feed (photos, comments)'|trans}}</a></p>
+		{% if is_granted('ROLE_NORMAL') %}
+		    <form method="post" action="{{ path('notification_regenerate') }}">
+			<p>{{'The URL of the feeds gives access to the photos you can see: keep it for yourself. If it was shared by mistake, change it.'|trans}}</p>
+			<input type="hidden" name="_token" value="{{ csrf_token('feed-regenerate') }}">
+			<button type="submit" class="btn btn-secondary">{{'Change the URL of the feeds'|trans}}</button>
+		    </form>
+		{% endif %}
 	    </div>
 	</div>
     </div>

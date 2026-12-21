@@ -11,7 +11,6 @@
 
 namespace App\Tests\Phyxo\Plugin;
 
-use App\DataMapper\UserMapper;
 use App\Entity\Plugin;
 use App\Enum\ExtensionStateType;
 use App\Repository\PluginRepository;
@@ -133,6 +132,17 @@ class PluginLifecycleTest extends TestCase
         $this->pluginRepository->updateState('Plugin2', ExtensionStateType::ACTIVE)->shouldHaveBeenCalledOnce();
     }
 
+    public function testFilteringThePluginsByStateKeepsTheOtherPluginsInstalled(): void
+    {
+        $plugins = $this->createPlugins([
+            $this->dbPlugin('Plugin1', ExtensionStateType::ACTIVE),
+            $this->dbPlugin('Plugin2', ExtensionStateType::INACTIVE),
+        ]);
+
+        $this->assertSame(['Plugin1'], array_keys($plugins->getDbPlugins(ExtensionStateType::ACTIVE)));
+        $this->assertSame(['Plugin1', 'Plugin2'], array_keys($plugins->getDbPlugins()));
+    }
+
     public function testAnUnknownActionIsAnError(): void
     {
         $this->assertNotNull($this->createPlugins([])->performAction('explode', 'Plugin1'));
@@ -148,7 +158,6 @@ class PluginLifecycleTest extends TestCase
         // only Plugin1 has a class: Plugin2 stands for a plugin made of commands
         return new Plugins(
             $this->pluginRepository->reveal(),
-            $this->prophesize(UserMapper::class)->reveal(),
             new ServiceLocator(['Plugin1' => fn (): AbstractPlugin => $this->plugin]),
             $this->conf->reveal(),
             $this->workspace,

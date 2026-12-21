@@ -23,10 +23,14 @@ use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * The repositories are not needed to read the files, as the installer does before the database exists.
+ *
+ * @phpstan-type LanguageParameters array{name: string, code: string, version: string, uri: string, author: string, 'author uri'?: string, extension?: string}
  */
 class Languages extends Extensions
 {
     private ?string $languages_root_path = null;
+
+    /** @var array<string, LanguageParameters> */
     private array $fs_languages = [];
     private bool $fs_languages_retrieved = false;
 
@@ -171,13 +175,13 @@ class Languages extends Extensions
     /**
      *  Get languages defined in the language directory.
      *
-     * @return array<string, mixed>
+     * @return array<string, LanguageParameters>
      */
     public function getFsLanguages(bool $refresh = false): array
     {
         if ($refresh || !$this->fs_languages_retrieved) {
             $this->fs_languages = [];
-            foreach (glob($this->languages_root_path . '/messages+intl-icu.*.php') as $messages_file) {
+            foreach (glob($this->languages_root_path . '/messages+intl-icu.*.php') ?: [] as $messages_file) {
                 if (!preg_match('`.*messages\+intl\-icu\.([a-zA-Z0-9-_]+)\.php`', $messages_file, $matches)) {
                     continue;
                 }
@@ -192,6 +196,9 @@ class Languages extends Extensions
                     'author' => '',
                 ];
                 $language_data = file_get_contents($messages_file, false, null, 0, 2048);
+                if ($language_data === false) {
+                    continue;
+                }
 
                 if (preg_match('|Language Name:\\s*(.+)|', $language_data, $val)) {
                     $language['name'] = trim($val[1]);
@@ -213,8 +220,7 @@ class Languages extends Extensions
                     $language['author uri'] = trim($val[1]);
                 }
 
-                /* @phpstan-ignore-next-line */
-                if (isset($language['uri']) && ($language['uri'] !== '' && $language['uri'] !== '0') && strpos($language['uri'], 'extension_view.php?eid=')) {
+                if (strpos($language['uri'], 'extension_view.php?eid=')) {
                     [, $extension] = explode('extension_view.php?eid=', $language['uri']);
                     if (is_numeric($extension)) {
                         $language['extension'] = $extension;

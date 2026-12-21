@@ -100,4 +100,39 @@ class TagsAndNotificationPagesTest extends WebTestCase
         $this->assertCount(2, $feeds);
         $this->assertNotSame($feeds[0]->getUuid(), $feeds[1]->getUuid());
     }
+
+    public function testRegeneratingTheFeedUrlInvalidatesTheOldOne(): void
+    {
+        $crawler = $this->client->request('GET', '/notification');
+        $oldUuid = $this->feedUuid($this->john);
+
+        $this->client->submit($crawler->selectButton('Change the URL of the feeds')->form());
+        $this->assertResponseRedirects('/notification');
+        $this->client->followRedirect();
+
+        $newUuid = $this->feedUuid($this->john);
+        $this->assertNotSame($oldUuid, $newUuid);
+        $this->assertSelectorExists(sprintf('a[href$="/feed/%s"]', $newUuid));
+
+        $this->client->request('GET', '/feed/' . $oldUuid);
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testTheGuestCannotChangeTheUrlOfTheSharedGuestFeed(): void
+    {
+        $this->client->request('GET', '/logout');
+        $this->client->request('GET', '/notification');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorNotExists('form[action$="/notification/regenerate"]');
+    }
+
+    private function feedUuid(User $user): string
+    {
+        $this->getEntityManager()->clear();
+        $feed = $this->getEntityManager()->getRepository(UserFeed::class)->findOneBy(['user' => $user->getId()]);
+        $this->assertNotNull($feed);
+
+        return $feed->getUuid();
+    }
 }

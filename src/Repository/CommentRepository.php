@@ -18,6 +18,7 @@ use DateTime;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\AbstractQuery;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use InvalidArgumentException;
 use SortDirection;
@@ -278,62 +279,55 @@ class CommentRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return Comment[]|int
+     * @return Comment[]
      */
-    public function getNewComments(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getNewComments(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
+    {
+        return $this->newCommentsQueryBuilder($access, $start, $end)->getQuery()->getResult();
+    }
+
+    public function countNewComments(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    {
+        return (int) $this->newCommentsQueryBuilder($access, $start, $end)->select('COUNT(1)')->getQuery()->getSingleScalarResult();
+    }
+
+    private function newCommentsQueryBuilder(VisibleImageCriteria $access, ?DateTimeInterface $start, ?DateTimeInterface $end): QueryBuilder
     {
         $qb = $this->createQueryBuilder('c');
         $qb->join('c.image', 'i');
 
         // no join on the albums, so that a comment on an image in several albums is counted once
         $access->apply($qb, 'i');
+        $qb->andWhere('c.validated = :validated');
+        $qb->setParameter('validated', true);
+        $this->addDateRange($qb, 'c.validation_date', $start, $end);
 
-        if (!is_null($start)) {
-            $qb->andWhere('c.validation_date > :start');
-            $qb->setParameter('start', $start);
-        }
-
-        if (!is_null($end)) {
-            $qb->andWhere('c.validation_date <= :end');
-            $qb->setParameter('end', $end);
-        }
-
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-
-            return (int) $qb->getQuery()->getSingleScalarResult();
-        }
-
-        return $qb->getQuery()->getResult();
+        return $qb;
     }
 
-    /**
-     * @return Comment[]|int
-     */
-    public function getUnvalidatedComments(bool $count_only, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array|int
+    public function countUnvalidatedComments(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
         $qb = $this->createQueryBuilder('c');
-
+        $qb->select('COUNT(1)');
         $qb->where('c.validated = :validated');
         $qb->setParameter('validated', false);
+        // a comment waiting for validation has no validation date
+        $this->addDateRange($qb, 'c.date', $start, $end);
 
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function addDateRange(QueryBuilder $qb, string $field, ?DateTimeInterface $start, ?DateTimeInterface $end): void
+    {
         if (!is_null($start)) {
-            $qb->andWhere('c.validation_date > :start');
+            $qb->andWhere($field . ' > :start');
             $qb->setParameter('start', $start);
         }
 
         if (!is_null($end)) {
-            $qb->andWhere('c.validation_date <= :end');
+            $qb->andWhere($field . ' <= :end');
             $qb->setParameter('end', $end);
         }
-
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-
-            return (int) $qb->getQuery()->getSingleScalarResult();
-        }
-
-        return $qb->getQuery()->getResult();
     }
 
     public function countAvailableComments(VisibleImageCriteria $access, bool $isAdmin = false): int

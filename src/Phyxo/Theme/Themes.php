@@ -16,19 +16,22 @@ use App\Entity\Theme;
 use App\Repository\ThemeRepository;
 use Override;
 use Phyxo\Extension\Extensions;
-use Phyxo\Functions\Utils;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * @phpstan-type ThemeParameters array{name: string, description: ?string, parent?: string, screenshot?: string, version: string, uri: ?string, author: string, admin_uri: ?bool}
+ * @phpstan-type ThemeParameters array{id: string, name: string, description: ?string, parent?: string, screenshot?: string, version: string, uri: ?string, author: string, admin_uri: ?bool, activable?: bool, extension?: int}
  */
 class Themes extends Extensions
 {
     final public const string CONFIG_FILE = 'config.yaml';
     private ?string $themes_root_path = null;
+
+    /** @var array<string, ThemeParameters> */
     private array $fs_themes = [];
-    private $db_themes = [];
+
+    /** @var array<string, Theme> */
+    private array $db_themes = [];
     private bool $fs_themes_retrieved = false;
     private bool $db_themes_retrieved = false;
 
@@ -45,7 +48,7 @@ class Themes extends Extensions
     /**
      * Perform requested actions.
      */
-    public function performAction($action, string $theme_id): ?string
+    public function performAction(string $action, string $theme_id): ?string
     {
         if (!$this->db_themes_retrieved) {
             $this->getDbThemes();
@@ -128,7 +131,7 @@ class Themes extends Extensions
                 }
 
                 $children = $this->getChildrenThemes($theme_id);
-                if ((is_countable($children) ? count($children) : 0) > 0) {
+                if ($children !== []) {
                     $error = sprintf('Impossible to delete this theme. Other themes depends on it: %s', implode(', ', $children));
                     break;
                 }
@@ -140,7 +143,7 @@ class Themes extends Extensions
         return $error;
     }
 
-    public function missingParentTheme($theme_id)
+    public function missingParentTheme(string $theme_id): ?string
     {
         $this->getFsThemes();
 
@@ -162,9 +165,9 @@ class Themes extends Extensions
     }
 
     /**
-     * @return mixed[]
+     * @return list<string>
      */
-    public function getChildrenThemes($theme_id): array
+    public function getChildrenThemes(string $theme_id): array
     {
         $children = [];
 
@@ -177,7 +180,10 @@ class Themes extends Extensions
         return $children;
     }
 
-    public function getDbThemes()
+    /**
+     * @return array<string, Theme>
+     */
+    public function getDbThemes(): array
     {
         if (!$this->db_themes_retrieved) {
             foreach ($this->themeRepository->findAll() as $theme) {
@@ -202,12 +208,12 @@ class Themes extends Extensions
     /**
      *  Get themes defined in the theme directory.
      *
-     * @return array<string, mixed>
+     * @return array<string, ThemeParameters>
      */
     public function getFsThemes(): array
     {
         if (!$this->fs_themes_retrieved) {
-            foreach (glob($this->themes_root_path . '/*') as $theme_dir) {
+            foreach (glob($this->themes_root_path . '/*') ?: [] as $theme_dir) {
                 if (!is_readable($theme_dir . '/' . self::CONFIG_FILE)) {
                     continue;
                 }
@@ -244,7 +250,7 @@ class Themes extends Extensions
             'admin_uri' => false,
         ];
 
-        $theme_data = Yaml::parse(file_get_contents($config_file));
+        $theme_data = Yaml::parseFile($config_file);
         if (!empty($theme_data['uri']) && ($pos = strpos((string) $theme_data['uri'], 'extension_view.php?eid=')) !== false) {
             [, $extension] = explode('extension_view.php?eid=', (string) $theme_data['uri']);
             if (is_numeric($extension)) {
@@ -258,60 +264,5 @@ class Themes extends Extensions
         }
 
         return array_merge($theme, $theme_data);
-    }
-
-    /**
-     * Sort fs_themes.
-     */
-    public function sortFsThemes($order = 'name'): void
-    {
-        if (!$this->fs_themes_retrieved) {
-            $this->getFsThemes();
-        }
-
-        switch ($order) {
-            case 'name':
-                uasort($this->fs_themes, Utils::nameCompare(...));
-                break;
-            case 'status':
-                $this->sortThemesByState();
-                break;
-            case 'author':
-                uasort($this->fs_themes, $this->themeAuthorCompare(...));
-                break;
-            case 'id':
-                uksort($this->fs_themes, strcasecmp(...));
-                break;
-        }
-    }
-
-    public function themeAuthorCompare(array $a, array $b): int
-    {
-        $r = strcasecmp((string) $a['author'], (string) $b['author']);
-        if ($r == 0) {
-            return Utils::nameCompare($a, $b);
-        }
-
-        return $r;
-    }
-
-    public function sortThemesByState(): void
-    {
-        uasort($this->fs_themes, Utils::nameCompare(...));
-
-        $active_themes = [];
-        $inactive_themes = [];
-        $not_installed = [];
-
-        foreach ($this->fs_themes as $theme_id => $theme) {
-            if (isset($this->db_themes[$theme_id])) {
-                $this->db_themes[$theme_id]['state'] == 'active' ?
-                    $active_themes[$theme_id] = $theme : $inactive_themes[$theme_id] = $theme;
-            } else {
-                $not_installed[$theme_id] = $theme;
-            }
-        }
-
-        $this->fs_themes = $active_themes + $inactive_themes + $not_installed;
     }
 }

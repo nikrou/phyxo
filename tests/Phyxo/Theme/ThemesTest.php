@@ -15,7 +15,6 @@ use App\DataMapper\UserMapper;
 use App\Entity\Theme;
 use App\Entity\User;
 use App\Repository\ThemeRepository;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Theme\Themes;
 use Prophecy\Argument;
@@ -64,28 +63,6 @@ class ThemesTest extends TestCase
         $themes->setRootPath($workspace);
 
         $this->assertEquals($this->getLocalThemes(), $themes->getFsThemes());
-    }
-
-    #[DataProvider('sortThemesDataProvider')]
-    public function testSortThemes(string $sort_type, array $order): void
-    {
-        $workspace = $this->mirrorToWorkspace();
-
-        $user = $this->prophesize(User::class);
-        $user->getLocale()->willReturn('en_GB');
-
-        $userMapper = $this->prophesize(UserMapper::class);
-        $userMapper->getUser()->willReturn($user->reveal());
-
-        $themeRepository = $this->prophesize(ThemeRepository::class);
-
-        $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
-        $themes->setRootPath($workspace);
-
-        $themes->sortFsThemes($sort_type);
-
-        $this->assertEquals($this->getLocalThemes(), $themes->getFsThemes());
-        $this->assertEquals($order, array_keys($themes->getFsThemes()));
     }
 
     public function testDeactivatingTheDefaultThemeMakesAnotherActiveThemeTheDefault(): void
@@ -178,16 +155,6 @@ class ThemesTest extends TestCase
         $this->assertNull($themes->performAction('delete', 'theme3'));
         $this->assertDirectoryDoesNotExist($workspace . '/theme3');
         $this->assertDirectoryExists($workspace . '/theme1');
-    }
-
-    public static function sortThemesDataProvider(): array
-    {
-        return [
-            ['author', ['theme2', 'theme3', 'theme4', 'my theme dir with space', 'theme1']],
-            ['id', ['my theme dir with space', 'theme1', 'theme2', 'theme3', 'theme4']],
-            ['status', ['my theme dir with space', 'theme1', 'theme3', 'theme4', 'theme2']],
-            ['name', ['my theme dir with space', 'theme1', 'theme3', 'theme4', 'theme2']],
-        ];
     }
 
     private function getLocalThemes(): array

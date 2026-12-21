@@ -206,13 +206,14 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * Ids of at most $max visible images, drawn at random among all the visible images.
+     * Ids of at most $max visible images, drawn at random among all the visible images, or among those posted at
+     * $date_available.
      *
      * Only the ids are loaded, and drawn in PHP: databases do not share a random function.
      *
      * @return list<int>
      */
-    public function findRandomImages(int $max, VisibleImageCriteria $access): array
+    public function findRandomImages(int $max, VisibleImageCriteria $access, ?DateTimeInterface $date_available = null): array
     {
         if ($max <= 0) {
             return [];
@@ -221,6 +222,11 @@ class ImageRepository extends ServiceEntityRepository
         // no join on the albums, so that each image is drawn once
         $qb = $access->apply($this->createQueryBuilder('i'), 'i');
         $qb->select('i.id');
+
+        if ($date_available instanceof DateTimeInterface) {
+            $qb->andWhere('i.date_available = :date_available');
+            $qb->setParameter('date_available', $date_available);
+        }
 
         $ids = array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
         shuffle($ids);
@@ -298,13 +304,43 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return Image[]|int
+     * @return Image[]
      */
-    public function getNewElements(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
+    public function getNewElements(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): array
+    {
+        return $this->newElementsQueryBuilder($access, $start, $end)->getQuery()->getResult();
+    }
+
+    public function countNewElements(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    {
+        return $this->countOnly($this->newElementsQueryBuilder($access, $start, $end));
+    }
+
+    private function newElementsQueryBuilder(VisibleImageCriteria $access, ?DateTimeInterface $start, ?DateTimeInterface $end): QueryBuilder
     {
         // no join on the albums, so that an image in several albums is only counted once
         $qb = $access->apply($this->createQueryBuilder('i'), 'i');
+        $this->addDateAvailableRange($qb, $start, $end);
 
+        return $qb;
+    }
+
+    /**
+     * The albums that hold a visible image posted between $start and $end.
+     */
+    public function countUpdatedAlbums(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
+    {
+        $qb = $this->createQueryBuilder('i');
+        $qb->select('COUNT(DISTINCT ia.album)');
+        $qb->join('i.imageAlbums', 'ia');
+        $access->addConditions($qb, 'i', 'ia.album');
+        $this->addDateAvailableRange($qb, $start, $end);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function addDateAvailableRange(QueryBuilder $qb, ?DateTimeInterface $start, ?DateTimeInterface $end): void
+    {
         if (!is_null($start)) {
             $qb->andWhere('i.date_available > :start');
             $qb->setParameter('start', $start);
@@ -314,20 +350,6 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere('i.date_available <= :end');
             $qb->setParameter('end', $end);
         }
-
-        if ($count_only) {
-            return $this->countOnly($qb);
-        }
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @return Image[]|int
-     */
-    public function getUpdatedAlbums(VisibleImageCriteria $access, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
-    {
-        return $this->getNewElements($access, $start, $end, $count_only);
     }
 
     /**
@@ -357,12 +379,12 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return array<int, array{date_available: DateTimeInterface, nb_elements: (int<0, max> | numeric-string)}>
+     * @return array<int, array{date_available: DateTimeInterface, nb_elements: (int<0, max> | numeric-string), nb_albums: (int<0, max> | numeric-string)}>
      */
     public function getRecentPostedImages(int $limit, VisibleImageCriteria $access): array
     {
         $qb = $this->createQueryBuilder('i');
-        $qb->select('i.date_available, COUNT(DISTINCT(i.id)) AS nb_elements');
+        $qb->select('i.date_available, COUNT(DISTINCT(i.id)) AS nb_elements, COUNT(DISTINCT(ia.album)) AS nb_albums');
         $qb->leftJoin('i.imageAlbums', 'ia');
 
         $access->addConditions($qb, 'i', 'ia.album');

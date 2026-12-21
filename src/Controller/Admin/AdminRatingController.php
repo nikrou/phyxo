@@ -15,8 +15,10 @@ use App\DataMapper\ImageMapper;
 use App\DataMapper\UserMapper;
 use App\Entity\Image;
 use App\Enum\ImageSizeType;
+use App\Enum\UserStatusType;
 use App\Repository\RateRepository;
 use App\Repository\UserRepository;
+use DateTimeInterface;
 use Phyxo\Conf;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\DerivativeParams;
@@ -181,10 +183,8 @@ class AdminRatingController extends AbstractController
     public function users(
         Request $request,
         Conf $conf,
-        UserMapper $userMapper,
         ImageStandardParams $image_std_params,
         TranslatorInterface $translator,
-        UserRepository $userRepository,
         ImageMapper $imageMapper,
         RateRepository $rateRepository,
         int $start = 0,
@@ -192,57 +192,29 @@ class AdminRatingController extends AbstractController
         $tpl_params = [];
         $this->translator = $translator;
 
-        $filter_min_rates = 2;
-        if ($request->query->get('f_min_rates') && is_numeric($request->query->get('f_min_rates'))) {
-            $filter_min_rates = $request->query->get('f_min_rates');
-        }
+        $filter_min_rates = is_numeric($request->query->get('f_min_rates')) ? (int) $request->query->get('f_min_rates') : 2;
+        $consensus_top_number = is_numeric($request->query->get('consensus_top_number')) ? (int) $request->query->get('consensus_top_number') : (int) $conf['top_number'];
 
-        $consensus_top_number = $conf['top_number'];
-        if ($request->query->get('consensus_top_number') && is_numeric($request->query->get('consensus_top_number'))) {
-            $consensus_top_number = $request->query->get('consensus_top_number');
-        }
-
-        // build users
-        $users_by_id = [];
-        foreach ($userRepository->findAll() as $user) {
-            $users_by_id[$user->getId()] = [
-                'name' => $user->getUsername(),
-                'anon' => $userMapper->isClassicUser(),
-            ];
-        }
-
-        $by_user_rating_model = ['rates' => []];
-        foreach ($conf['rate_items'] as $rate) {
-            $by_user_rating_model['rates'][$rate] = [];
-        }
-
-        // by user aggregation
+        // by user aggregation, the latest rates first
         $image_ids = [];
         $by_user_ratings = [];
-        foreach ($rateRepository->findAll() as $rate) {
-            if (!isset($users_by_id[$rate->getUser()->getId()])) {
-                $users_by_id[$rate->getUser()->getId()] = ['name' => '???' . $rate->getUser()->getId(), 'anon' => false];
-            }
-
-            $usr = $users_by_id[$rate->getUser()->getId()];
-            $user_key = $usr['anon'] ? $usr['name'] . '(' . $rate->getAnonymousId() . ')' : $usr['name'];
-            $rating = &$by_user_ratings[$user_key];
-            if (is_null($rating)) {
-                $rating = $by_user_rating_model;
-                $rating['uid'] = $rate->getUser()->getId();
-                $rating['aid'] = $usr['anon'] ? $rate->getAnonymousId() : '';
-                $rating['last_date'] = $rating['first_date'] = $rate->getDate();
-                $rating['md5sum'] = md5($rating['uid'] . $rating['aid']);
-            } else {
-                $rating['first_date'] = $rate->getDate();
-            }
-
-            $rating['rates'][$rate->getRate()][] = [
+        foreach ($rateRepository->findBy([], ['date' => 'DESC']) as $rate) {
+            $user = $rate->getUser();
+            $anonymous_id = $user->getUserInfos()->getStatus() === UserStatusType::GUEST ? $rate->getAnonymousId() : '';
+            $user_key = $anonymous_id === '' ? $user->getUsername() : $user->getUsername() . '(' . $anonymous_id . ')';
+            $by_user_ratings[$user_key] ??= [
+                'uid' => $user->getId(),
+                'aid' => $anonymous_id,
+                'last_date' => $rate->getDate(),
+                'md5sum' => md5($user->getId() . $anonymous_id),
+                'rates' => array_fill_keys($conf['rate_items'], []),
+            ];
+            $by_user_ratings[$user_key]['first_date'] = $rate->getDate();
+            $by_user_ratings[$user_key]['rates'][$rate->getRate()][] = [
                 'id' => $rate->getImage()->getId(),
                 'date' => $rate->getDate(),
             ];
             $image_ids[$rate->getImage()->getId()] = 1;
-            unset($rating);
         }
 
         // get image tn urls
@@ -260,19 +232,19 @@ class AdminRatingController extends AbstractController
             }
         }
 
-        // all image averages
-        $all_img_sum = [];
-        foreach ($rateRepository->calculateAverageByImage() as $rate) {
-            $all_img_sum[$rate['image']] = ['avg' => $rate['avg']];
+        $image_averages = [];
+        foreach ($rateRepository->calculateAverageByImage() as $average) {
+            $image_averages[$average['image']] = $average['avg'];
         }
 
         $best_rated = [];
         foreach ($imageMapper->getRepository()->findBestRatedImages($consensus_top_number) as $image) {
-            $best_rated[] = $image->getId();
+            $best_rated[$image->getId()] = true;
         }
 
         // by user stats
-        foreach ($by_user_ratings as $id => &$rating) {
+        $ratings = [];
+        foreach ($by_user_ratings as $user_key => $rating) {
             $c = 0;
             $s = 0;
             $ss = 0;
@@ -280,12 +252,16 @@ class AdminRatingController extends AbstractController
             $consensus_dev_top = 0;
             $consensus_dev_top_count = 0;
             foreach ($rating['rates'] as $rate => $rates) {
-                $ct = is_countable($rates) ? count($rates) : 0;
+                $ct = count($rates);
                 $c += $ct;
                 $s += $ct * $rate;
                 $ss += $ct * $rate * $rate;
                 foreach ($rates as $id_date) {
-                    $dev = abs($rate - $all_img_sum[$id_date['id']]['avg']);
+                    if (!isset($image_averages[$id_date['id']])) {
+                        continue;
+                    }
+
+                    $dev = abs($rate - $image_averages[$id_date['id']]);
                     $consensus_dev += $dev;
                     if (isset($best_rated[$id_date['id']])) {
                         $consensus_dev_top += $dev;
@@ -294,14 +270,17 @@ class AdminRatingController extends AbstractController
                 }
             }
 
+            if ($c <= $filter_min_rates) {
+                continue;
+            }
+
             $consensus_dev /= $c;
             if ($consensus_dev_top_count !== 0) {
                 $consensus_dev_top /= $consensus_dev_top_count;
             }
 
             $var = ($ss - $s * $s / $c) / $c;
-            $rating += [
-                'id' => $id,
+            $ratings[$user_key] = $rating + [
                 'count' => $c,
                 'avg' => $s / $c,
                 'cv' => $s == 0 ? -1 : sqrt($var) / ($s / $c), // http://en.wikipedia.org/wiki/Coefficient_of_variation
@@ -310,37 +289,29 @@ class AdminRatingController extends AbstractController
             ];
         }
 
-        foreach ($by_user_ratings as $id => $rating) {
-            if ($rating['count'] <= $filter_min_rates) {
-                unset($by_user_ratings[$id]);
-            }
-        }
-
-        $order_by_index = 4;
-        if ($request->query->get('order_by') && is_numeric($request->query->get('order_by'))) {
-            $order_by_index = $request->query->get('order_by');
-        }
-
         $available_order_by = [
-            [$translator->trans('Average rate', [], 'admin'), 'avg_compare'],
-            [$translator->trans('Number of rates', [], 'admin'), 'count_compare'],
-            [$translator->trans('Variation', [], 'admin'), 'cv_compare'],
-            [$translator->trans('Consensus deviation', [], 'admin'), 'consensus_dev_compare'],
-            [$translator->trans('Last', [], 'admin'), 'last_rate_compare'],
+            [$translator->trans('Average rate', [], 'admin'), $this->avg_compare(...)],
+            [$translator->trans('Number of rates', [], 'admin'), $this->count_compare(...)],
+            [$translator->trans('Variation', [], 'admin'), $this->cv_compare(...)],
+            [$translator->trans('Consensus deviation', [], 'admin'), $this->consensus_dev_compare(...)],
+            [$translator->trans('Last', [], 'admin'), $this->last_rate_compare(...)],
         ];
-        $counter = count($available_order_by);
 
-        for ($i = 0; $i < $counter; $i++) {
-            $tpl_params['order_by_options'][] = $available_order_by[$i][0];
+        $order_by_index = is_numeric($request->query->get('order_by')) ? (int) $request->query->get('order_by') : 4;
+        if (!isset($available_order_by[$order_by_index])) {
+            $order_by_index = 4;
         }
 
-        $tpl_params['order_by_options_selected'] = [$order_by_index];
+        uasort($ratings, $available_order_by[$order_by_index][1]);
+
+        $tpl_params['order_by_options'] = array_column($available_order_by, 0);
+        $tpl_params['order_by_options_selected'] = $order_by_index;
 
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_rating_users', ['start' => $start]);
         $tpl_params['F_MIN_RATES'] = $filter_min_rates;
         $tpl_params['CONSENSUS_TOP_NUMBER'] = $consensus_top_number;
         $tpl_params['available_rates'] = $conf['rate_items'];
-        $tpl_params['ratings'] = $by_user_ratings;
+        $tpl_params['ratings'] = $ratings;
         $tpl_params['image_urls'] = $image_urls;
         $tpl_params['TN_WIDTH'] = $image_std_params->getByType(ImageSizeType::SQUARE)->getSizing()->getIdealSize()[0];
 
@@ -353,55 +324,47 @@ class AdminRatingController extends AbstractController
     }
 
     /**
-     * @param array{avg:float} $a
-     * @param array{avg:float} $b
+     * @param array{avg: float|int} $a
+     * @param array{avg: float|int} $b
      */
-    protected function avg_compare(array $a, array $b): int
+    private function avg_compare(array $a, array $b): int
     {
-        $d = $a['avg'] - $b['avg'];
-
-        return ($d == 0) ? 0 : ($d < 0 ? -1 : 1);
+        return $a['avg'] <=> $b['avg'];
     }
 
     /**
-     * @param array{count:int} $a
-     * @param array{count:int} $b
+     * @param array{count: int} $a
+     * @param array{count: int} $b
      */
-    protected function count_compare(array $a, array $b): int
+    private function count_compare(array $a, array $b): int
     {
-        $d = $a['count'] - $b['count'];
-
-        return ($d == 0) ? 0 : ($d < 0 ? -1 : 1);
+        return $a['count'] <=> $b['count'];
     }
 
     /**
-     * @param array{cv:int} $a
-     * @param array{cv:int} $b
+     * @param array{cv: float|int} $a
+     * @param array{cv: float|int} $b
      */
-    protected function cv_compare(array $a, array $b): int
+    private function cv_compare(array $a, array $b): int
     {
-        $d = $b['cv'] - $a['cv']; // desc
-
-        return ($d == 0) ? 0 : ($d < 0 ? -1 : 1);
+        return $b['cv'] <=> $a['cv'];
     }
 
     /**
-     * @param array{cd:int} $a
-     * @param array{cd:int} $b
+     * @param array{cd: float|int} $a
+     * @param array{cd: float|int} $b
      */
-    protected function consensus_dev_compare(array $a, array $b): int
+    private function consensus_dev_compare(array $a, array $b): int
     {
-        $d = $b['cd'] - $a['cd']; // desc
-
-        return ($d == 0) ? 0 : ($d < 0 ? -1 : 1);
+        return $b['cd'] <=> $a['cd'];
     }
 
     /**
-     * @param array{last_date:string} $a
-     * @param array{last_date:string} $b
+     * @param array{last_date: ?DateTimeInterface} $a
+     * @param array{last_date: ?DateTimeInterface} $b
      */
-    protected function last_rate_compare(array $a, array $b): int
+    private function last_rate_compare(array $a, array $b): int
     {
-        return -strcmp($a['last_date'], $b['last_date']);
+        return $b['last_date'] <=> $a['last_date'];
     }
 }

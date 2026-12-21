@@ -80,17 +80,6 @@ class UserInfosRepository extends ServiceEntityRepository
         $qb->getQuery()->getResult();
     }
 
-    /**
-     * @return UserInfos[]
-     */
-    public function getNewUsers(?DateTimeInterface $start = null, ?DateTimeInterface $end = null)
-    {
-        $qb = $this->createQueryBuilder('u');
-        $this->addBetweenDateCondition($qb, $start, $end);
-
-        return $qb->getQuery()->getResult();
-    }
-
     public function countNewUsers(?DateTimeInterface $start = null, ?DateTimeInterface $end = null): int
     {
         $qb = $this->createQueryBuilder('u');
