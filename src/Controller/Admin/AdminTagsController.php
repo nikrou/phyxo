@@ -34,7 +34,6 @@ class AdminTagsController extends AbstractController
         $tabsheet = new TabSheet();
         $tabsheet->add('all', $this->translator->trans('All tags', [], 'admin'), $this->generateUrl('admin_tags'));
         $tabsheet->add('permissions', $this->translator->trans('Permissions', [], 'admin'), $this->generateUrl('admin_tags_permissions'), 'fa-lock');
-        $tabsheet->add('pending', $this->translator->trans('Pendings', [], 'admin'), $this->generateUrl('admin_tags_pending'), 'fa-clock');
 
         $tabsheet->select($section);
 
@@ -269,7 +268,7 @@ class AdminTagsController extends AbstractController
 
             $this->addFlash('success', $translator->trans('Your configuration settings have been updated', [], 'admin'));
 
-            $this->redirectToRoute('admin_tags_permissions');
+            return $this->redirectToRoute('admin_tags_permissions');
         }
 
         $tpl_params['form'] = $form->createView();
@@ -284,7 +283,6 @@ class AdminTagsController extends AbstractController
     public function pending(Request $request, TagMapper $tagMapper, TranslatorInterface $translator, CsrfTokenManagerInterface $tokenManager): Response
     {
         $tpl_params = [];
-        $this->translator = $translator;
 
         if ($request->isMethod('POST') && $request->request->has('tag_ids')) {
             if ($request->request->get('validate')) {
@@ -301,10 +299,8 @@ class AdminTagsController extends AbstractController
         $tpl_params['tags'] = $tagMapper->getPendingTags();
 
         $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
-        $tpl_params['U_PAGE'] = $this->generateUrl('admin_tags_permissions');
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_tags');
-        $tpl_params['PAGE_TITLE'] = $translator->trans('Tags', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet('pending');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_tags_pending');
+        $tpl_params['PAGE_TITLE'] = $translator->trans('Pending tags', [], 'admin');
 
         return $this->render('tags_pending.html.twig', $tpl_params);
     }

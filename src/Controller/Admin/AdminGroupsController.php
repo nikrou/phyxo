@@ -59,7 +59,7 @@ class AdminGroupsController extends AbstractController
                 $this->addFlash('error', $translator->trans('The name of a group must not be empty.', [], 'admin'));
             }
 
-            $this->redirectToRoute('admin_groups');
+            return $this->redirectToRoute('admin_groups');
         }
 
         $groups = [];
@@ -201,7 +201,7 @@ class AdminGroupsController extends AbstractController
             if ($groupRepository->isGroupNameExists($request->request->getString('merge'))) {
                 $this->addFlash('error', $translator->trans('This name is already used by another group.', [], 'admin'));
 
-                $this->redirectToRoute('admin_groups');
+                return $this->redirectToRoute('admin_groups');
             }
 
             $group = new Group();

@@ -1,38 +1,61 @@
 {% trans_default_domain 'admin' %}
 <ul class="accordion">
     <li>
-	<a data-bs-toggle="collapse" href="#child-photos"><i class="fa fa-image"></i> {{'Photos'|trans}}</a>
-	<ul class="collapse" id="child-photos" data-bs-parent=".accordion">
+	<a data-bs-toggle="collapse" href="#child-content"><i class="fa fa-image"></i> {{'Content'|trans}}</a>
+	<ul class="collapse" id="child-content" data-bs-parent=".accordion">
 	    <li><a href="{{U_ADD_PHOTOS}}"><i class="fa fa-plus-circle"></i> {{'Add'|trans}}</a></li>
-	    <li><a href="{{U_RATING}}"><i class="fa fa-star"></i> {{'Rating'|trans}}</a></li>
-	    <li><a href="{{U_TAGS}}"><i class="fa fa-tags"></i> {{'Tags'|trans}}</a></li>
-	    <li><a href="{{U_RECENT_SET}}"><i class="fa fa-clock-o"></i> {{'Recent photos'|trans}}</a></li>
 	    <li><a href="{{U_BATCH}}"><i class="fa fa-tasks"></i> {{'Batch Manager'|trans}}</a></li>
+	    <li><a href="{{U_RECENT_SET}}"><i class="fa fa-clock-o"></i> {{'Recent photos'|trans}}</a></li>
 	    {% if NB_PHOTOS_IN_CADDIE is defined %}
 		<li><a href="{{U_CADDIE}}"><i class="fa fa-shopping-cart"></i> {{'Caddie'|trans}}<em class="counter">{{NB_PHOTOS_IN_CADDIE}}</em></a></li>
 	    {% endif %}
+	    <li><a href="{{U_ALBUMS}}"><i class="fa fa-folder-open"></i> {{'Albums'|trans}}</a></li>
+	    <li><a href="{{U_ALBUMS_OPTIONS}}"><i class="fa fa-pencil"></i> {{'Albums properties'|trans}}</a></li>
+	    <li><a href="{{U_TAGS}}"><i class="fa fa-tags"></i> {{'Tags'|trans}}</a></li>
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-album"><i class="fa fa-sitemap"></i> {{'Albums'|trans}}</a>
-	<ul class="collapse" id="child-album" data-bs-parent=".accordion">
-	    <li><a href="{{U_ALBUMS}}"><i class="fa fa-folder-open"></i>{{'Manage'|trans}}</a></li>
-	    <li><a href="{{U_ALBUMS_OPTIONS}}"><i class="fa fa-pencil"></i>{{'Properties'|trans}}</a></li>
+	<a data-bs-toggle="collapse" href="#child-moderation"><i class="fa fa-check-square-o"></i> {{'Moderation'|trans}}</a>
+	<ul class="collapse" id="child-moderation" data-bs-parent=".accordion">
+	    {% if U_COMMENTS is defined %}
+		<li>
+		    <a href="{{U_COMMENTS}}"><i class="fa fa-comments"></i> {{'Comments'|trans}}
+			{% if NB_PENDING_COMMENTS is defined %}
+			    <span class="counter" title="{{'waiting_for_validation'|trans({'count': NB_PENDING_COMMENTS})}}">{{NB_PENDING_COMMENTS}}</span>
+			{% endif %}
+		    </a>
+		</li>
+	    {% endif %}
+	    <li>
+		<a href="{{U_PENDING_TAGS}}"><i class="fa fa-tag"></i> {{'Pending tags'|trans}}
+		    {% if NB_PENDING_TAGS > 0 %}
+			<span class="counter" title="{{'waiting_for_validation'|trans({'count': NB_PENDING_TAGS})}}">{{NB_PENDING_TAGS}}</span>
+		    {% endif %}
+		</a>
+	    </li>
+	    <li><a href="{{U_RATING}}"><i class="fa fa-star"></i> {{'Rating'|trans}}</a></li>
 	</ul>
     </li>
     <li>
 	<a data-bs-toggle="collapse" href="#child-users"><i class="fa fa-users"></i> {{'Users'|trans}}</a>
 	<ul class="collapse" id="child-users" data-bs-parent=".accordion">
-	    <li><a href="{{U_USERS}}"><i class="fa fa-user-plus"></i>{{'Manage'|trans}}</a></li>
-	    <li><a href="{{U_GROUPS}}"><i class="fa fa-group"></i>{{'Groups'|trans}}</a></li>
-	    <li><a href="{{U_NOTIFICATION_BY_MAIL}}"><i class="fa fa-envelope"></i>{{'Notification'|trans}}</a></li>
+	    <li><a href="{{U_USERS}}"><i class="fa fa-user-plus"></i> {{'Manage'|trans}}</a></li>
+	    <li><a href="{{U_GROUPS}}"><i class="fa fa-group"></i> {{'Groups'|trans}}</a></li>
+	    <li><a href="{{U_NOTIFICATION_BY_MAIL}}"><i class="fa fa-envelope"></i> {{'Notification'|trans}}</a></li>
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-plugins"><i class="fa fa-plug"></i> {{'Plugins'|trans}}</a>
-	<ul class="collapse" id="child-plugins" data-bs-parent=".accordion">
+	<a data-bs-toggle="collapse" href="#child-appearance"><i class="fa fa-paint-brush"></i> {{'Appearance'|trans}}</a>
+	<ul class="collapse" id="child-appearance" data-bs-parent=".accordion">
+	    <li><a href="{{U_CONFIG_THEMES}}"><i class="fa fa-paint-brush"></i> {{'Themes'|trans}}</a></li>
+	    <li><a href="{{U_CONFIG_MENUBAR}}"><i class="fa fa-bars"></i> {{'Menu Management'|trans}}</a></li>
+	</ul>
+    </li>
+    <li>
+	<a data-bs-toggle="collapse" href="#child-extensions"><i class="fa fa-plug"></i> {{'Extensions'|trans}}</a>
+	<ul class="collapse" id="child-extensions" data-bs-parent=".accordion">
 	    <li>
-		<a href="{{U_PLUGINS}}"><i class="fa fa-sliders"></i>{{'Manage'|trans}}</a>
+		<a href="{{U_PLUGINS}}"><i class="fa fa-sliders"></i> {{'Plugins'|trans}}</a>
 		{% if plugin_menu_items is defined %}
 		    <ul>
 			{% for menu_item in plugin_menu_items %}
@@ -41,42 +64,21 @@
 		    </ul>
 		{% endif %}
 	    </li>
+	    <li><a href="{{U_CONFIG_LANGUAGES}}"><i class="fa fa-language"></i> {{'Languages'|trans}}</a></li>
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-tools"><i class="fa fa-wrench"></i> {{'Tools'|trans}}</a>
-	<ul class="collapse" id="child-tools" data-bs-parent=".accordion">
-	    <li><a href="{{U_HISTORY_STAT}}"><i class="fa fa-bar-chart"></i>{{'History'|trans}}</a></li>
-	    <li><a href="{{U_MAINTENANCE}}"><i class="fa fa-cogs"></i>{{'Maintenance'|trans}}</a></li>
-	    {% if U_COMMENTS is defined %}
-		<li>
-		    <a href="{{U_COMMENTS}}"><i class="fa fa-comments"></i>{{'Comments'|trans}}
-			{% if NB_PENDING_COMMENTS is defined %}
-			    <span class="counter" title="{{'waiting_for_validation'|trans({'count': NB_PENDING_COMMENTS})}}">{{NB_PENDING_COMMENTS}}</span>
-			{% endif %}
-		    </a>
-		</li>
+	<a href="{{U_CONFIG_GENERAL}}"><i class="fa fa-cog"></i> {{'Settings'|trans}}</a>
+    </li>
+    <li>
+	<a data-bs-toggle="collapse" href="#child-system"><i class="fa fa-wrench"></i> {{'System'|trans}}</a>
+	<ul class="collapse" id="child-system" data-bs-parent=".accordion">
+	    <li><a href="{{U_UPDATE}}"><i class="fa fa-refresh"></i> {{'Updates'|trans}}</a></li>
+	    <li><a href="{{U_MAINTENANCE}}"><i class="fa fa-cogs"></i> {{'Maintenance'|trans}}</a></li>
+	    <li><a href="{{U_HISTORY_STAT}}"><i class="fa fa-bar-chart"></i> {{'History'|trans}}</a></li>
+	    {% if U_DEV_VERSION %}
+		<li><a href="{{U_DEV_API}}"><i class="fa fa-code"></i> API</a></li>
 	    {% endif %}
-	    <li><a href="{{U_UPDATE}}"><i class="fa fa-refresh"></i>{{'Updates'|trans}}</a></li>
 	</ul>
     </li>
-    <li>
-	<a data-bs-toggle="collapse" href="#child-configuration"><i class="fa fa-cog"></i> {{'Configuration'|trans}}</a>
-	<ul class="collapse" id="child-configuration" data-bs-parent=".accordion">
-	    <li><a href="{{U_CONFIG_GENERAL}}"><i class="fa fa-cogs"></i>{{'Options'|trans}}</a></li>
-	    <li><a href="{{U_CONFIG_MENUBAR}}"><i class="fa fa-bars"></i>{{'Menu Management'|trans}}</a></li>
-	    <li><a href="{{U_CONFIG_LANGUAGES}}"><i class="fa fa-language"></i>{{'Languages'|trans}}</a></li>
-	    <li><a href="{{U_CONFIG_THEMES}}"><i class="fa fa-paint-brush"></i>{{'Themes'|trans}}</a></li>
-	</ul>
-    </li>
-    {% if U_DEV_VERSION is defined %}
-	<li>
-	    <a data-bs-toggle="collapse" href="#child-dev">{{'Development'|trans}}</a>
-	    <ul class="collapse" id="child-dev" data-bs-parent=".accordion">
-		{% if U_DEV_API is defined %}
-		    <li><a href="{{U_DEV_API}}">API</a></li>
-		{% endif %}
-	    </ul>
-	</li>
-    {% endif %}
 </ul>

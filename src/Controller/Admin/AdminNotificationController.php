@@ -60,10 +60,10 @@ class AdminNotificationController extends AbstractController
 
             $this->addFlash('success', $translator->trans('Your configuration settings have been updated', [], 'admin'));
 
-            $this->redirectToRoute('admin_notification');
-        } else {
-            $notification->insert_new_data_user_mail_notification();
+            return $this->redirectToRoute('admin_notification');
         }
+
+        $notification->insert_new_data_user_mail_notification();
 
         $tpl_params['form'] = $form->createView();
         $tpl_params['PAGE_TITLE'] = $translator->trans('Notification', [], 'admin');
