@@ -57,7 +57,7 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
         } elseif ($event->getAction() === 'edit') {
             $subject = $this->translator->trans('A comment has been edited', [], 'admin');
         } else {
-            $subject = $this->translator->trans('Comment by %by%', ['%by%' => $comment['author']], 'admin');
+            $subject = $this->translator->trans('Comment by {by}', ['by' => $comment['author']], 'admin');
         }
 
         $params = [

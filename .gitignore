@@ -9,9 +9,6 @@
 /local/config/config.inc.php
 /local/config/database.*.php
 /local/watermarks/
-/.env.local
-/.env.local.php
-/.env.*.local
 
 ;; tests
 /coverage
@@ -19,7 +16,6 @@
 /tests/upload/
 /.phpunit
 /.phpunit.result.cache
-/phpunit.xml
 /.php_cs
 /.php_cs.cache
 
@@ -28,12 +24,11 @@
 /upload/*
 /plugins/*
 !/plugins/LanguageSwitcher/
+!/plugins/README.md
 
 ;; others
-/var/*
 /bin/*
 !/bin/console
-/vendor/*
 /db/*
 /rsync_exclude
 
@@ -46,15 +41,11 @@
 /public/admin/
 /galleries
 /.php-cs-fixer.cache
-/public/bundles/apiplatform
 
 ###> phpunit/phpunit ###
 /phpunit.xml
 /.phpunit.cache/
 ###< phpunit/phpunit ###
-.env.test
-<<<<<<< ours
-=======
 
 ###> symfony/framework-bundle ###
 /.env.local
@@ -67,4 +58,3 @@
 /var/
 /vendor/
 ###< symfony/framework-bundle ###
->>>>>>> theirs

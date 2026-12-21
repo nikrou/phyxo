@@ -11,6 +11,7 @@
 
 namespace App\Utils;
 
+use Symfony\Component\Translation\Formatter\IntlFormatterInterface;
 use Symfony\Component\Translation\Formatter\MessageFormatterInterface;
 use Symfony\Component\Translation\Loader\PhpFileLoader;
 use Symfony\Component\Translation\MessageCatalogue;
@@ -31,7 +32,7 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
     /**
      * @param TranslatorBagInterface&TranslatorInterface&LocaleAwareInterface $translator
      */
-    public function __construct(private $translator, private readonly CacheInterface $cache, private readonly MessageFormatterInterface $formatter)
+    public function __construct(private $translator, private readonly CacheInterface $cache, private readonly MessageFormatterInterface&IntlFormatterInterface $formatter)
     {
         $this->loader = new PhpFileLoader();
     }
@@ -41,9 +42,21 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
         return $this->translator->{$method}(...$args);
     }
 
+    /**
+     * Includes the runtime resources: the translation data collector of the profiler reads the catalogue to tell missing messages.
+     */
     public function getCatalogue(?string $locale = null): MessageCatalogueInterface
     {
-        return $this->translator->getCatalogue($locale);
+        $catalogue = $this->translator->getCatalogue($locale);
+        $runtimeCatalogue = $this->getRuntimeCatalogue($catalogue->getLocale());
+        if ($runtimeCatalogue->all() === []) {
+            return $catalogue;
+        }
+
+        $catalogue = clone $catalogue;
+        $catalogue->addCatalogue($runtimeCatalogue);
+
+        return $catalogue;
     }
 
     /**
@@ -78,11 +91,16 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
         }
 
         $runtimeCatalogue = $this->getRuntimeCatalogue($locale);
-        if ($runtimeCatalogue->defines($id, $domain) === false) {
-            return $this->translator->trans(...func_get_args());
+        $intlDomain = $domain . MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
+        if ($runtimeCatalogue->defines($id, $intlDomain)) {
+            return $this->formatter->formatIntl($runtimeCatalogue->get($id, $intlDomain), $locale, $parameters);
         }
 
-        return $this->formatter->format($runtimeCatalogue->get($id, $domain), $locale, $parameters);
+        if ($runtimeCatalogue->defines($id, $domain)) {
+            return $this->formatter->format($runtimeCatalogue->get($id, $domain), $locale, $parameters);
+        }
+
+        return $this->translator->trans(...func_get_args());
     }
 
     public function addRuntimeResource(string $format, string $resource, string $locale, ?string $domain = null): void
@@ -100,6 +118,10 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
         $runtimeResources = array_filter($this->runtimeResources, fn ($item): bool => $item[2] === $catalogueLocale);
 
         foreach ($runtimeResources as [$format, $resource, $locale, $domain]) {
+            // like the files of the core, a file named <domain>+intl-icu.<locale>.php holds ICU messages
+            if (str_contains(basename((string) $resource), MessageCatalogueInterface::INTL_DOMAIN_SUFFIX . '.')) {
+                $domain .= MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
+            }
             $cacheKey = str_replace('/', '_', implode('', [$resource, $locale, $domain]));
             $runtimeCatalogue = $this->cache->get($cacheKey, fn (ItemInterface $item): MessageCatalogue => $this->loader->load($resource, $locale, $domain));
             $catalogue->addCatalogue($runtimeCatalogue);

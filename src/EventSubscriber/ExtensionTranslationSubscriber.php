@@ -11,6 +11,7 @@
 
 namespace App\EventSubscriber;
 
+use App\Services\ActivePlugins;
 use App\Utils\RuntimeTranslator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -18,8 +19,14 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 class ExtensionTranslationSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly RuntimeTranslator $runtimeTranslator, private readonly string $themesDir)
-    {
+    public function __construct(
+        private readonly RuntimeTranslator $runtimeTranslator,
+        private readonly ActivePlugins $activePlugins,
+        private readonly string $pluginsDir,
+        private readonly string $themesDir,
+        private readonly string $defaultLanguage,
+        private readonly string $defaultTheme,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -36,17 +43,25 @@ class ExtensionTranslationSubscriber implements EventSubscriberInterface
         }
 
         $request = $event->getRequest();
-        $locale = $request->getSession()->get('_locale');
-        $theme = $request->getSession()->get('_theme');
+        // a visitor who never logged in has neither in session: same defaults as LocaleSubscriber and ThemePathSubscriber
+        $locale = $request->getSession()->get('_locale', $this->defaultLanguage);
+        $theme = $request->getSession()->get('_theme', $this->defaultTheme);
 
-        $translation_theme_file = sprintf('%s/%s/translations/messages+intl-icu.%s.php', $this->themesDir, $theme, $locale);
-        if (is_readable($translation_theme_file)) {
-            $this->runtimeTranslator->addRuntimeResource('php', $translation_theme_file, $locale, 'messages');
+        // the last catalogue added wins: the theme can replace the texts of the plugins
+        foreach ($this->activePlugins->getIds() as $pluginId) {
+            $this->addCatalogues(sprintf('%s/%s/translations', $this->pluginsDir, $pluginId), $locale);
         }
 
-        $translation_admin_file = sprintf('%s/%s/translations/admin+intl-icu.%s.php', $this->themesDir, $theme, $locale);
-        if (is_readable($translation_admin_file)) {
-            $this->runtimeTranslator->addRuntimeResource('php', $translation_admin_file, $locale, 'admin');
+        $this->addCatalogues(sprintf('%s/%s/translations', $this->themesDir, $theme), $locale);
+    }
+
+    private function addCatalogues(string $translationsDir, string $locale): void
+    {
+        foreach (['messages', 'admin'] as $domain) {
+            $file = sprintf('%s/%s+intl-icu.%s.php', $translationsDir, $domain, $locale);
+            if (is_readable($file)) {
+                $this->runtimeTranslator->addRuntimeResource('php', $file, $locale, $domain);
+            }
         }
     }
 }

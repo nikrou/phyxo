@@ -187,7 +187,7 @@ class SecurityController extends AbstractController
             if (is_null($user)) {
                 $this->addFlash('error', $translator->trans('Invalid username or email'));
             } elseif (is_null($user->getMailAddress())) {
-                $this->addFlash('error', $translator->trans('User "%username%" has no email address, password reset is not possible', ['%username%' => $user->getUserIdentifier()]));
+                $this->addFlash('error', $translator->trans('User "{username}" has no email address, password reset is not possible', ['username' => $user->getUserIdentifier()]));
             } else {
                 $activation_key = $appUserService->generateActivationKey();
                 $user->getUserInfos()->setActivationKey($activation_key);

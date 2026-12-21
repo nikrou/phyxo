@@ -13,9 +13,6 @@ parameters:
     - message: '#.*#'
       path: src/Phyxo/Ws/Error.php
 
-    - message: '#.*#'
-      path: tests/Behat/ApiContext.php
-
     # Need refactoring
     - message: '#.*#'
       path: src/Phyxo/Theme/*.php
@@ -36,5 +33,3 @@ parameters:
     # will be removed because of src/Phyxo/Function/Ws/*.php
     - message: '#Method App\\Repository\\UserRepository::getList\(\) return type has no value type specified in iterable type array#'
       path: src/Repository/UserRepository.php
-
-

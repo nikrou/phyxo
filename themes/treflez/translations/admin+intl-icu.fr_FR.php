@@ -96,5 +96,6 @@ $lang['Slick Carousel Settings'] = 'Paramètre du Slick Carousel';
 $lang['About'] = 'À propos';
 $lang['Path'] = 'Chemin';
 $lang['Page header'] = 'Entête de page';
+$lang['Treflez'] = 'Treflez';
 
 return $lang;

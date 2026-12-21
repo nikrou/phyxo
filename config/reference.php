@@ -1628,6 +1628,9 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     cache?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: false
  *     },
+ *     clock?: bool|array{
+ *         enabled?: bool|Param, // Resolved at compile time // Default: false
+ *     },
  *     html?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: false
  *     },
@@ -1739,12 +1742,15 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     jsonapi?: array{
  *         use_iri_as_id?: bool|Param, // Set to true to use IRIs instead of entity identifiers as the "id" field in JSON:API responses. Defaults to false, which uses the entity identifier and exposes the IRI as "links.self". // Default: false
  *         allow_client_generated_id?: bool|Param, // Allow client-generated IDs on JSON:API POST per https://jsonapi.org/format/#crud-creating-client-ids. Off by default to prevent id spoofing on public endpoints. // Default: false
+ *         strict_resource_type?: bool|Param, // Require the "type" member of JSON:API request resource objects (400 when missing) and reject a "type" that does not match the endpoint resource on POST, PUT and PATCH (409 Conflict), per https://jsonapi.org/format/#crud-creating-responses-409. // Default: false
+ *         strict_member_names?: bool|Param, // Expose the "id" and "type" properties as "resourceId" and "resourceType" attributes instead of "_id" and "_type", which are not valid member names per https://jsonapi.org/format/#document-member-names. The "links", "relationships" and "included" properties are no longer renamed. // Default: false
  *     },
  *     eager_loading?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: true
  *         fetch_partial?: bool|Param, // Fetch only partial data according to serialization groups. If enabled, Doctrine ORM entities will not work as expected if any of the other fields are used. // Default: false
  *         max_joins?: int|Param, // Max number of joined relations before EagerLoading throws a RuntimeException // Default: 30
  *         force_eager?: bool|Param, // Force join on every relation. If disabled, it will only join relations having the EAGER fetch mode. // Default: true
+ *         honor_fetch_eager?: bool|Param, // Join relations marked with "fetchEager: true" even when "force_eager" is disabled. Only applies to to-one relations. // Default: false
  *     },
  *     handle_symfony_errors?: bool|Param, // Allows to handle symfony exceptions. // Default: false
  *     enable_swagger?: bool|Param, // Enable the Swagger documentation and export. // Default: true
@@ -1776,6 +1782,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     },
  *     serializer?: array{
  *         hydra_prefix?: bool|Param, // Use the "hydra:" prefix. // Default: false
+ *         discriminator_map?: bool|Param, // Expose the subtypes declared in the serializer discriminator map of a resource (polymorphic resources): subtype properties are readable, writable and documented. // Default: false
  *     },
  *     doctrine?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: true
@@ -1842,6 +1849,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         enabled?: bool|Param, // Resolved at compile time // Default: false
  *         hub_url?: scalar|Param|null, // The URL sent in the Link HTTP header. If not set, will default to the URL for MercureBundle's default hub. // Default: null
  *         include_type?: bool|Param, // Always include @type in updates (including delete ones). // Default: false
+ *         resolve_resource_objects?: bool|Param, // Publish one update per resource exposing the persisted object (e.g. resources using stateOptions), resolved by api_platform.state.resource_object_resolver. // Default: false
  *     },
  *     messenger?: bool|array{
  *         enabled?: bool|Param, // Resolved at compile time // Default: false
@@ -1898,6 +1906,9 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         mime_types?: list<scalar|Param|null>,
  *     }>,
  *     jsonschema_formats?: list<scalar|Param|null>,
+ *     json_schema?: array{
+ *         generator?: bool|Param, // Build JSON Schemas with the Symfony JsonSchema component (experimental, requires symfony/json-schema). // Default: false
+ *     },
  *     defaults?: array{
  *         uri_template?: mixed,
  *         short_name?: mixed,
@@ -2002,7 +2013,9 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         extra_properties?: mixed,
  *         map?: mixed,
  *         mcp?: mixed,
+ *         canonical_uri_template?: mixed,
  *         route_name?: mixed,
+ *         response_headers?: mixed,
  *         errors?: mixed,
  *         read?: mixed,
  *         deserialize?: mixed,
@@ -2014,6 +2027,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         route_priority?: mixed,
  *         name?: mixed,
  *         allow_create?: mixed,
+ *         potential_action?: mixed,
  *         item_uri_template?: mixed,
  *         ...<string, mixed>
  *     },

@@ -9,7 +9,6 @@
  * file that was distributed with this source code.
  */
 
-use App\Tests\Behat\ApiContext;
 use App\Tests\Behat\DBContext;
 use App\Tests\Behat\FeatureContext;
 use Behat\Config\Config;
@@ -40,7 +39,6 @@ return (new Config())
         ->withExtension(new Extension(MinkExtension::class, [
             'base_url' => 'http://localhost:1080/',
             'show_auto' => true,
-            // 'show_cmd' => 'google-chrome %s',
             'default_session' => 'symfony',
             'sessions' => [
                 'symfony' => [
@@ -54,10 +52,4 @@ return (new Config())
                 DBContext::class,
                 MinkContext::class
             )
-            ->withPaths('%paths.base%/features/web'))
-        ->withSuite((new Suite('api'))
-            ->withContexts(
-                DBContext::class,
-                ApiContext::class
-            )
-            ->withPaths('%paths.base%/features/api')));
+            ->withPaths('%paths.base%/features/web')));

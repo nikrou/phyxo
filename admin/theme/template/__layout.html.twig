@@ -138,10 +138,6 @@
 		</div>
 
 		<div id="page-infos">
-		    {% if debug.TIME is defined %}
-			{{'Page generated in'|trans}} {{debug.TIME}} ({{debug.NB_QUERIES}} {{'SQL queries in'|trans}} {{debug.SQL_TIME}}) -
-		    {% endif %}
-
 		    {% if CONTACT_MAIL is defined %}
 			{{'Contact'|trans}}
 			<a href="mailto:{{CONTACT_MAIL}}?subject={{'A comment on your site'|trans}}">{{'Webmaster'|trans}}</a>

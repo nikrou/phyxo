@@ -21,16 +21,20 @@ use App\Enum\ExtensionStateType;
 use App\Enum\UserStatusType;
 use App\Tests\Functional\Api\ApiTestCase;
 use App\Update\UpdateCheckCache;
+use Phyxo\Plugin\Plugins;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Never deletes nor replaces files: the plugins, themes and languages are those of the project.
+ * Never deletes nor replaces files: the themes and languages are those of the project, the plugins too except for the updates.
  */
 class ExtensionTest extends ApiTestCase
 {
+    // plugins/ holds only the plugins shipped with Phyxo: a plugin of a developer would be missing on CI
+    private const string PLUGINS_WITH_UPDATE_DIR = __DIR__ . '/../../../fixtures/extension-updates/plugins';
+
     private User $guest;
     private string $adminToken;
     private string $webmasterToken;
@@ -216,7 +220,7 @@ class ExtensionTest extends ApiTestCase
         }
 
         // the mocked site refuses the download: the files of the plugin are left as they are
-        $configFile = static::getContainer()->getParameter('plugins_dir') . '/HelloPhyxo/config.yaml';
+        $configFile = self::PLUGINS_WITH_UPDATE_DIR . '/HelloPhyxo/config.yaml';
         $config = file_get_contents($configFile);
         $client->request('POST', '/api/admin/extension-updates', ['auth_bearer' => $this->webmasterToken, 'json' => $body]);
         $this->assertResponseStatusCodeSame(Response::HTTP_BAD_GATEWAY);
@@ -241,6 +245,7 @@ class ExtensionTest extends ApiTestCase
             ]]),
             default => new JsonMockResponse([]),
         }));
+        static::getContainer()->get(Plugins::class)->setRootPath(self::PLUGINS_WITH_UPDATE_DIR);
         static::getContainer()->get(UpdateCheckCache::class)->invalidate();
 
         return $client;

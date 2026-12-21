@@ -1,0 +1,6 @@
+name: Hello Phyxo
+version: 0.4.0
+author: Claude
+author_uri: http://localhost/PEM/
+uri: http://localhost/PEM/extension_view.php?eid=1
+description: Test plugin for the updates of extensions

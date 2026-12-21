@@ -34,7 +34,7 @@
       'kb': "{{ 'kb'|trans }}",
       'mb': "{{ 'mb'|trans }}",
       'gb': "{{ 'gb'|trans }}",
-      'tb': "{{ 'gb'|trans }}"
+      'tb': "{{ 'tb'|trans }}"
     };
   </script>
   {{parent()}}
@@ -118,7 +118,7 @@
           {{'Add Photos'|trans}}</button>
 
         {% if original_resize_maxheight is defined %}
-          <p class="form-text">{{'The picture dimensions will be reduced to %dx%d pixels.'|trans|format(original_resize_maxwidth, original_resize_maxheight)}}</p>
+          <p class="form-text">{{'The picture dimensions will be reduced to {width}x{height} pixels.'|trans({'width': original_resize_maxwidth, 'height': original_resize_maxheight})}}</p>
         {% endif %}
 
         <p class="form-text">

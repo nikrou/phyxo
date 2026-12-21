@@ -11,7 +11,6 @@
 
 $lang['Enabled'] = 'Activé';
 $lang['Disabled'] = 'Désactivé';
-$lang['Picture details page'] = 'Page détaillée de l\'image';
 $lang['Category page display'] = 'Affichage de la page des catégories';
 $lang['Show basic EXIF metadata'] = 'Afficher les métadonnées EXIF de base';
 $lang['Show EXIF data'] = 'Afficher les métadonnées EXIF';
@@ -36,6 +35,5 @@ $lang['exif_field_DateTimeOriginal'] = 'Date';
 $lang['exif_field_ApertureFNumber'] = 'Ouverture / focale';
 $lang['iptc_caption'] = 'Légende';
 $lang['iptc_keywords'] = 'Mots-clés';
-$lang['iptc_caption'] = 'Légende';
 
 return $lang;

@@ -35,6 +35,6 @@ $lang['exif_field_DateTimeOriginal'] = 'Datetime original';
 $lang['exif_field_ApertureFNumber'] = 'Aperture number';
 $lang['iptc_caption'] = 'Caption';
 $lang['iptc_keywords'] = 'Keywords';
-$lang['iptc_caption'] = 'Caption';
+$lang['Social networks'] = 'Social networks';
 
 return $lang;

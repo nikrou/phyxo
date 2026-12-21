@@ -5,7 +5,7 @@ other way you'd prefer. There are many ways to contribute:
 
 - Report bugs
 - Add documentation
-- Translate
+- Translate (see [`translations/README.md`](translations/README.md))
 - Fix bugs and add features
 
 ## Development environment

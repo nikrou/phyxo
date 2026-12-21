@@ -225,7 +225,7 @@ class AdminMaintenanceController extends AbstractController
     public function purgeDerivatives(ImageSizeType $type, DerivativeService $derivativeService): Response
     {
         $derivativeService->clearCache([$type], ImageSizeType::getAllTypes());
-        $this->addFlash('success', $this->translator->trans('Image cache for size "%type%" has been clear.', ['%type%' => $type->value], 'admin'));
+        $this->addFlash('success', $this->translator->trans('Image cache for size "{type}" has been cleared.', ['type' => $type->value], 'admin'));
 
         return $this->redirectToRoute('admin_maintenance');
     }
