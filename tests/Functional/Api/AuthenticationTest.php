@@ -122,9 +122,9 @@ class AuthenticationTest extends ApiTestCase
 
     private function reloadApiToken(ApiToken $apiToken): ApiToken
     {
+        $this->getEntityManager()->clear();
         /** @var ApiTokenRepository $apiTokenRepository */
         $apiTokenRepository = static::getContainer()->get(ApiTokenRepository::class);
-        $apiTokenRepository->getEntityManager()->clear();
 
         $reloaded = $apiTokenRepository->find($apiToken->getId());
         $this->assertInstanceOf(ApiToken::class, $reloaded);

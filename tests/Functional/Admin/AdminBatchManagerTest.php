@@ -61,13 +61,18 @@ class AdminBatchManagerTest extends WebTestCase
             $this->assertResponseIsSuccessful();
 
             $form = $crawler->filter('#applyAction')->form();
-            $form['selectAction']->select('delete_derivatives');
-            foreach ($form->get('selection') as $field) {
-                $this->assertInstanceOf(ChoiceFormField::class, $field);
-                $field->tick();
+            $form['selectAction'] = 'delete_derivatives';
+            foreach ($form->all() as $name => $field) {
+                if (str_starts_with($name, 'selection[')) {
+                    $this->assertInstanceOf(ChoiceFormField::class, $field);
+                    $field->tick();
+                }
             }
 
-            foreach ($form->get('del_derivatives_type') as $field) {
+            foreach ($form->all() as $name => $field) {
+                if (!str_starts_with($name, 'del_derivatives_type[')) {
+                    continue;
+                }
                 $this->assertInstanceOf(ChoiceFormField::class, $field);
                 if (in_array($field->availableOptionValues()[0], ['thumb', 'custom'], true)) {
                     $field->tick();

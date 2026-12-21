@@ -66,10 +66,7 @@ class ThemeSettingsTest extends WebTestCase
     {
         $crawler = $this->client->request('GET', '/admin/theme/treflez');
         $form = $crawler->selectButton('Save Settings')->form();
-        $form['fluid_width']->tick();
-        $form['cat_nb_images']->untick();
-        $form['picture_info']->select('tabs');
-        $form['logo_image_path']->setValue('');
+        $form->setValues(['fluid_width' => true, 'cat_nb_images' => false, 'picture_info' => 'tabs', 'logo_image_path' => '']);
 
         $this->client->submit($form);
 

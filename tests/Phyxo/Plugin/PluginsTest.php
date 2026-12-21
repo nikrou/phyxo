@@ -56,6 +56,9 @@ class PluginsTest extends TestCase
         $this->assertEquals($this->getLocalPlugins(), $plugins->getFsPlugins());
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     private function getLocalPlugins(): array
     {
         return [

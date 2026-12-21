@@ -630,11 +630,11 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->getEntityManager()->flush();
 
         $this->assertImages(['Beach'], $this->imageRepository->findOneImagePerYear([2026, 2025], 'posted', $this->everybody));
-        $this->assertImages([], $this->imageRepository->findOneImagePerMonth(2025, [6], 'posted', $this->family));
-        $this->assertImages([], $this->imageRepository->findOneImagePerDay(2025, 6, [10], 'posted', $this->family));
+        $this->assertImages([], $this->imageRepository->findOneImagePerMonth(2025, ['06'], 'posted', $this->family));
+        $this->assertImages([], $this->imageRepository->findOneImagePerDay(2025, 6, ['10'], 'posted', $this->family));
 
         // still found once in an album
-        $this->assertImages(['Beach'], $this->imageRepository->findOneImagePerDay(2026, 1, [1], 'posted', $this->everybody));
+        $this->assertImages(['Beach'], $this->imageRepository->findOneImagePerDay(2026, 1, ['01'], 'posted', $this->everybody));
     }
 
     public function testCountImagesByMonth(): void

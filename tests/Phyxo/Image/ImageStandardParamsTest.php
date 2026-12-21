@@ -24,6 +24,8 @@ use Prophecy\PhpUnit\ProphecyTrait;
 class ImageStandardParamsTest extends TestCase
 {
     use ProphecyTrait;
+
+    /** @var array<string, DerivativeParams> */
     private array $allTypes = [];
 
     protected function setUp(): void

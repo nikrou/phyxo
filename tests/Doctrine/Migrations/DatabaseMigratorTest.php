@@ -348,6 +348,8 @@ class DatabaseMigratorTest extends KernelTestCase
     /**
      * Foreign keys of the tables with the given prefix, by name.
      *
+     * @param non-empty-string $prefix
+     *
      * @return array<string, array{string, ForeignKeyConstraint}> the table and the foreign key
      */
     private function getForeignKeys(string $prefix): array

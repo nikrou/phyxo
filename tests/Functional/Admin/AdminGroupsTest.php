@@ -47,8 +47,7 @@ class AdminGroupsTest extends WebTestCase
 
         $crawler = $client->request('GET', '/admin/groups');
         $form = $crawler->filter('form[name="groups-action"]')->form();
-        $form['group_selection'][0]->tick();
-        $form['group_selection'][1]->tick();
+        $form['group_selection'] = [true, true];
         $form['merge'] = 'Family';
         // the script of the page sets the action of the form to the selected action
         $mergeUrl = (string) $crawler->filter('#action_merge')->attr('data-action');

@@ -45,6 +45,7 @@ class AdminPagesTest extends WebTestCase
     {
         $client = $this->createWebmasterClient();
 
+        /** @var RouterInterface $router */
         $router = static::getContainer()->get(RouterInterface::class);
         $urls = [];
         foreach ($router->getRouteCollection()->all() as $name => $route) {
@@ -115,8 +116,11 @@ class AdminPagesTest extends WebTestCase
         static::getContainer()->set('http_client', new MockHttpClient(
             fn (string $method, string $url): MockResponse => $siteAnswers ? $this->externalSiteResponse($url) : new MockResponse('', ['http_code' => 500])
         ));
-        static::getContainer()->get(UpdateCheckCache::class)->invalidate();
+        /** @var UpdateCheckCache $updateCheckCache */
+        $updateCheckCache = static::getContainer()->get(UpdateCheckCache::class);
+        $updateCheckCache->invalidate();
 
+        /** @var RouterInterface $router */
         $router = static::getContainer()->get(RouterInterface::class);
         foreach (self::EXTERNAL_SITE_ROUTES as $name) {
             $url = $router->generate($name);
@@ -154,7 +158,7 @@ class AdminPagesTest extends WebTestCase
         $client = static::createClient();
         $client->catchExceptions(false);
 
-        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
+        $entityManager = $this->getEntityManager();
         $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
         $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
         $entityManager->flush();

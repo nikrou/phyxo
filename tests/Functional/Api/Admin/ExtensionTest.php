@@ -94,7 +94,9 @@ class ExtensionTest extends ApiTestCase
             $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $id);
         }
 
-        $this->assertDirectoryExists(static::getContainer()->getParameter('plugins_dir') . '/LanguageSwitcher');
+        /** @var string $pluginsDir */
+        $pluginsDir = static::getContainer()->getParameter('plugins_dir');
+        $this->assertDirectoryExists($pluginsDir . '/LanguageSwitcher');
     }
 
     public function testThemes(): void
@@ -171,7 +173,9 @@ class ExtensionTest extends ApiTestCase
 
         $this->jsonRequest('GET', '/api/admin/languages/xx_XX', $this->adminToken);
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        $this->assertFileExists(static::getContainer()->getParameter('translator.default_path') . '/messages+intl-icu.en_GB.php');
+        /** @var string $translationsDir */
+        $translationsDir = static::getContainer()->getParameter('translator.default_path');
+        $this->assertFileExists($translationsDir . '/messages+intl-icu.en_GB.php');
     }
 
     public function testIgnoredUpdates(): void
@@ -245,8 +249,12 @@ class ExtensionTest extends ApiTestCase
             ]]),
             default => new JsonMockResponse([]),
         }));
-        static::getContainer()->get(Plugins::class)->setRootPath(self::PLUGINS_WITH_UPDATE_DIR);
-        static::getContainer()->get(UpdateCheckCache::class)->invalidate();
+        /** @var Plugins $plugins */
+        $plugins = static::getContainer()->get(Plugins::class);
+        $plugins->setRootPath(self::PLUGINS_WITH_UPDATE_DIR);
+        /** @var UpdateCheckCache $updateCheckCache */
+        $updateCheckCache = static::getContainer()->get(UpdateCheckCache::class);
+        $updateCheckCache->invalidate();
 
         return $client;
     }

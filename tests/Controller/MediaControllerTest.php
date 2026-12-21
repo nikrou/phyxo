@@ -39,8 +39,10 @@ class MediaControllerTest extends WebTestCase
     private KernelBrowser $client;
     private string $fixtures_dir = __DIR__ . '/../fixtures/media';
     private string $sample_image = 'sample.jpg';
+    /** @var array<string, string> */
     private array $image_paths = [];
     private string $derivative_path = '';
+    /** @var ObjectProphecy<ImageRepository> */
     private ObjectProphecy $imageRepository;
 
     protected function setUp(): void
@@ -50,12 +52,16 @@ class MediaControllerTest extends WebTestCase
         UserFactory::new(['username' => 'guest'])->withUserInfos(['status' => UserStatusType::GUEST])->create();
 
         $container = self::getContainer();
+        /** @var string $uploadDir */
         $uploadDir = $container->getParameter('upload_dir');
+        /** @var string $mediaCacheDir */
         $mediaCacheDir = $container->getParameter('media_cache_dir');
+        /** @var string $rootProjectDir */
+        $rootProjectDir = $container->getParameter('root_project_dir');
 
         $now = new DateTime('now');
         $base_image_path = sprintf('tests/upload/%s/%s-%s', $now->format('Y/m/d'), $now->format('YmdHis'), substr(md5($this->sample_image), 0, 8));
-        $image_upload_path = sprintf('%s/%s.jpg', $container->getParameter('root_project_dir'), $base_image_path);
+        $image_upload_path = sprintf('%s/%s.jpg', $rootProjectDir, $base_image_path);
         $this->image_paths = [
             'path' => sprintf('%s.jpg', $base_image_path),
             'sq' => sprintf('%s-sq.jpg', $base_image_path),
@@ -111,6 +117,9 @@ class MediaControllerTest extends WebTestCase
             'the "Content-Type" header is "image/jpeg"'
         );
 
+        $derivativeModifiedAt = filemtime($this->derivative_path);
+        self::assertIsInt($derivativeModifiedAt, 'the derivative was written to the media cache');
+
         self::ensureKernelShutdown();
         $this->client = static::createClient();
         $container = static::getContainer();
@@ -123,7 +132,7 @@ class MediaControllerTest extends WebTestCase
             [],
             [],
             [
-                'HTTP_If-Modified-Since' => gmdate('D, d M Y H:i:s', filemtime($this->derivative_path)) . ' GMT',
+                'HTTP_If-Modified-Since' => gmdate('D, d M Y H:i:s', $derivativeModifiedAt) . ' GMT',
                 'HTTP_If-None-Match' => '"' . md5_file($this->derivative_path) . '"',
                 'HTTP_Etag' => '"' . md5_file($this->derivative_path) . '"',
             ]
@@ -150,6 +159,7 @@ class MediaControllerTest extends WebTestCase
         $container = static::getContainer();
         $container->set(ImageRepository::class, $this->imageRepository->reveal());
 
+        /** @var ImageStandardParams $image_std_params */
         $image_std_params = $container->get(ImageStandardParams::class);
         $image_std_params->makeCustom($width, $height, 1, $width, $height);
         self::assertTrue($image_std_params->hasCustom($custom));

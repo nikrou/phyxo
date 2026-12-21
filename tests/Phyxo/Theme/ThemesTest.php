@@ -157,6 +157,9 @@ class ThemesTest extends TestCase
         $this->assertDirectoryExists($workspace . '/theme1');
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     private function getLocalThemes(): array
     {
         return [

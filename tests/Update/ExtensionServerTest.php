@@ -121,8 +121,10 @@ class ExtensionServerTest extends TestCase
             new JsonMockResponse([$this->revision(12, 'Plugin 12', 102, '1.3.0')]),
         ]);
 
-        $this->assertSame('1.2.0', $server->getLastRevisions(ExtensionCategory::PLUGINS, 'en', [12])[12]->revisionName);
-        $this->assertSame('1.2.0', $server->getLastRevisions(ExtensionCategory::PLUGINS, 'en', [12])[12]->revisionName);
+        $firstAnswer = $server->getLastRevisions(ExtensionCategory::PLUGINS, 'en', [12]);
+        $secondAnswer = $server->getLastRevisions(ExtensionCategory::PLUGINS, 'en', [12]);
+        $this->assertSame('1.2.0', $firstAnswer[12]->revisionName);
+        $this->assertSame('1.2.0', $secondAnswer[12]->revisionName);
         $this->assertCount(2, $this->requestedUrls);
 
         $this->cache->invalidate();
@@ -225,7 +227,7 @@ class ExtensionServerTest extends TestCase
     }
 
     /**
-     * @return array<string, string>
+     * @return array<int|string, string>
      */
     private function getQuery(string $url): array
     {

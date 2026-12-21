@@ -46,6 +46,8 @@ class PdoSessionHandlerFactoryTest extends TestCase
         $handler->write('session-id', 'data');
         $handler->close();
 
-        $this->assertSame(['data'], $connection->query('SELECT sess_data FROM phyxo_sessions')->fetchAll(PDO::FETCH_COLUMN));
+        $statement = $connection->query('SELECT sess_data FROM phyxo_sessions');
+        $this->assertNotFalse($statement);
+        $this->assertSame(['data'], $statement->fetchAll(PDO::FETCH_COLUMN));
     }
 }

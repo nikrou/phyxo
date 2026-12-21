@@ -217,6 +217,9 @@ class LanguagesTest extends TestCase
         return new Languages($this->languageRepository->reveal(), $userMapper->reveal(), $this->userInfosRepository->reveal(), $this->workspace);
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     private function getLocalLanguages(): array
     {
         return [

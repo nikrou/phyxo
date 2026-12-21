@@ -47,6 +47,9 @@ class ThemeTranslationTest extends WebTestCase
 
     private function getEntityManager(): EntityManagerInterface
     {
-        return static::getContainer()->get('doctrine.orm.entity_manager');
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = static::getContainer()->get('doctrine.orm.entity_manager');
+
+        return $entityManager;
     }
 }

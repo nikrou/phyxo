@@ -57,11 +57,15 @@ class SortDirectionTest extends KernelTestCase
         $this->beach->setHit(1);
         $this->beach->setRatingScore(2.0);
         $this->beach->setDateAvailable(new DateTime('-2 days'));
-        $this->beach->getImageAlbums()->first()?->setRank(2);
+        foreach ($this->beach->getImageAlbums() as $imageAlbum) {
+            $imageAlbum->setRank(2);
+        }
         $this->mountain->setHit(5);
         $this->mountain->setRatingScore(4.0);
         $this->mountain->setDateAvailable(new DateTime('-1 day'));
-        $this->mountain->getImageAlbums()->first()?->setRank(1);
+        foreach ($this->mountain->getImageAlbums() as $imageAlbum) {
+            $imageAlbum->setRank(1);
+        }
 
         foreach (['first' => '2026-01-01', 'second' => '2026-01-02'] as $content => $date) {
             $comment = new Comment();

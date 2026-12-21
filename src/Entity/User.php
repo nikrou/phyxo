@@ -482,7 +482,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     }
 
     /**
-     * @param array<string, string> $roles
+     * @param array<string> $roles
      */
     public function fromArray(int $id, string $username, string $password, array $roles): void
     {

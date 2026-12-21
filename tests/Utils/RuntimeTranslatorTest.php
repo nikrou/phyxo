@@ -42,6 +42,7 @@ class RuntimeTranslatorTest extends KernelTestCase
 
     private function getTranslatorWithThemeCatalogue(): RuntimeTranslator
     {
+        /** @var RuntimeTranslator $translator */
         $translator = static::getContainer()->get(RuntimeTranslator::class);
         $translator->addRuntimeResource('php', self::THEME_CATALOGUE, 'en_GB', 'messages');
 

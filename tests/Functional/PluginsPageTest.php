@@ -136,6 +136,9 @@ class PluginsPageTest extends WebTestCase
         $this->assertSelectorExists('a.dropdown-item[href$="_locale=fr_FR"]');
     }
 
+    /**
+     * @phpstan-impure
+     */
     private function findPlugin(): ?Plugin
     {
         $entityManager = $this->getEntityManager();

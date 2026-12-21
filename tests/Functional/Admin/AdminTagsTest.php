@@ -21,6 +21,7 @@ use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Form;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
@@ -154,7 +155,7 @@ class AdminTagsTest extends WebTestCase
         $crawler = $client->request('GET', '/admin/tags/permissions');
         $form = $crawler->selectButton('Submit')->form();
         $form['tag_permissions[who_add][tags_who_can_add]'] = UserStatusType::NORMAL->value;
-        $form['tag_permissions[who_add][tags_moderate_added]']->tick();
+        $form->setValues(['tag_permissions[who_add][tags_moderate_added]' => true]);
         $client->submit($form);
         $this->assertResponseRedirects('/admin/tags/permissions');
 
@@ -191,7 +192,10 @@ class AdminTagsTest extends WebTestCase
     private function tick(Form $form, ImageTag $imageTag): void
     {
         $image_id = $imageTag->getImage()?->getId();
-        foreach ($form->get('tag_ids')[$image_id] as $checkbox) {
+        foreach ($form->all() as $name => $checkbox) {
+            if (!str_starts_with($name, sprintf('tag_ids[%d][', $image_id)) || !$checkbox instanceof ChoiceFormField) {
+                continue;
+            }
             if ($checkbox->availableOptionValues() === [(string) $imageTag->getTag()?->getId()]) {
                 $checkbox->tick();
             }

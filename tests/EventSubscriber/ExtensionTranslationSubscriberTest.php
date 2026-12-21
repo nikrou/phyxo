@@ -57,6 +57,7 @@ class ExtensionTranslationSubscriberTest extends KernelTestCase
      */
     private function loadTranslations(array $activePlugins, string $theme): RuntimeTranslator
     {
+        /** @var RuntimeTranslator $translator */
         $translator = static::getContainer()->get(RuntimeTranslator::class);
         $plugins = $this->prophesize(ActivePlugins::class);
         $plugins->getIds()->willReturn($activePlugins);

@@ -44,7 +44,9 @@ class ApiTokenCommandTest extends KernelTestCase
             ->assertOutputContains('"backup" for user "john", expiring on')
             ->output();
 
-        $this->assertSame(1, preg_match('/^(phyxo_[0-9a-f]{64})$/m', $output, $matches));
+        if (preg_match('/^(phyxo_[0-9a-f]{64})$/m', $output, $matches) !== 1) {
+            $this->fail('The command prints the token.');
+        }
 
         /** @var ApiTokenManager $apiTokenManager */
         $apiTokenManager = static::getContainer()->get(ApiTokenManager::class);

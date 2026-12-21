@@ -28,7 +28,6 @@ class AdminImageTest extends ApiTestCase
     private Album $family;
     private Image $peak;
     private Image $secret;
-    private Tag $nature;
     private Tag $sea;
     private User $admin;
     private string $adminToken;
@@ -44,7 +43,7 @@ class AdminImageTest extends ApiTestCase
         $this->secret = $this->createImage('Secret', [$this->family], UserPrivacyLevelType::ADMINS);
         $this->peak->setMd5sum('aaa');
         $this->secret->setMd5sum('bbb');
-        $this->nature = $this->createTag('Nature', [$this->peak]);
+        $this->createTag('Nature', [$this->peak]);
         $this->sea = $this->createTag('Sea', []);
         [, $this->adminToken] = $this->createApiToken($this->admin);
     }
@@ -140,7 +139,7 @@ class AdminImageTest extends ApiTestCase
     public function testUploadImageInChunks(): void
     {
         $sample = (string) file_get_contents(dirname(__DIR__, 3) . '/fixtures/media/sample.jpg');
-        $chunks = str_split($sample, (int) ceil(strlen($sample) / 3));
+        $chunks = str_split($sample, max(1, (int) ceil(strlen($sample) / 3)));
         $this->assertCount(3, $chunks);
         $fields = ['albumIds' => [$this->travels->getId()], 'uploadId' => 'o_1abc-2', 'chunks' => '3', 'fileName' => 'sample.jpg'];
         $imageCount = $this->getEntityManager()->getRepository(Image::class)->count([]);

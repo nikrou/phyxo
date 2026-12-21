@@ -911,7 +911,7 @@ class ImageRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param array<string, array<string, array<string, array<string>|string>>> $rules
+     * @param array<string, string|array<string, array<string, array<string>|string|bool>>> $rules
      *
      * @return Image[]
      */

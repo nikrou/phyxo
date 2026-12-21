@@ -44,6 +44,9 @@ final class UserFactory extends PersistentObjectFactory
         ];
     }
 
+    /**
+     * @param array<string, mixed>|callable $attributes
+     */
     public function withUserInfos(array|callable $attributes = []): self
     {
         return $this->with(static fn (): array => ['userInfos' => UserInfosFactory::new($attributes)]);

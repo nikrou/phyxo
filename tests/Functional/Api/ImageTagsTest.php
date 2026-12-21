@@ -116,7 +116,7 @@ class ImageTagsTest extends ApiTestCase
      */
     private function tags(array $data): array
     {
-        return array_map(static fn (array $tag): array => array_diff_key($tag, ['@type' => true]), $data['tags']);
+        return array_values(array_map(static fn (array $tag): array => array_diff_key($tag, ['@type' => true]), $data['tags']));
     }
 
     private function allow(TagPermissionEnum $permission): void

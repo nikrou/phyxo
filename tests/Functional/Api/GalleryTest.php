@@ -237,6 +237,6 @@ class GalleryTest extends ApiTestCase
         $response = ($client ?? static::createClient())->request('GET', $url);
         $this->assertResponseIsSuccessful();
 
-        return array_map(static fn (array $member): string => $member['name'], $response->toArray()['member']);
+        return array_values(array_map(static fn (array $member): string => $member['name'], $response->toArray()['member']));
     }
 }

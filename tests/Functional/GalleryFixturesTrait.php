@@ -47,7 +47,9 @@ trait GalleryFixturesTrait
     {
         $connection = $this->getEntityManager()->getConnection();
         $prefix = $_SERVER['DATABASE_PREFIX'] ?? 'phyxo_';
-        $sql = (string) file_get_contents(static::getContainer()->getParameter('kernel.project_dir') . '/install/config.sql');
+        /** @var string $projectDir */
+        $projectDir = static::getContainer()->getParameter('kernel.project_dir');
+        $sql = (string) file_get_contents($projectDir . '/install/config.sql');
         $sql = preg_replace('/^--.*$/m', '', $sql);
         foreach (array_filter(array_map(trim(...), explode(";\n", (string) $sql))) as $query) {
             $connection->executeStatement(str_replace('phyxo_', $prefix, rtrim($query, ';')));

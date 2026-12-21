@@ -7,7 +7,7 @@ parameters:
   paths:
     - src
     - plugins
-    - tests/Behat
+    - tests
 
   doctrine:
     objectManagerLoader: tools/phpstan-doctrine-orm-bootstrap.php
