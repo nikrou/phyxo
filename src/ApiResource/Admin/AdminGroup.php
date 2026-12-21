@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\GroupInput;
 use App\State\Admin\Group\AdminGroupProcessor;
 use App\State\Admin\Group\AdminGroupProvider;
@@ -30,15 +31,15 @@ use DateTimeInterface;
     operations: [
         new GetCollection(
             uriTemplate: '/groups',
-            description: 'Lists the groups, by name.',
+            openapi: new OpenApiOperation(summary: 'List groups', description: 'Lists the groups, by name.'),
             parameters: [
                 'name' => new QueryParameter(schema: ['type' => 'string'], description: 'Only groups whose name contains this text.'),
             ],
         ),
-        new Get(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+']),
-        new Post(uriTemplate: '/groups', input: GroupInput::class, processor: AdminGroupProcessor::class),
-        new Patch(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+'], input: GroupInput::class, processor: AdminGroupProcessor::class),
-        new Delete(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+'], description: 'Deletes a group; its users are kept.', processor: AdminGroupProcessor::class),
+        new Get(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get a group')),
+        new Post(uriTemplate: '/groups', input: GroupInput::class, processor: AdminGroupProcessor::class, openapi: new OpenApiOperation(summary: 'Create a group')),
+        new Patch(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+'], input: GroupInput::class, processor: AdminGroupProcessor::class, openapi: new OpenApiOperation(summary: 'Update a group')),
+        new Delete(uriTemplate: '/groups/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Delete a group', description: 'Deletes a group; its users are kept.'), processor: AdminGroupProcessor::class),
     ],
     routePrefix: '/admin',
     security: "is_granted('ROLE_ADMIN')",

@@ -14,6 +14,7 @@ namespace App\ApiResource\Admin;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\ExtensionUpdateInput;
 use App\State\Admin\Extension\ExtensionUpdateProcessor;
 
@@ -24,7 +25,7 @@ use App\State\Admin\Extension\ExtensionUpdateProcessor;
         new Post(
             uriTemplate: '/extension-updates',
             status: 204,
-            description: 'Downloads and installs the last version of an extension from the extensions server. Returns 502 when the download or the installation fails. Webmasters only.',
+            openapi: new OpenApiOperation(summary: 'Install the new version of an extension', description: 'Downloads and installs the last version of an extension from the extensions server. Returns 502 when the download or the installation fails. Webmasters only.'),
             security: "is_granted('ROLE_WEBMASTER')",
             input: ExtensionUpdateInput::class,
             output: false,

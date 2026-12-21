@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Image\ImageProvider;
 use DateTimeInterface;
 
@@ -24,7 +25,7 @@ use DateTimeInterface;
     description: "An image visible to the current user (or the guest user): its privacy level is not above the user's one and it belongs to at least one album the user can see.",
     operations: [
         new GetCollection(
-            description: 'Lists, filters and searches the images visible to the current user.',
+            openapi: new OpenApiOperation(summary: 'List and search images', description: 'Lists, filters and searches the images visible to the current user.'),
             parameters: [
                 'album' => new QueryParameter(schema: ['type' => 'integer', 'minimum' => 1], description: 'Only images of this album.'),
                 'recursive' => new QueryParameter(schema: ['type' => 'boolean'], description: 'With "album": also include the images of its sub-albums.'),
@@ -40,7 +41,7 @@ use DateTimeInterface;
                 ),
             ],
         ),
-        new Get(requirements: ['id' => '\d+']),
+        new Get(requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get an image')),
     ],
     provider: ImageProvider::class,
     paginationItemsPerPage: 30,

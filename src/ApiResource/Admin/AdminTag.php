@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\TagInput;
 use App\State\Admin\Tag\AdminTagProcessor;
 use App\State\Admin\Tag\AdminTagProvider;
@@ -30,15 +31,15 @@ use DateTimeInterface;
     operations: [
         new GetCollection(
             uriTemplate: '/tags',
-            description: 'Lists all the tags, by name.',
+            openapi: new OpenApiOperation(summary: 'List tags', description: 'Lists all the tags, by name.'),
             parameters: [
                 'name' => new QueryParameter(schema: ['type' => 'string'], description: 'Only tags whose name contains this text.'),
             ],
         ),
-        new Get(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+']),
-        new Post(uriTemplate: '/tags', input: TagInput::class, processor: AdminTagProcessor::class),
-        new Patch(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+'], description: 'Renames a tag.', input: TagInput::class, processor: AdminTagProcessor::class),
-        new Delete(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+'], description: 'Deletes a tag and removes it from its images.', processor: AdminTagProcessor::class),
+        new Get(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get a tag')),
+        new Post(uriTemplate: '/tags', input: TagInput::class, processor: AdminTagProcessor::class, openapi: new OpenApiOperation(summary: 'Create a tag')),
+        new Patch(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Rename a tag', description: 'Renames a tag.'), input: TagInput::class, processor: AdminTagProcessor::class),
+        new Delete(uriTemplate: '/tags/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Delete a tag', description: 'Deletes a tag and removes it from its images.'), processor: AdminTagProcessor::class),
     ],
     routePrefix: '/admin',
     security: "is_granted('ROLE_ADMIN')",

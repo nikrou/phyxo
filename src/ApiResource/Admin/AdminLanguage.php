@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\LanguageInput;
 use App\State\Admin\Extension\AdminLanguageProcessor;
 use App\State\Admin\Extension\AdminLanguageProvider;
@@ -25,17 +26,17 @@ use App\State\Admin\Extension\AdminLanguageProvider;
     shortName: 'AdminLanguage',
     description: 'Languages the gallery is translated in. Only webmasters change them.',
     operations: [
-        new GetCollection(uriTemplate: '/languages', description: 'Lists the languages, by name.', paginationEnabled: false),
-        new Get(uriTemplate: '/languages/{id}', requirements: ['id' => '[a-z]{2}_[A-Z]{2}']),
+        new GetCollection(uriTemplate: '/languages', openapi: new OpenApiOperation(summary: 'List languages', description: 'Lists the languages, by name.'), paginationEnabled: false),
+        new Get(uriTemplate: '/languages/{id}', requirements: ['id' => '[a-z]{2}_[A-Z]{2}'], openapi: new OpenApiOperation(summary: 'Get a language')),
         new Patch(
             uriTemplate: '/languages/{id}',
             requirements: ['id' => '[a-z]{2}_[A-Z]{2}'],
-            description: 'Activates or deactivates a language, or makes it the default language of the guest user and of new users.',
+            openapi: new OpenApiOperation(summary: 'Update a language', description: 'Activates or deactivates a language, or makes it the default language of the guest user and of new users.'),
             input: LanguageInput::class,
             security: "is_granted('ROLE_WEBMASTER')",
             processor: AdminLanguageProcessor::class,
         ),
-        new Delete(uriTemplate: '/languages/{id}', requirements: ['id' => '[a-z]{2}_[A-Z]{2}'], description: 'Deactivates a language and deletes its translation files; the default language cannot be deleted.', security: "is_granted('ROLE_WEBMASTER')", processor: AdminLanguageProcessor::class),
+        new Delete(uriTemplate: '/languages/{id}', requirements: ['id' => '[a-z]{2}_[A-Z]{2}'], openapi: new OpenApiOperation(summary: 'Delete a language', description: 'Deactivates a language and deletes its translation files; the default language cannot be deleted.'), security: "is_granted('ROLE_WEBMASTER')", processor: AdminLanguageProcessor::class),
     ],
     routePrefix: '/admin',
     security: "is_granted('ROLE_ADMIN')",

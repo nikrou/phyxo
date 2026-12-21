@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Admin\User\DeleteUserRatesProcessor;
 use App\State\Admin\User\UserRatesProvider;
 
@@ -23,9 +24,9 @@ use App\State\Admin\User\UserRatesProvider;
     shortName: 'UserRates',
     description: 'Rates given by a user. Guests share the guest user and are told apart by an anonymous id.',
     operations: [
-        new Get(description: 'Returns the number of rates given by a user.'),
+        new Get(openapi: new OpenApiOperation(summary: 'Count the rates of a user', description: 'Returns the number of rates given by a user.')),
         new Delete(
-            description: 'Removes rates given by a user, and updates the rating of the images.',
+            openapi: new OpenApiOperation(summary: 'Delete the rates of a user', description: 'Removes rates given by a user, and updates the rating of the images.'),
             parameters: [
                 'image' => new QueryParameter(schema: ['type' => 'integer'], description: 'Only the rate on this image.'),
                 'anonymousId' => new QueryParameter(schema: ['type' => 'string'], description: 'Only the rates of this guest.'),

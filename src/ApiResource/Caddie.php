@@ -13,6 +13,7 @@ namespace App\ApiResource;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\AddImagesToCaddieInput;
 use App\State\Caddie\AddImagesToCaddieProcessor;
 
@@ -23,7 +24,7 @@ use App\State\Caddie\AddImagesToCaddieProcessor;
         new Post(
             uriTemplate: '/admin/caddie/images',
             status: 204,
-            description: 'Adds images to the caddie of the authenticated user.',
+            openapi: new OpenApiOperation(summary: 'Add images to the caddie', description: 'Adds images to the caddie of the authenticated user.'),
             input: AddImagesToCaddieInput::class,
             output: false,
             processor: AddImagesToCaddieProcessor::class,

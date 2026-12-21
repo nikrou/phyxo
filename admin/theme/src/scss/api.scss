@@ -11,3 +11,44 @@
   border: var(--bs-border-width) solid var(--bs-border-color);
   border-radius: var(--bs-border-radius);
 }
+
+// RapiDoc 15.2.1, in focused mode, titles each operation with the name of its tag (AdminTag) instead of its
+// summary (Tags): focused-endpoint-template.js passes tag.name, not tag.displayName. Remove once fixed upstream:
+// https://github.com/rapi-doc/RapiDoc/issues/1294
+#api-reference rapi-doc::part(section-operation-tag) {
+  display: none;
+}
+
+// The rules below apply inside RapiDoc: api.ts gives this stylesheet as its css-file.
+// The navigation shows the whole method (as-colored-text) on the coloured background of as-colored-block, which
+// cuts it to 3 letters. The declarations are those of as-colored-block in RapiDoc (src/styles/nav-styles.js).
+// RapiDoc adopts its own stylesheets, which come after this one: .nav-bar-path makes these rules win.
+.nav-bar-path .nav-method.as-colored-text {
+  min-width: calc(6ch + 8px); // DELETE, the longest method used
+  padding: 1px 4px;
+  box-sizing: border-box;
+  text-align: center;
+  border-radius: 2px;
+  color: var(--method-badge-fg);
+  background: var(--method-default);
+  font-weight: 600;
+
+  @each $method in get, put, post, delete, head, patch, options, trace, query {
+    &.#{$method} {
+      color: var(--method-badge-fg);
+      background: var(--method-#{$method});
+    }
+  }
+}
+
+// RapiDoc makes the element ids from the operation ids, and API Platform ends the operation id of a collection
+// with "_get_collection": the GET of a list gets its own colour, near the one of the GET of an item.
+$method-get-collection: color-mix(in oklab, var(--method-get) 50%, #0d9488);
+
+.nav-bar-path[id$='-get-collection'] .nav-method.as-colored-text.get {
+  background: $method-get-collection;
+}
+
+.expanded-endpoint-body[id$='-get-collection'] .method-fg.get {
+  color: $method-get-collection;
+}

@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\PluginInput;
 use App\State\Admin\Extension\AdminPluginProcessor;
 use App\State\Admin\Extension\AdminPluginProvider;
@@ -25,17 +26,17 @@ use App\State\Admin\Extension\AdminPluginProvider;
     shortName: 'AdminPlugin',
     description: 'Plugins found in the plugins directory, and those installed whose directory is missing. Only webmasters change them.',
     operations: [
-        new GetCollection(uriTemplate: '/plugins', description: 'Lists the plugins, by name.', paginationEnabled: false),
-        new Get(uriTemplate: '/plugins/{id}', requirements: ['id' => '[^/]+']),
+        new GetCollection(uriTemplate: '/plugins', openapi: new OpenApiOperation(summary: 'List plugins', description: 'Lists the plugins, by name.'), paginationEnabled: false),
+        new Get(uriTemplate: '/plugins/{id}', requirements: ['id' => '[^/]+'], openapi: new OpenApiOperation(summary: 'Get a plugin')),
         new Patch(
             uriTemplate: '/plugins/{id}',
             requirements: ['id' => '[^/]+'],
-            description: 'Installs, activates, deactivates or uninstalls a plugin. Uninstalling a plugin removes its data.',
+            openapi: new OpenApiOperation(summary: 'Update a plugin', description: 'Installs, activates, deactivates or uninstalls a plugin. Uninstalling a plugin removes its data.'),
             input: PluginInput::class,
             security: "is_granted('ROLE_WEBMASTER')",
             processor: AdminPluginProcessor::class,
         ),
-        new Delete(uriTemplate: '/plugins/{id}', requirements: ['id' => '[^/]+'], description: 'Uninstalls a plugin and deletes its files.', security: "is_granted('ROLE_WEBMASTER')", processor: AdminPluginProcessor::class),
+        new Delete(uriTemplate: '/plugins/{id}', requirements: ['id' => '[^/]+'], openapi: new OpenApiOperation(summary: 'Delete a plugin', description: 'Uninstalls a plugin and deletes its files.'), security: "is_granted('ROLE_WEBMASTER')", processor: AdminPluginProcessor::class),
     ],
     routePrefix: '/admin',
     security: "is_granted('ROLE_ADMIN')",

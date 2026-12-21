@@ -20,7 +20,7 @@
 	<p><a href="{{ openapi_url }}">{{ 'OpenAPI description'|trans }}</a></p>
     </section>
 
-    <div id="api-reference" data-openapi-url="{{ openapi_url }}" data-server-url="{{ server_url }}"></div>
+    <div id="api-reference" data-openapi-url="{{ openapi_url }}" data-server-url="{{ server_url }}" data-css-file="{{ asset('api.css', 'admin') }}"></div>
 {% endblock %}
 
 {% block html_footer %}

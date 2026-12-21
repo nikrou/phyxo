@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\AlbumPermissionsInput;
 use App\State\Admin\Album\AlbumPermissionsProcessor;
 use App\State\Admin\Album\AlbumPermissionsProvider;
@@ -23,9 +24,9 @@ use App\State\Admin\Album\AlbumPermissionsProvider;
     shortName: 'AlbumPermissions',
     description: 'Users and groups allowed to see a private album. Administrators see all the albums of the administration.',
     operations: [
-        new Get(description: 'Returns the users and groups allowed to see an album.'),
+        new Get(openapi: new OpenApiOperation(summary: 'Get the permissions of an album', description: 'Returns the users and groups allowed to see an album.')),
         new Put(
-            description: 'Replaces the users and groups allowed to see a private album. They are also allowed on its private parents, so that the album can be reached; those removed are also removed from its sub-albums.',
+            openapi: new OpenApiOperation(summary: 'Replace the permissions of an album', description: 'Replaces the users and groups allowed to see a private album. They are also allowed on its private parents, so that the album can be reached; those removed are also removed from its sub-albums.'),
             input: AlbumPermissionsInput::class,
             processor: AlbumPermissionsProcessor::class,
         ),

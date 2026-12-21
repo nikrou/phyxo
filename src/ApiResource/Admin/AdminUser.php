@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\CreateUserInput;
 use App\ApiResource\Input\Admin\UpdateUserInput;
 use App\State\Admin\User\AdminUserProcessor;
@@ -32,26 +33,26 @@ use DateTimeInterface;
     operations: [
         new GetCollection(
             uriTemplate: '/users',
-            description: 'Lists the users, by id.',
+            openapi: new OpenApiOperation(summary: 'List users', description: 'Lists the users, by id.'),
             parameters: [
                 'username' => new QueryParameter(schema: ['type' => 'string'], description: 'Only users whose name contains this text.'),
                 'status' => new QueryParameter(schema: ['type' => 'string'], description: 'Comma separated statuses: guest, normal, admin, webmaster.'),
                 'group' => new QueryParameter(schema: ['type' => 'integer'], description: 'Only members of this group.'),
             ],
         ),
-        new Get(uriTemplate: '/users/{id}', requirements: ['id' => '\d+']),
-        new Post(uriTemplate: '/users', description: 'Registers a user; the default groups are given to the user.', input: CreateUserInput::class, processor: AdminUserProcessor::class),
+        new Get(uriTemplate: '/users/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get a user')),
+        new Post(uriTemplate: '/users', openapi: new OpenApiOperation(summary: 'Create a user', description: 'Registers a user; the default groups are given to the user.'), input: CreateUserInput::class, processor: AdminUserProcessor::class),
         new Patch(
             uriTemplate: '/users/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Updates a user. The guest user holds the default preferences of new users; its name, email, password and status cannot be changed.',
+            openapi: new OpenApiOperation(summary: 'Update a user', description: 'Updates a user. The guest user holds the default preferences of new users; its name, email, password and status cannot be changed.'),
             input: UpdateUserInput::class,
             processor: AdminUserProcessor::class,
         ),
         new Delete(
             uriTemplate: '/users/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Deletes a user with its comments, favorites and rates; its visits are kept as visits of the guest user. The guest user and the current user cannot be deleted.',
+            openapi: new OpenApiOperation(summary: 'Delete a user', description: 'Deletes a user with its comments, favorites and rates; its visits are kept as visits of the guest user. The guest user and the current user cannot be deleted.'),
             processor: DeleteAdminUserProcessor::class,
         ),
     ],

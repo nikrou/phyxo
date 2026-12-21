@@ -14,6 +14,7 @@ namespace App\ApiResource\Admin;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Admin\Extension\ExtensionUpdatesProvider;
 
 #[ApiResource(
@@ -22,7 +23,7 @@ use App\State\Admin\Extension\ExtensionUpdatesProvider;
     operations: [
         new Get(
             uriTemplate: '/updates',
-            description: 'Asks the update servers for new versions. Returns 503 when the servers cannot be reached.',
+            openapi: new OpenApiOperation(summary: 'Check for new versions', description: 'Asks the update servers for new versions. Returns 503 when the servers cannot be reached.'),
         ),
     ],
     routePrefix: '/admin',

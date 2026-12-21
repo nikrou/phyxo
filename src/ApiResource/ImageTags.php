@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\SetImageTagsInput;
 use App\State\Tag\ImageTagsProvider;
 use App\State\Tag\SetImageTagsProcessor;
@@ -24,10 +25,10 @@ use App\State\Tag\SetImageTagsProcessor;
     description: 'Tags of an image as visitors change them, when the gallery lets them add or delete tags. Depending on the configuration, a change applies at once or waits for an administrator.',
     operations: [
         new Get(
-            description: 'Returns the tags of a visible image, with the changes waiting for an administrator, and what the current user may change.',
+            openapi: new OpenApiOperation(summary: 'Get the tags of an image', description: 'Returns the tags of a visible image, with the changes waiting for an administrator, and what the current user may change.'),
         ),
         new Put(
-            description: 'Replaces the tags of a visible image. Adding tags needs the permission to add tags, removing tags the permission to delete them.',
+            openapi: new OpenApiOperation(summary: 'Replace the tags of an image', description: 'Replaces the tags of a visible image. Adding tags needs the permission to add tags, removing tags the permission to delete them.'),
             input: SetImageTagsInput::class,
             read: false,
             processor: SetImageTagsProcessor::class,

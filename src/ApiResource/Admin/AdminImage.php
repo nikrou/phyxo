@@ -37,19 +37,20 @@ use DateTimeInterface;
     operations: [
         new GetCollection(
             uriTemplate: '/images',
-            description: 'Lists the images, by id. Also used to check whether files already exist in the gallery.',
+            openapi: new OpenApiOperation(summary: 'List images', description: 'Lists the images, by id. Also used to check whether files already exist in the gallery.'),
             parameters: [
                 'album' => new QueryParameter(schema: ['type' => 'integer', 'minimum' => 1], description: 'Only images directly in this album.'),
                 'md5sum' => new QueryParameter(schema: ['type' => 'string'], description: 'Comma separated checksums of files: only images with one of them.'),
                 'file' => new QueryParameter(schema: ['type' => 'string'], description: 'Comma separated file names: only images with one of them.'),
             ],
         ),
-        new Get(uriTemplate: '/images/{id}', requirements: ['id' => '\d+']),
+        new Get(uriTemplate: '/images/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get an image')),
         new Post(
             uriTemplate: '/images',
             inputFormats: ['multipart' => ['multipart/form-data']],
             openapi: new OpenApiOperation(
-                summary: 'Uploads an image',
+                summary: 'Upload an image',
+                description: 'Adds an image to the gallery, in the given albums. A file larger than the upload limits of the server is sent in chunks, one request each, with uploadId, chunk and chunks.',
                 responses: [
                     '202' => new OpenApiResponse('A chunk was received; the next one is expected.'),
                 ],
@@ -72,21 +73,20 @@ use DateTimeInterface;
                     ]),
                 ),
             ),
-            description: 'Adds an image to the gallery, in the given albums. A file larger than the upload limits of the server is sent in chunks, one request each, with uploadId, chunk and chunks.',
             deserialize: false,
             processor: UploadAdminImageProcessor::class,
         ),
         new Patch(
             uriTemplate: '/images/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Changes the properties of an image. albumIds and tagIds replace the current albums and tags.',
+            openapi: new OpenApiOperation(summary: 'Update an image', description: 'Changes the properties of an image. albumIds and tagIds replace the current albums and tags.'),
             input: UpdateImageInput::class,
             processor: UpdateAdminImageProcessor::class,
         ),
         new Delete(
             uriTemplate: '/images/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Deletes an image, its files, comments, rates and favorites.',
+            openapi: new OpenApiOperation(summary: 'Delete an image', description: 'Deletes an image, its files, comments, rates and favorites.'),
             processor: DeleteAdminImageProcessor::class,
         ),
     ],

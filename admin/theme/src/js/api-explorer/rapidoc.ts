@@ -20,9 +20,12 @@ interface TryRequest {
  */
 export function rapidocAttributes(
   openapiUrl: string,
-  serverUrl: string
+  serverUrl: string,
+  cssFile: string
 ): Record<string, string> {
   return {
+    // RapiDoc copies the <link> of the page whose URL contains this value into its shadow DOM
+    'css-file': cssFile,
     'spec-url': openapiUrl,
     // absolute: a relative server would be resolved against the page (/admin/api)
     'server-url': serverUrl,
@@ -36,13 +39,17 @@ export function rapidocAttributes(
     'allow-authentication': 'true',
     'persist-auth': 'false',
     'show-header': 'false',
+    // the introduction of the page, translated, replaces the info section of the OpenAPI description
+    'show-info': 'false',
     'allow-spec-url-load': 'false',
     'allow-spec-file-load': 'false',
-    'allow-spec-file-download': 'true',
     'mock-server': 'false',
     mcp: 'false',
     'schema-style': 'table',
-    'show-method-in-nav-bar': 'as-colored-block',
+    'default-schema-tab': 'schema',
+    'schema-description-expanded': 'true',
+    // as-colored-block cuts the method to 3 letters
+    'show-method-in-nav-bar': 'as-colored-text',
     'color-scheme': 'light',
     'update-route': 'true',
   }

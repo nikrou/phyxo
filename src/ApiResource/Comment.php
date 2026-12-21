@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\CreateCommentInput;
 use App\ApiResource\Input\UpdateCommentInput;
 use App\Entity\Comment as CommentEntity;
@@ -36,7 +37,7 @@ use LogicException;
             uriTemplate: '/images/{imageId}/comments',
             uriVariables: ['imageId' => new Link(fromClass: Image::class)],
             requirements: ['imageId' => '\d+'],
-            description: 'Lists the comments on an image, oldest first.',
+            openapi: new OpenApiOperation(summary: 'List the comments on an image', description: 'Lists the comments on an image, oldest first.'),
             paginationItemsPerPage: 20,
             paginationMaximumItemsPerPage: 100,
             paginationClientItemsPerPage: true,
@@ -44,25 +45,26 @@ use LogicException;
         new Get(
             uriTemplate: '/comments/{id}',
             requirements: ['id' => '\d+'],
+            openapi: new OpenApiOperation(summary: 'Get a comment'),
         ),
         new Patch(
             uriTemplate: '/comments/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Edits a comment (its author, when the gallery allows it, or an administrator), or validates it (administrators).',
+            openapi: new OpenApiOperation(summary: 'Edit a comment', description: 'Edits a comment (its author, when the gallery allows it, or an administrator), or validates it (administrators).'),
             input: UpdateCommentInput::class,
             processor: CommentModerationProcessor::class,
         ),
         new Delete(
             uriTemplate: '/comments/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Deletes a comment (its author, when the gallery allows it, or an administrator).',
+            openapi: new OpenApiOperation(summary: 'Delete a comment', description: 'Deletes a comment (its author, when the gallery allows it, or an administrator).'),
             processor: CommentModerationProcessor::class,
         ),
         new Post(
             uriTemplate: '/images/{imageId}/comments',
             uriVariables: ['imageId' => new Link(fromClass: Image::class)],
             requirements: ['imageId' => '\d+'],
-            description: 'Posts a comment on an image. Depending on the gallery settings, the comment may need to be validated by an administrator before being listed.',
+            openapi: new OpenApiOperation(summary: 'Post a comment', description: 'Posts a comment on an image. Depending on the gallery settings, the comment may need to be validated by an administrator before being listed.'),
             input: CreateCommentInput::class,
             read: false,
             processor: CreateCommentProcessor::class,

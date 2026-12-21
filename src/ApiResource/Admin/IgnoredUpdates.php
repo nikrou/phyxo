@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\IgnoredUpdatesInput;
 use App\State\Admin\Extension\IgnoredUpdatesProcessor;
 use App\State\Admin\Extension\IgnoredUpdatesProvider;
@@ -23,9 +24,9 @@ use App\State\Admin\Extension\IgnoredUpdatesProvider;
     shortName: 'IgnoredUpdates',
     description: 'Extensions whose new versions are not proposed.',
     operations: [
-        new Get(security: "is_granted('ROLE_ADMIN')"),
+        new Get(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'List the ignored updates')),
         new Put(
-            description: 'Replaces the extensions whose new versions are not proposed. Webmasters only.',
+            openapi: new OpenApiOperation(summary: 'Replace the ignored updates', description: 'Replaces the extensions whose new versions are not proposed. Webmasters only.'),
             security: "is_granted('ROLE_WEBMASTER')",
             input: IgnoredUpdatesInput::class,
             processor: IgnoredUpdatesProcessor::class,

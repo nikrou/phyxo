@@ -14,14 +14,16 @@ namespace App\ApiResource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Infos\VersionProvider;
 
 #[ApiResource(
     shortName: 'Version',
+    description: 'Version of Phyxo that runs the gallery.',
     operations: [
         new Get(
             uriTemplate: '/version',
-            description: 'Returns the Phyxo version.',
+            openapi: new OpenApiOperation(summary: 'Get the Phyxo version', description: 'Returns the Phyxo version.'),
         ),
     ],
     provider: VersionProvider::class,

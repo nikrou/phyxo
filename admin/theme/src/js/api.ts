@@ -18,7 +18,8 @@ if (root !== null) {
   for (const [name, value] of Object.entries(
     rapidocAttributes(
       root.dataset.openapiUrl ?? '',
-      root.dataset.serverUrl ?? window.location.origin
+      root.dataset.serverUrl ?? window.location.origin,
+      root.dataset.cssFile ?? ''
     )
   )) {
     rapidoc.setAttribute(name, value)

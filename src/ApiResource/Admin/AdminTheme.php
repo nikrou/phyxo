@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\ThemeInput;
 use App\State\Admin\Extension\AdminThemeProcessor;
 use App\State\Admin\Extension\AdminThemeProvider;
@@ -25,17 +26,17 @@ use App\State\Admin\Extension\AdminThemeProvider;
     shortName: 'AdminTheme',
     description: 'Themes of the public gallery. Only webmasters change them.',
     operations: [
-        new GetCollection(uriTemplate: '/themes', description: 'Lists the themes, by name.', paginationEnabled: false),
-        new Get(uriTemplate: '/themes/{id}', requirements: ['id' => '[^/]+']),
+        new GetCollection(uriTemplate: '/themes', openapi: new OpenApiOperation(summary: 'List themes', description: 'Lists the themes, by name.'), paginationEnabled: false),
+        new Get(uriTemplate: '/themes/{id}', requirements: ['id' => '[^/]+'], openapi: new OpenApiOperation(summary: 'Get a theme')),
         new Patch(
             uriTemplate: '/themes/{id}',
             requirements: ['id' => '[^/]+'],
-            description: 'Activates or deactivates a theme, or makes it the default theme: the users of the previous default theme move to the new one.',
+            openapi: new OpenApiOperation(summary: 'Update a theme', description: 'Activates or deactivates a theme, or makes it the default theme: the users of the previous default theme move to the new one.'),
             input: ThemeInput::class,
             security: "is_granted('ROLE_WEBMASTER')",
             processor: AdminThemeProcessor::class,
         ),
-        new Delete(uriTemplate: '/themes/{id}', requirements: ['id' => '[^/]+'], description: 'Deletes the files of an inactive theme no other theme depends on.', security: "is_granted('ROLE_WEBMASTER')", processor: AdminThemeProcessor::class),
+        new Delete(uriTemplate: '/themes/{id}', requirements: ['id' => '[^/]+'], openapi: new OpenApiOperation(summary: 'Delete a theme', description: 'Deletes the files of an inactive theme no other theme depends on.'), security: "is_granted('ROLE_WEBMASTER')", processor: AdminThemeProcessor::class),
     ],
     routePrefix: '/admin',
     security: "is_granted('ROLE_ADMIN')",

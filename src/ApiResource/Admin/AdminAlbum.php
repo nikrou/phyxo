@@ -19,6 +19,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\Admin\CreateAlbumInput;
 use App\ApiResource\Input\Admin\UpdateAlbumInput;
 use App\State\Admin\Album\AdminAlbumProcessor;
@@ -32,7 +33,7 @@ use DateTimeInterface;
     operations: [
         new GetCollection(
             uriTemplate: '/albums',
-            description: 'Lists all the albums, in the gallery order.',
+            openapi: new OpenApiOperation(summary: 'List albums', description: 'Lists all the albums, in the gallery order.'),
             parameters: [
                 'parent' => new QueryParameter(
                     schema: ['type' => 'integer', 'minimum' => 0],
@@ -40,24 +41,24 @@ use DateTimeInterface;
                 ),
             ],
         ),
-        new Get(uriTemplate: '/albums/{id}', requirements: ['id' => '\d+']),
+        new Get(uriTemplate: '/albums/{id}', requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get an album')),
         new Post(
             uriTemplate: '/albums',
-            description: 'Creates an album. A private album is granted to its creator and the administrators, or inherits the permissions of its parent depending on the gallery settings.',
+            openapi: new OpenApiOperation(summary: 'Create an album', description: 'Creates an album. A private album is granted to its creator and the administrators, or inherits the permissions of its parent depending on the gallery settings.'),
             input: CreateAlbumInput::class,
             processor: AdminAlbumProcessor::class,
         ),
         new Patch(
             uriTemplate: '/albums/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Changes the properties of an album, moves it (parentId, 0 for the gallery root) or sets its representative image (0 to choose one at random).',
+            openapi: new OpenApiOperation(summary: 'Update an album', description: 'Changes the properties of an album, moves it (parentId, 0 for the gallery root) or sets its representative image (0 to choose one at random).'),
             input: UpdateAlbumInput::class,
             processor: AdminAlbumProcessor::class,
         ),
         new Delete(
             uriTemplate: '/albums/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Deletes an album and its sub-albums.',
+            openapi: new OpenApiOperation(summary: 'Delete an album', description: 'Deletes an album and its sub-albums.'),
             parameters: [
                 'imageDeletion' => new QueryParameter(
                     schema: ['type' => 'string', 'enum' => ['no_delete', 'delete_orphans', 'force_delete'], 'default' => 'delete_orphans'],

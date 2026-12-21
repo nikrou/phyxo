@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\CreateApiTokenInput;
 use App\Entity\ApiToken as ApiTokenEntity;
 use App\State\ApiToken\ApiTokenProvider;
@@ -30,23 +31,24 @@ use DateTimeImmutable;
     operations: [
         new GetCollection(
             uriTemplate: '/me/tokens',
-            description: 'Lists the API tokens of the authenticated user.',
+            openapi: new OpenApiOperation(summary: 'List my tokens', description: 'Lists the API tokens of the authenticated user.'),
             paginationEnabled: false,
         ),
         new Get(
             uriTemplate: '/me/tokens/{id}',
             requirements: ['id' => '\d+'],
+            openapi: new OpenApiOperation(summary: 'Get a token'),
         ),
         new Post(
             uriTemplate: '/me/tokens',
-            description: 'Creates an API token. The token value is only returned in this response. Requires a session: an API token cannot create other tokens.',
+            openapi: new OpenApiOperation(summary: 'Create a token', description: 'Creates an API token. The token value is only returned in this response. Requires a session: an API token cannot create other tokens.'),
             input: CreateApiTokenInput::class,
             processor: CreateApiTokenProcessor::class,
         ),
         new Delete(
             uriTemplate: '/me/tokens/{id}',
             requirements: ['id' => '\d+'],
-            description: 'Revokes an API token.',
+            openapi: new OpenApiOperation(summary: 'Revoke a token', description: 'Revokes an API token.'),
             processor: RevokeApiTokenProcessor::class,
         ),
     ],

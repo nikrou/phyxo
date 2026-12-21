@@ -73,6 +73,33 @@ Replace the files with the new release (or `git pull` and `composer install`), t
 The database schema is also upgraded on the first request after the files changed, and from the admin area. An
 installation older than Phyxo 5.0 must be upgraded to 5.0 first. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
+## REST API
+
+The REST API is under `/api`. A request acts as a user: it follows the visibility rules and permissions of that
+user. A request without authentication acts as the guest, if the gallery is open to guests. The operations under
+`/api/admin` need an administrator.
+
+A script or another application authenticates with a personal token, sent in the `Authorization` header:
+
+```sh
+curl -H "Authorization: Bearer phyxo_..." https://example.com/api/me
+```
+
+A token belongs to one user. It is shown only once, when it is created, and it can have an expiration date:
+
+- a logged in user creates their tokens with `POST /api/me/tokens`, lists them with `GET /api/me/tokens` and revokes
+  one with `DELETE /api/me/tokens/{id}`;
+- on the server, `./bin/console phyxo:api-token:create <username>` creates a token, and the commands
+  `phyxo:api-token:list` and `phyxo:api-token:revoke` list and revoke them.
+
+The pages of Phyxo call the API with the session cookie of the browser. A request that sends cookies and changes
+data (`POST`, `PUT`, `PATCH`, `DELETE`) must also send the header `X-Requested-With: phyxo`, otherwise the API
+answers 403. This protects the session against cross-site requests. Requests with a token are not concerned.
+
+The documentation of every operation is in the admin area, at `/admin/api`: it lists the parameters and responses,
+and it can send requests with the session of the administrator. The OpenAPI description is at
+`/api/docs.jsonopenapi`.
+
 ## Extending Phyxo
 
 - [Writing a theme](themes/README.md): `treflez`, the default theme, is the reference.
@@ -81,7 +108,7 @@ installation older than Phyxo 5.0 must be upgraded to 5.0 first. See [CHANGELOG.
 ## Documentation
 
 - [Wiki](../../wiki) (work in progress)
-- API documentation: `/api/docs` on your installation
+- API documentation: `/admin/api` on your installation, see [REST API](#rest-api)
 
 ## Contributing
 

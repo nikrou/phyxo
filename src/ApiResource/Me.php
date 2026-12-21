@@ -13,6 +13,7 @@ namespace App\ApiResource;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Me\MeProvider;
 
 #[ApiResource(
@@ -21,7 +22,7 @@ use App\State\Me\MeProvider;
     operations: [
         new Get(
             uriTemplate: '/me',
-            description: 'Returns the authenticated user.',
+            openapi: new OpenApiOperation(summary: 'Get the current user', description: 'Returns the authenticated user.'),
             security: "is_granted('IS_AUTHENTICATED')",
             provider: MeProvider::class,
         ),

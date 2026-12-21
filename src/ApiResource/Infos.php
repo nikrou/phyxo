@@ -14,6 +14,7 @@ namespace App\ApiResource;
 use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Infos\InfosProvider;
 use DateTimeInterface;
 
@@ -23,7 +24,7 @@ use DateTimeInterface;
     operations: [
         new Get(
             uriTemplate: '/infos',
-            description: 'Returns general figures about the gallery.',
+            openapi: new OpenApiOperation(summary: 'Get figures about the gallery', description: 'Returns general figures about the gallery.'),
             security: "is_granted('ROLE_ADMIN')",
         ),
     ],

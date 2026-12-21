@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\RateImageInput;
 use App\State\Rating\DeleteImageRatingProcessor;
 use App\State\Rating\ImageRatingProvider;
@@ -26,17 +27,17 @@ use App\State\Rating\RateImageProcessor;
     description: 'Rating of an image, and the rate given by the current user. Guests rate an image by their IP address, when the gallery allows them to.',
     operations: [
         new Get(
-            description: 'Returns the rating of an image and the rate given by the current user.',
+            openapi: new OpenApiOperation(summary: 'Get the rating of an image', description: 'Returns the rating of an image and the rate given by the current user.'),
         ),
         new Put(
-            description: 'Rates an image, replacing the previous rate of the current user.',
+            openapi: new OpenApiOperation(summary: 'Rate an image', description: 'Rates an image, replacing the previous rate of the current user.'),
             input: RateImageInput::class,
             read: false,
             processor: RateImageProcessor::class,
             allowCreate: true,
         ),
         new Delete(
-            description: 'Removes the rate given by the current user.',
+            openapi: new OpenApiOperation(summary: 'Remove my rate', description: 'Removes the rate given by the current user.'),
             processor: DeleteImageRatingProcessor::class,
         ),
     ],

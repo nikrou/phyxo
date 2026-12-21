@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\ApiProperty;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Admin\Derivative\MissingDerivativeProvider;
 
 #[ApiResource(
@@ -23,7 +24,7 @@ use App\State\Admin\Derivative\MissingDerivativeProvider;
     operations: [
         new GetCollection(
             uriTemplate: '/missing-derivatives',
-            description: 'Lists the sizes of the given images that are not generated yet, with the url that generates them.',
+            openapi: new OpenApiOperation(summary: 'List the missing image sizes', description: 'Lists the sizes of the given images that are not generated yet, with the url that generates them.'),
             parameters: [
                 'images' => new QueryParameter(
                     schema: ['type' => 'string'],

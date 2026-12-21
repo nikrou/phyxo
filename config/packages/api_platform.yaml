@@ -1,6 +1,10 @@
 api_platform:
   title: Phyxo API
   version: 1.0.0
+  description: |
+    REST API of a Phyxo gallery. A request acts as a user: with the session of the browser, or with a personal token
+    sent as "Authorization: Bearer <token>". Without authentication, it acts as the guest user.
+    A request that sends cookies and changes data must also send the header "X-Requested-With: phyxo".
   use_symfony_listeners: true
   show_webby: false
   # the documentation is shown in the admin (/admin/api), from the OpenAPI description

@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\QueryParameter;
+use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\State\Album\AlbumProvider;
 use DateTimeInterface;
 
@@ -24,7 +25,7 @@ use DateTimeInterface;
     description: 'An album as the current user (or the guest user) is allowed to see it: counters only take visible images into account.',
     operations: [
         new GetCollection(
-            description: 'Lists the albums visible to the current user, in the gallery order.',
+            openapi: new OpenApiOperation(summary: 'List albums', description: 'Lists the albums visible to the current user, in the gallery order.'),
             parameters: [
                 'parent' => new QueryParameter(
                     schema: ['type' => 'integer', 'minimum' => 0],
@@ -32,7 +33,7 @@ use DateTimeInterface;
                 ),
             ],
         ),
-        new Get(requirements: ['id' => '\d+']),
+        new Get(requirements: ['id' => '\d+'], openapi: new OpenApiOperation(summary: 'Get an album')),
     ],
     provider: AlbumProvider::class,
     paginationItemsPerPage: 30,
