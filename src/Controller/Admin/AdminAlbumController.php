@@ -192,7 +192,7 @@ class AdminAlbumController extends AbstractController
             if ($album->getRepresentativePictureId()) {
                 $representative_picture = $imageMapper->getRepository()->find($album->getRepresentativePictureId());
                 if (!is_null($representative_picture)) {
-                    $derivative = new DerivativeImage($representative_picture, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);
+                    $derivative = new DerivativeImage($representative_picture, $image_std_params->getByType(ImageSizeType::THUMB));
                     $src = $this->generateUrl('admin_media', ['path' => $representative_picture->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $representative_picture->getExtension()]);
                     $url = $this->generateUrl('admin_photo', ['image_id' => $album->getRepresentativePictureId()]);
 
@@ -306,7 +306,7 @@ class AdminAlbumController extends AbstractController
         $current_rank = 1;
         $derivativeParams = $image_std_params->getByType(ImageSizeType::SQUARE);
         foreach ($imageMapper->getRepository()->findImagesInAlbum($album_id, [['rank', 'asc']]) as $image) {
-            $derivative = new DerivativeImage($image, $derivativeParams, $image_std_params);
+            $derivative = new DerivativeImage($image, $derivativeParams);
 
             if ($image->getName()) {
                 $thumbnail_name = $image->getName();
@@ -538,7 +538,7 @@ class AdminAlbumController extends AbstractController
             if ($album->getRepresentativePictureId()) {
                 $element = $imageMapper->getRepository()->find($album->getRepresentativePictureId());
                 if (!is_null($element)) {
-                    $derivative = new DerivativeImage($element, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);
+                    $derivative = new DerivativeImage($element, $image_std_params->getByType(ImageSizeType::THUMB));
                     $img_src = $this->generateUrl('admin_media', [
                         'path' => $element->getPathBasename(),
                         'derivative' => $derivative->getUrlType(),

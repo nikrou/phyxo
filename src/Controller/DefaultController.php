@@ -51,7 +51,7 @@ class DefaultController extends AbstractController
         }
 
         if (!$appUserService->getUser()->getUserInfos()->hasEnabledHigh()) {
-            $deriv = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::XXLARGE), $image_std_params);
+            $deriv = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::XXLARGE));
             if (!$deriv->sameAsSource()) {
                 throw new AccessDeniedHttpException('Access denied');
             }

@@ -146,8 +146,8 @@ class AdminPhotoController extends AbstractController
         // retrieving direct information about picture
         $storage_category_id = $image->getStorageCategoryId();
 
-        $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);
-        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
+        $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB));
+        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE));
 
         $tpl_params['tag_selection'] = $tag_selection;
         $tpl_params['U_SYNC'] = $this->generateUrl('admin_photo_sync_metadata', ['image_id' => $image_id, 'category_id' => $category_id]);
@@ -342,7 +342,7 @@ class AdminPhotoController extends AbstractController
         $tpl_params['TITLE'] = Utils::renderElementName(['name' => (string) $image->getName(), 'file' => $image->getFile()]);
         $tpl_params['ALT'] = $image->getFile();
 
-        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
+        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE));
         $tpl_params['U_IMG'] = $this->generateUrl(
             'admin_media',
             ['path' => $image->getPathBasename(), 'derivative' => $derivative_large->getUrlType(), 'image_extension' => $image->getExtension()]
@@ -359,7 +359,7 @@ class AdminPhotoController extends AbstractController
 
         foreach ($image_std_params->getDefinedTypeMap() as $std_params) {
             if ($std_params->getSizing()->getMaxCrop() !== 0) {
-                $derivative = new DerivativeImage($image, $std_params, $image_std_params);
+                $derivative = new DerivativeImage($image, $std_params);
                 $tpl_params['cropped_derivatives'][] = $derivative;
             }
         }
@@ -405,8 +405,8 @@ class AdminPhotoController extends AbstractController
             $derivativeService->deleteForImage($image);
         }
 
-        $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);
-        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
+        $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB));
+        $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE));
 
         $tpl_params['TN_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_thumb->getUrlType(), 'image_extension' => $image->getExtension()]);
         $tpl_params['FILE_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_large->getUrlType(), 'image_extension' => $image->getExtension()]);

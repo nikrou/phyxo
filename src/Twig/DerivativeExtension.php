@@ -95,7 +95,7 @@ class DerivativeExtension extends AbstractExtension
 
     public function derivativeFromImage(Image $image, DerivativeParams $params): ?DerivativeImage
     {
-        return new DerivativeImage($image, $params, $this->image_std_params);
+        return new DerivativeImage($image, $params);
     }
 
     public function mediaPath(DerivativeImage $derivative, bool $relative = false): string

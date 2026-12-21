@@ -329,7 +329,7 @@ class Notification
         $params = $image_std_params->getByType(ImageSizeType::THUMB);
 
         foreach ($date_detail['elements'] as $element) {
-            $derivative = new DerivativeImage($element, $params, $image_std_params);
+            $derivative = new DerivativeImage($element, $params);
             $tn_src = $this->router->generate('media', ['path' => $element->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $element->getExtension()]);
             $description .= '<a href="';
             $description .= $this->router->generate(

@@ -135,7 +135,7 @@ src/Entity/Upgrade.php
 src/Repository/UpgradeRepository.php
 src/EventSubscriber/CoreInstalledSubscriber.php
 src/Phyxo/Extension/ExtensionCollection.php
-src/Phyxo/Functions/Ws/Extension.php
+src/Phyxo/Functions/Ws
 src/Phyxo/Plugin/DummyPluginMaintain.php
 src/Phyxo/Plugin/PluginMaintain.php
 src/Phyxo/Theme/DummyThemeMaintain.php
@@ -144,3 +144,5 @@ src/Phyxo/Update
 themes/treflez/Config.php
 vendor/brick
 vendor/ramsey
+src/Phyxo/Ws
+src/Controller/WsController.php

@@ -22,8 +22,6 @@ return RectorConfig::configure()
         __DIR__ . '/tests',
     ])
 
-    ->withSkipPath(__DIR__ . '/src/Phyxo/Functions/Ws/')
-
     ->withImportNames()
 
     ->withAttributesSets(behat: true)

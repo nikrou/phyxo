@@ -164,7 +164,7 @@ class ImageStandardParams
         $ret = [];
         // build enabled types
         foreach ($this->getDefinedTypeMap() as $type => $params) {
-            $derivative = new DerivativeImage($image, $params, $this);
+            $derivative = new DerivativeImage($image, $params);
             $ret[$type] = $derivative;
         }
 
@@ -201,12 +201,12 @@ class ImageStandardParams
     {
         $defined = $this->getDefinedTypeMap();
         if (isset($defined[$type])) {
-            return new DerivativeImage($image, $defined[$type], $this);
+            return new DerivativeImage($image, $defined[$type]);
         }
 
         $undefined = $this->getUndefinedTypeMap();
         if (isset($undefined[$type])) {
-            return new DerivativeImage($image, $defined[$undefined[$type]], $this);
+            return new DerivativeImage($image, $defined[$undefined[$type]]);
         }
 
         return null;

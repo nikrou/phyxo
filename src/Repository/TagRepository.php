@@ -41,20 +41,6 @@ class TagRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return Tag[]
-     */
-    public function searchAll(string $q = '')
-    {
-        $qb = $this->createQueryBuilder('t');
-        if ($q !== '' && $q !== '0') {
-            $qb->where($qb->expr()->like("lower('t.name')", ':q'));
-            $qb->setParameter('q', '%' . strtolower($q) . '%');
-        }
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
      * @param string[] $names
      * @param string[] $url_names
      *

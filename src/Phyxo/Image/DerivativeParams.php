@@ -68,14 +68,6 @@ class DerivativeParams
     }
 
     /**
-     * @param array{0:int, 1:int} $in_size
-     */
-    public function isIdentity(array $in_size): bool
-    {
-        return $in_size[0] <= $this->sizing->getIdealSize()[0] && $in_size[1] <= $this->sizing->getIdealSize()[1];
-    }
-
-    /**
      * @param array{0:int, 1:int} $out_size
      */
     public function willWatermark(array $out_size, ImageStandardParams $image_std_params): bool

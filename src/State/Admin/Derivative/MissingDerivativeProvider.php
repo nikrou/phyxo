@@ -73,7 +73,7 @@ final readonly class MissingDerivativeProvider implements ProviderInterface
         $missing = [];
         foreach ($this->imageRepository->findBy(['id' => $ids], ['id' => 'ASC']) as $image) {
             foreach ($types as $type) {
-                $derivative = new DerivativeImage($image, $definedTypes[$type], $this->imageStandardParams);
+                $derivative = new DerivativeImage($image, $definedTypes[$type]);
                 $basename = $derivative->getPathBasename();
                 $cached = sprintf('%s/%s-%s.%s', $this->mediaCacheDir, $basename, $derivative->getUrlType(), $derivative->getExtension());
                 if (is_file($cached)) {

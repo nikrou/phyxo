@@ -64,24 +64,6 @@ class TagMapper
     }
 
     /**
-     * Returns all tags even associated to no image.
-     * The list can be filtered by $q.
-     *
-     * @return Tag[]
-     */
-    public function getAllTags(string $q = ''): array
-    {
-        $tags = [];
-        foreach ($this->getRepository()->searchAll($q) as $tag) {
-            $tags[] = $tag;
-        }
-
-        usort($tags, $this->alphaCompare(...));
-
-        return $tags;
-    }
-
-    /**
      * @return array<array<string, mixed>>
      */
     public function getPendingTags(): array
@@ -90,7 +72,7 @@ class TagMapper
         $params = $this->image_std_params->getByType(ImageSizeType::THUMB);
         foreach ($this->imageTagRepository->getPendingTags() as $image_tag) {
             $image = $image_tag->getImage();
-            $derivative = new DerivativeImage($image, $params, $this->image_std_params);
+            $derivative = new DerivativeImage($image, $params);
             $tags[] = array_merge(
                 $image_tag->getTag()->toArray(),
                 [

@@ -419,8 +419,8 @@ class AdminBatchManagerController extends AbstractController
                     $title .= ' (' . $image->getFile() . ')';
                 }
 
-                $derivative_thumb = new DerivativeImage($image, $thumb_params, $image_std_params);
-                $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
+                $derivative_thumb = new DerivativeImage($image, $thumb_params);
+                $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE));
 
                 $tpl_params['thumbnails'][] = array_merge(
                     $image->toArray(),
@@ -1209,8 +1209,8 @@ class AdminBatchManagerController extends AbstractController
                     $legend .= ' (' . $image->getFile() . ')';
                 }
 
-                $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB), $image_std_params);
-                $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE), $image_std_params);
+                $derivative_thumb = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::THUMB));
+                $derivative_large = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::LARGE));
 
                 $tpl_params['elements'][] = array_merge(
                     $image->toArray(),

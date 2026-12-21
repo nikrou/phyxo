@@ -179,22 +179,6 @@ class ImageTagRepository extends ServiceEntityRepository
 
     /**
      * @param int[] $tag_ids
-     * @param int[] $image_ids
-     *
-     * @return ImageTag[]
-     */
-    public function findImageTags(array $tag_ids, array $image_ids)
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->where($qb->expr()->in('it.tag', $tag_ids));
-        $qb->andWhere($qb->expr()->in('it.image', $image_ids));
-        $qb->orderBy('it.image');
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @param int[] $tag_ids
      *
      * @return ImageTag[]
      */

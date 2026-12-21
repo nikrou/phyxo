@@ -3,16 +3,6 @@ parameters:
     - message: '#Empty array passed to foreach.#'
       path: src/Controller/Admin/AdminRatingController.php
 
-    # No more ws functions ?
-    - message: '#.*#'
-      path: src/Phyxo/Functions/Ws/*.php
-
-    - message: '#.*#'
-      path: src/Phyxo/Ws/Server.php
-
-    - message: '#.*#'
-      path: src/Phyxo/Ws/Error.php
-
     # Need refactoring
     - message: '#.*#'
       path: src/Phyxo/Theme/*.php
@@ -30,6 +20,3 @@ parameters:
     - message: '#Trait App\\Controller\\CommentControllerTrait is used zero times and is not analysed.#'
       path: src/Controller/CommentControllerTrait.php
 
-    # will be removed because of src/Phyxo/Function/Ws/*.php
-    - message: '#Method App\\Repository\\UserRepository::getList\(\) return type has no value type specified in iterable type array#'
-      path: src/Repository/UserRepository.php

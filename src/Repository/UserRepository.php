@@ -15,7 +15,6 @@ use App\Entity\User;
 use App\Enum\UserStatusType;
 use DateTime;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\ORM\AbstractQuery;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -52,16 +51,6 @@ class UserRepository extends ServiceEntityRepository
         $qb->setParameter('status', $status);
 
         return $qb->getQuery()->getOneOrNullResult();
-    }
-
-    public function getList(): array
-    {
-        $qb = $this->createQueryBuilder('u');
-        $qb->select('u', 'ui', 'g');
-        $qb->leftJoin('u.userInfos', 'ui');
-        $qb->leftJoin('u.groups', 'g');
-
-        return $qb->getQuery()->getResult(AbstractQuery::HYDRATE_ARRAY);
     }
 
     public function isEmailExistsExceptUser(string $mail_address, int $user_id): bool
@@ -117,23 +106,6 @@ class UserRepository extends ServiceEntityRepository
         $qb->setParameter('id', $user_id);
 
         $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @param int[] $album_ids
-     *
-     * @return User[]
-     */
-    public function findWithAlbumsAccess(array $album_ids = [])
-    {
-        $qb = $this->createQueryBuilder('u');
-        $qb->leftJoin('u.user_access', 'ua');
-
-        if ($album_ids !== []) {
-            $qb->where($qb->expr()->in('ua.id', $album_ids));
-        }
-
-        return $qb->getQuery()->getResult();
     }
 
     /**

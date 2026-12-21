@@ -362,12 +362,6 @@ $conf['rss_feed_author'] = 'Phyxo notifier';
 // | Set admin layout                                                      |
 // +-----------------------------------------------------------------------+
 
-// Maximum number of images to be returned foreach call to the web service
-$conf['ws_max_images_per_page'] = 500;
-
-// Maximum number of users to be returned foreach call to the web service
-$conf['ws_max_users_per_page'] = 1000;
-
 // +-----------------------------------------------------------------------+
 // | Filter                                                                |
 // +-----------------------------------------------------------------------+
@@ -397,7 +391,6 @@ $conf['filter_pages'] = [
     'notification' => ['used' => false],
     'nbm' => ['used' => false],
     'profile' => ['used' => false],
-    'ws' => ['used' => false],
     'identification' => ['cancel' => true],
     'install' => ['cancel' => true],
     'password' => ['cancel' => true],
@@ -418,8 +411,7 @@ $conf['pem_languages_category'] = 1;
 $conf['pem_plugins_category'] = 2;
 $conf['pem_themes_category'] = 3;
 
-// based on the EXIF "orientation" tag, should we rotate photos added in the
-// upload form or through pwg.images.addSimple web API method?
+// based on the EXIF "orientation" tag, should we rotate uploaded photos?
 $conf['upload_form_automatic_rotation'] = true;
 
 // 0-'auto', 1-'derivative' 2-'script'

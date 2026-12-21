@@ -33,7 +33,7 @@ class GalleryLockSubscriber implements EventSubscriberInterface
     private const array ROUTES_STILL_OPEN = ['login', 'logout', 'forgot_password', 'reset_password', 'theme_asset', 'plugin_asset'];
 
     /** These answer data or files, not pages of the theme. */
-    private const string NOT_A_PAGE = '`^/(api|ws|media|download|feed)(/|$)`';
+    private const string NOT_A_PAGE = '`^/(api|media|download|feed)(/|$)`';
 
     /**
      * @param array<string, string> $publicTemplates

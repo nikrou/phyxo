@@ -250,7 +250,7 @@ class AdminRatingController extends AbstractController
         if ($image_ids !== []) {
             $d_params = $image_std_params->getByType(ImageSizeType::SQUARE);
             foreach ($imageMapper->getRepository()->findBy(['id' => array_keys($image_ids)]) as $image) {
-                $derivative = new DerivativeImage($image, $d_params, $image_std_params);
+                $derivative = new DerivativeImage($image, $d_params);
                 $image_urls[$image->getId()] = [
                     'tn' => $this->generateUrl('admin_media', [
                         'path' => $image->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $image->getExtension(),

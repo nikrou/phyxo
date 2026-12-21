@@ -407,7 +407,7 @@ class AdminHistoryController extends AbstractController
 
             if ($image_info !== null && ($thumbnail_display === 'display_thumbnail_classic' || $thumbnail_display === 'display_thumbnail_hoverbox')) {
                 $params = $image_std_params->getByType(ImageSizeType::THUMB);
-                $derivative = new DerivativeImage($image_info, $params, $image_std_params);
+                $derivative = new DerivativeImage($image_info, $params);
                 $thumb_url = $this->generateUrl(
                     'admin_media',
                     [

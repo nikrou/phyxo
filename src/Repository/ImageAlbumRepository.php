@@ -113,28 +113,6 @@ class ImageAlbumRepository extends ServiceEntityRepository
         return $results;
     }
 
-    public function isImageAssociatedToAlbum(int $image_id, int $album_id): bool
-    {
-        $qb = $this->createQueryBuilder('ia');
-        $qb->select('COUNT(1)');
-        $qb->where('ia.image = :image_id');
-        $qb->setParameter('image_id', $image_id);
-        $qb->andWhere('ia.album = :album_id');
-        $qb->setParameter('album_id', $album_id);
-
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
-    }
-
-    public function maxRankForAlbum(int $album_id): int
-    {
-        $qb = $this->createQueryBuilder('ia');
-        $qb->select('MAX(ia.rank)');
-        $qb->where('ia.album = :album_id');
-        $qb->setParameter('album_id', $album_id);
-
-        return (int) $qb->getQuery()->getSingleScalarResult();
-    }
-
     /**
      * @param int[] $ids
      *
@@ -154,34 +132,6 @@ class ImageAlbumRepository extends ServiceEntityRepository
         }
 
         return $results;
-    }
-
-    public function updateRankForAlbum(int $rank, int $album_id): void
-    {
-        $qb = $this->createQueryBuilder('ia');
-        $qb->update();
-        $qb->set('ia.rank', 'ia.rank + 1');
-        $qb->where('ia.album = :album_id');
-        $qb->setParameter('album_id', $album_id);
-        $qb->andWhere($qb->expr()->isNotNull('ia.rank'));
-        $qb->andWhere('ia.rank >= :rank');
-        $qb->setParameter('rank', $rank);
-
-        $qb->getQuery()->getResult();
-    }
-
-    public function updateRankForImage(int $rank, int $image_id, int $album_id): void
-    {
-        $qb = $this->createQueryBuilder('ia');
-        $qb->update();
-        $qb->set('ia.rank', ':rank');
-        $qb->setParameter('rank', $rank);
-        $qb->where('ia.album = :album_id');
-        $qb->setParameter('album_id', $album_id);
-        $qb->andWhere('ia.image = :image');
-        $qb->setParameter('image', $image_id);
-
-        $qb->getQuery()->getResult();
     }
 
     /**

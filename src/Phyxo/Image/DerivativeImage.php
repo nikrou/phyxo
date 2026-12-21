@@ -21,7 +21,7 @@ use App\Enum\ImageSizeType;
  */
 class DerivativeImage
 {
-    public function __construct(private readonly Image $image, private ?DerivativeParams $params, private readonly ImageStandardParams $image_std_params)
+    public function __construct(private readonly Image $image, private ?DerivativeParams $params)
     {
     }
 
@@ -94,71 +94,6 @@ class DerivativeImage
         }
 
         return $size[0] . ' x ' . $size[1];
-    }
-
-    /**
-     * Generates the url of a thumbnail.
-     *
-     * @return array{path: string, derivative: string, sizes: string, image_extension: string}
-     */
-    public function relativeThumbInfos(): array
-    {
-        return $this->buildInfos();
-    }
-
-    /**
-     * @return array{path: string, derivative: string, sizes: string, image_extension: string}
-     */
-    private function buildInfos(): array
-    {
-        if ($this->getSize() !== [] && $this->params->isIdentity($this->getSize())) {
-            // the source image is smaller than what we should do - we do not upsample
-            if (!$this->params->willWatermark($this->getSize(), $this->image_std_params) && !$this->image->getRotation()) {
-                // no watermark, no rotation required -> we will use the source image
-                return [
-                    'path' => $this->getPathBasename(),
-                    'derivative' => substr((string) $this->params->type->value, 0, 2),
-                    'sizes' => '',
-                    'image_extension' => $this->getExtension(),
-                ];
-            }
-
-            $defined_types = array_values($this->image_std_params->getDefinedTypeMap());
-            $counter = count($defined_types);
-            for ($i = 0; $i < $counter; $i++) {
-                if ($defined_types[$i]->type === $this->params->type) {
-                    for ($i--; $i >= 0; $i--) {
-                        $smaller = $this->image_std_params->getByType($defined_types[$i]->type);
-                        if ($smaller->getSizing()->getMaxCrop() === $this->params->getSizing()->getMaxCrop() && $smaller->isIdentity($this->getSize())) {
-                            $this->params = $smaller;
-
-                            return [
-                                'path' => $this->getPathBasename(),
-                                'derivative' => substr($this->params->type->value, 0, 2),
-                                'sizes' => '',
-                                'image_extension' => $this->getExtension(),
-                            ];
-                        }
-                    }
-
-                    break;
-                }
-            }
-        }
-
-        $tokens = [];
-        $tokens[] = substr((string) $this->params->type->value, 0, 2);
-
-        if ($this->params->type === ImageSizeType::CUSTOM) {
-            $this->params->addUrlTokens($tokens);
-        }
-
-        return [
-            'path' => $this->getPathBasename(),
-            'derivative' => substr((string) $this->params->type->value, 0, 2),
-            'sizes' => '',
-            'image_extension' => $this->getExtension(),
-        ];
     }
 
     public function sameAsSource(): bool
