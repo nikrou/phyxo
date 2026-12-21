@@ -69,7 +69,7 @@ final readonly class AdminPluginProcessor implements ProcessorInterface
     private function perform(string $action, string $id): void
     {
         $error = $this->plugins->performAction($action, $id);
-        if ($error !== '') {
+        if ($error !== null) {
             throw Violation::of('state', $error);
         }
     }

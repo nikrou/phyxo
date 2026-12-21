@@ -70,7 +70,7 @@ class Plugins extends Extensions
         $this->plugins_root_path = $plugins_root_path;
     }
 
-    public function performAction(string $action, string $plugin_id): string
+    public function performAction(string $action, string $plugin_id): ?string
     {
         if (!$this->db_plugins_retrieved) {
             $this->getDbPlugins();
@@ -81,7 +81,7 @@ class Plugins extends Extensions
         }
 
         $crt_db_plugin = $this->db_plugins[$plugin_id] ?? null;
-        $error = '';
+        $error = null;
 
         try {
             switch ($action) {
@@ -105,7 +105,7 @@ class Plugins extends Extensions
                         break;
                     }
 
-                    if ($error === '' && isset($this->db_plugins[$plugin_id])) {
+                    if ($error === null && isset($this->db_plugins[$plugin_id])) {
                         $this->pluginRepository->updateState($plugin_id, ExtensionStateType::ACTIVE);
                         $this->db_plugins[$plugin_id]->setState(ExtensionStateType::ACTIVE);
                     }
@@ -136,7 +136,7 @@ class Plugins extends Extensions
 
                 case 'restore':
                     $error = $this->performAction('uninstall', $plugin_id);
-                    if ($error === '') {
+                    if ($error === null) {
                         $error = $this->performAction('activate', $plugin_id);
                     }
                     break;
@@ -146,7 +146,7 @@ class Plugins extends Extensions
                         $error = $this->performAction('uninstall', $plugin_id);
                     }
 
-                    if ($error === '' && isset($this->fs_plugins[$plugin_id])) {
+                    if ($error === null && isset($this->fs_plugins[$plugin_id])) {
                         new Filesystem()->remove($this->plugins_root_path . '/' . $plugin_id);
                         unset($this->fs_plugins[$plugin_id]);
                     }

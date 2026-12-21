@@ -138,7 +138,7 @@ class AdminThemesController extends AbstractController
 
         $error = $themeManager->performAction($action, $theme);
 
-        if ($error === '') {
+        if ($error === null) {
             $this->addFlash('success', $translator->trans(self::ACTION_MESSAGES[$action], ['theme' => $name], 'admin'));
         } else {
             $this->addFlash('error', $translator->trans($error, [], 'admin'));

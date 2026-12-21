@@ -116,7 +116,7 @@ class AdminPluginsController extends AbstractController
     {
         if ($this->checkActionRequest($request, $userMapper, $translator)) {
             $error = $plugins->performAction($action, $plugin);
-            if ($error === '') {
+            if ($error === null) {
                 $this->addFlash('success', $translator->trans(self::ACTION_MESSAGES[$action], ['plugin' => $plugin], 'admin'));
             } else {
                 $this->addFlash('error', $error);

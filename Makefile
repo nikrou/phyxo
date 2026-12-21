@@ -213,10 +213,12 @@ phpstan: ## static analysis with each supported PHP version
 		php$$version ./bin/phpstan analyse --no-progress || exit 1;	\
 	done
 
-lint: ## check code style (php-cs-fixer), Rector, Twig templates and admin TypeScript types, without changing anything
+lint: ## check code style (php-cs-fixer), Rector, Twig templates, translation catalogs and admin TypeScript types, without changing anything
 	@$(COMPOSER) php-cs-fixer -- --dry-run --diff
 	@$(COMPOSER) rector -- --dry-run
 	@./bin/console lint:twig themes/treflez/template/ admin/theme/template/
+# Without --locale, lint:translations reads framework.enabled_locales, which Phyxo leaves empty (languages are installed as extensions): it would check nothing.
+	@./bin/console lint:translations --locale=en_GB --locale=fr_FR
 	@cd admin/theme && npm run --silent typecheck
 
 # Read before the checks run: a commit made or a file changed while they run is not marked as checked.

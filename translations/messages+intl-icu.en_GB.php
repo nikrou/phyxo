@@ -200,7 +200,6 @@ return [
     'large' => 'L - large',
     'xlarge' => 'XL - extra large',
     'xxlarge' => 'XXL - huge',
-    'Original' => 'Original',
     'Update your rating' => 'Update your rating',
     'available for administrators only' => 'available for administrators only',
     'Add this photo to your favorites' => 'Add this photo to your favorites',

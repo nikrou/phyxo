@@ -98,7 +98,7 @@ class ThemesTest extends TestCase
         $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
         $themes->setRootPath($this->mirrorToWorkspace());
 
-        $this->assertSame('', $themes->performAction('deactivate', 'theme1'));
+        $this->assertNull($themes->performAction('deactivate', 'theme1'));
         $userMapper->setDefaultTheme('theme3')->shouldHaveBeenCalledOnce();
         $themeRepository->deleteById('theme1')->shouldHaveBeenCalledOnce();
     }
@@ -113,7 +113,7 @@ class ThemesTest extends TestCase
         $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
         $themes->setRootPath($this->mirrorToWorkspace());
 
-        $this->assertSame('', $themes->performAction('deactivate', 'theme3'));
+        $this->assertNull($themes->performAction('deactivate', 'theme3'));
         $userMapper->setDefaultTheme(Argument::any())->shouldNotHaveBeenCalled();
         $themeRepository->deleteById('theme3')->shouldHaveBeenCalledOnce();
     }
@@ -127,7 +127,7 @@ class ThemesTest extends TestCase
         $themes = new Themes($themeRepository->reveal(), $userMapper->reveal());
         $themes->setRootPath($this->mirrorToWorkspace());
 
-        $this->assertNotSame('', $themes->performAction('deactivate', 'theme1'));
+        $this->assertNotNull($themes->performAction('deactivate', 'theme1'));
         $themeRepository->deleteById(Argument::any())->shouldNotHaveBeenCalled();
     }
 
@@ -175,7 +175,7 @@ class ThemesTest extends TestCase
         $themes = new Themes($themeRepository->reveal(), $this->prophesize(UserMapper::class)->reveal());
         $themes->setRootPath($workspace);
 
-        $this->assertSame('', $themes->performAction('delete', 'theme3'));
+        $this->assertNull($themes->performAction('delete', 'theme3'));
         $this->assertDirectoryDoesNotExist($workspace . '/theme3');
         $this->assertDirectoryExists($workspace . '/theme1');
     }

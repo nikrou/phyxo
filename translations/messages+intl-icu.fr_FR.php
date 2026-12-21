@@ -93,7 +93,6 @@ return [
     'large' => 'L - grand',
     'xlarge' => 'XL - très grand',
     'xxlarge' => 'XXL - énorme',
-    'Original' => 'Original',
     'Update your rating' => 'Mettre à jour votre note',
     'available for administrators only' => 'seulement pour les administrateurs',
     'search' => 'recherche',

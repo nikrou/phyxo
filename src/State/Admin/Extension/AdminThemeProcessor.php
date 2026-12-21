@@ -75,7 +75,7 @@ final readonly class AdminThemeProcessor implements ProcessorInterface
     private function perform(string $action, string $id, string $property): void
     {
         $error = $this->themeManager->performAction($action, $id);
-        if ($error !== '') {
+        if ($error !== null) {
             throw Violation::of($property, $error);
         }
     }

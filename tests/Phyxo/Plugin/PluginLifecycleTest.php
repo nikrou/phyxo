@@ -69,7 +69,7 @@ class PluginLifecycleTest extends TestCase
     {
         $plugins = $this->createPlugins([]);
 
-        $this->assertSame('', $plugins->performAction('activate', 'Plugin1'));
+        $this->assertNull($plugins->performAction('activate', 'Plugin1'));
 
         $this->assertSame(['install'], $this->plugin->calls);
         $this->pluginRepository->addPlugin(Argument::that(static fn (Plugin $plugin): bool => $plugin->getId() === 'Plugin1'))->shouldHaveBeenCalledOnce();
@@ -91,7 +91,7 @@ class PluginLifecycleTest extends TestCase
     {
         $plugins = $this->createPlugins([$this->dbPlugin('Plugin1', ExtensionStateType::ACTIVE)]);
 
-        $this->assertSame('', $plugins->performAction('deactivate', 'Plugin1'));
+        $this->assertNull($plugins->performAction('deactivate', 'Plugin1'));
 
         $this->assertSame([], $this->plugin->calls);
         $this->pluginRepository->updateState('Plugin1', ExtensionStateType::INACTIVE)->shouldHaveBeenCalledOnce();
@@ -102,7 +102,7 @@ class PluginLifecycleTest extends TestCase
     {
         $plugins = $this->createPlugins([$this->dbPlugin('Plugin1', ExtensionStateType::ACTIVE)]);
 
-        $this->assertSame('', $plugins->performAction('uninstall', 'Plugin1'));
+        $this->assertNull($plugins->performAction('uninstall', 'Plugin1'));
 
         $this->assertSame(['uninstall'], $this->plugin->calls);
         $this->pluginRepository->updateState('Plugin1', ExtensionStateType::INACTIVE)->shouldHaveBeenCalledOnce();
@@ -115,7 +115,7 @@ class PluginLifecycleTest extends TestCase
     {
         $plugins = $this->createPlugins([$this->dbPlugin('Plugin1', ExtensionStateType::INACTIVE)]);
 
-        $this->assertSame('', $plugins->performAction('delete', 'Plugin1'));
+        $this->assertNull($plugins->performAction('delete', 'Plugin1'));
 
         $this->assertSame(['uninstall'], $this->plugin->calls);
         $this->pluginRepository->deleteById('Plugin1')->shouldHaveBeenCalledOnce();
@@ -126,7 +126,7 @@ class PluginLifecycleTest extends TestCase
     {
         $plugins = $this->createPlugins([]);
 
-        $this->assertSame('', $plugins->performAction('activate', 'Plugin2'));
+        $this->assertNull($plugins->performAction('activate', 'Plugin2'));
 
         $this->assertSame([], $this->plugin->calls);
         $this->pluginRepository->addPlugin(Argument::that(static fn (Plugin $plugin): bool => $plugin->getId() === 'Plugin2'))->shouldHaveBeenCalledOnce();
@@ -135,7 +135,7 @@ class PluginLifecycleTest extends TestCase
 
     public function testAnUnknownActionIsAnError(): void
     {
-        $this->assertNotSame('', $this->createPlugins([])->performAction('explode', 'Plugin1'));
+        $this->assertNotNull($this->createPlugins([])->performAction('explode', 'Plugin1'));
     }
 
     /**

@@ -45,7 +45,7 @@ class Themes extends Extensions
     /**
      * Perform requested actions.
      */
-    public function performAction($action, string $theme_id): string
+    public function performAction($action, string $theme_id): ?string
     {
         if (!$this->db_themes_retrieved) {
             $this->getDbThemes();
@@ -59,7 +59,7 @@ class Themes extends Extensions
             $crt_db_theme = $this->db_themes[$theme_id];
         }
 
-        $error = '';
+        $error = null;
 
         switch ($action) {
             case 'activate':

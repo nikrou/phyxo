@@ -42,9 +42,9 @@ class ThemeManager
     }
 
     /**
-     * Returns the error, empty on success.
+     * Returns the error, null on success.
      */
-    public function performAction(string $action, string $themeId): string
+    public function performAction(string $action, string $themeId): ?string
     {
         return match ($action) {
             'set_default' => $this->setDefault($themeId),
@@ -55,7 +55,7 @@ class ThemeManager
         };
     }
 
-    private function setDefault(string $themeId): string
+    private function setDefault(string $themeId): ?string
     {
         if (!isset($this->themes->getDbThemes()[$themeId])) {
             return 'The theme must be activated first.';
@@ -74,13 +74,13 @@ class ThemeManager
             $this->entityManager->refresh($guest->getUserInfos());
         }
 
-        return '';
+        return null;
     }
 
-    private function activate(string $themeId): string
+    private function activate(string $themeId): ?string
     {
         $error = $this->themes->performAction('activate', $themeId);
-        if ($error !== '' || !is_dir($originDir = $this->themesDir . '/' . $themeId . '/build')) {
+        if ($error !== null || !is_dir($originDir = $this->themesDir . '/' . $themeId . '/build')) {
             return $error;
         }
 
@@ -92,13 +92,13 @@ class ThemeManager
             return 'Cannot copy web theme assets: ' . $exception->getMessage();
         }
 
-        return '';
+        return null;
     }
 
-    private function delete(string $themeId): string
+    private function delete(string $themeId): ?string
     {
         $error = $this->themes->performAction('delete', $themeId);
-        if ($error === '') {
+        if ($error === null) {
             ExtensionSettingsManager::deleteFromConf($this->conf, ExtensionType::THEME, $themeId);
         }
 
