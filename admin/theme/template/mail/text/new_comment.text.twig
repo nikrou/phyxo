@@ -12,7 +12,7 @@
 	{{'Email: {email}'|trans({'email': comment.email})}}
 	{{'Comment'|trans}}
 	{{comment.content}}
-	{% if comment_url %}
+	{% if comment_url is defined %}
 	    {{'Manage this user comment'|trans}}: {{comment_url}}
 	{% endif %}
 	{% if comment_action == 'moderate' %}

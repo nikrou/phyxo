@@ -42,14 +42,10 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
 
     public function onCommentAction(CommentEvent $event): void
     {
-        $params = [];
         $from = [];
         $webmaster = $this->userMapper->getWebmaster();
 
         $comment = $event->getComment();
-        if (!empty($comment['id'])) {
-            $params['comment_url'] = $this->router->generate('comment_edit', ['comment_id' => $comment['id']], UrlGeneratorInterface::ABSOLUTE_URL);
-        }
 
         if ($event->getAction() === 'delete') {
             $subject = $this->translator->trans('number_of_comments_deleted', ['count' => is_countable($comment['ids']) ? count($comment['ids']) : 0], 'admin');
@@ -69,6 +65,10 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
             'comment_action' => $event->getAction(),
             'GALLERY_URL' => $this->router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL),
         ];
+
+        if (!empty($comment['id'])) {
+            $params['comment_url'] = $this->router->generate('comment_edit', ['comment_id' => $comment['id']], UrlGeneratorInterface::ABSOLUTE_URL);
+        }
 
         if (!empty($this->conf['mail_sender_email'])) {
             $from['email'] = $this->conf['mail_sender_email'];

@@ -50,7 +50,7 @@ class GroupNotificationSubscriber implements EventSubscriberInterface
             'CONTACT_MAIL' => $webmaster->getMailAddress(),
             'GALLERY_URL' => $this->router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL),
             'CAT_NAME' => $event->getAlbum()['name'],
-            'LINK' => $this->router->generate('album', ['category_id' => $event->getAlbum()['id']], UrlGeneratorInterface::ABSOLUTE_URL),
+            'LINK' => $this->router->generate('album', ['album_id' => $event->getAlbum()['id']], UrlGeneratorInterface::ABSOLUTE_URL),
             'CPL_CONTENT' => $event->getMailContent() ?: '',
             'IMG_URL' => $event->getImageUrl(),
             'MAIL_TITLE' => $subject,
@@ -68,7 +68,7 @@ class GroupNotificationSubscriber implements EventSubscriberInterface
         foreach ($languages as $users) {
             // @switch to language in template (@see switch_lang_to and switch_lang_back from Mail class)
             foreach ($users as $user) {
-                $message->addBcc($user->getMailAddress(), $user->getUsername());
+                $message->addBcc(new Address($user->getMailAddress(), $user->getUsername()));
             }
         }
 

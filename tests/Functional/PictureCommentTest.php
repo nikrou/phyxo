@@ -16,12 +16,15 @@ use App\Entity\Image;
 use App\Entity\Language;
 use App\Entity\Theme;
 use App\Entity\User;
+use App\Enum\ConfEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Repository\CommentRepository;
 use App\Tests\Factory\UserFactory;
+use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Email;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -77,6 +80,56 @@ class PictureCommentTest extends WebTestCase
         $this->assertCount(1, $this->getCommentRepository()->findBy(['image' => $this->image->getId()]));
     }
 
+    public function testWebmasterIsNotifiedOfAValidComment(): void
+    {
+        $this->createWebmaster();
+        $this->setConf('email_admin_on_comment', true);
+
+        $this->postComment('Nice beach');
+
+        $this->assertResponseRedirects($this->getPictureUrl());
+        $this->assertEmailCount(1);
+
+        $comment = $this->getCommentRepository()->findOneBy(['image' => $this->image->getId()]);
+        $this->assertNotNull($comment);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertEmailAddressContains($email, 'to', 'admin@example.com');
+        $this->assertEmailSubjectContains($email, 'Comment by john');
+        $this->assertEmailTextBodyContains($email, 'Author: john');
+        $this->assertEmailTextBodyContains($email, 'Nice beach');
+        $this->assertEmailTextBodyContains($email, sprintf('http://localhost/comments/0/edit/%d', $comment->getId()));
+        $this->assertEmailHtmlBodyContains($email, sprintf('http://localhost/comments/0/edit/%d', $comment->getId()));
+        $this->assertEmailTextBodyNotContains($email, 'This comment requires validation');
+    }
+
+    public function testWebmasterIsAskedToValidateAComment(): void
+    {
+        $this->createWebmaster();
+        $this->setConf('comments_validation', true);
+        $this->setConf('email_admin_on_comment_validation', true);
+
+        $this->postComment('Nice beach');
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertEmailAddressContains($email, 'to', 'admin@example.com');
+        $this->assertEmailTextBodyContains($email, 'Nice beach');
+        $this->assertEmailTextBodyContains($email, 'This comment requires validation');
+    }
+
+    public function testWebmasterIsNotNotifiedWhenNotificationIsOff(): void
+    {
+        $this->createWebmaster();
+        $this->setConf('email_admin_on_comment', false);
+
+        $this->postComment('Nice beach');
+
+        $this->assertResponseRedirects($this->getPictureUrl());
+        $this->assertEmailCount(0);
+    }
+
     private function postComment(string $content): void
     {
         $crawler = $this->client->request('GET', $this->getPictureUrl());
@@ -85,6 +138,24 @@ class PictureCommentTest extends WebTestCase
         $form = $crawler->filter('form[name="image_comment"]')->form();
         $form['image_comment[content]'] = $content;
         $this->client->submit($form);
+    }
+
+    /**
+     * In database: each request of the client boots a new kernel.
+     */
+    private function setConf(string $param, bool $value): void
+    {
+        /** @var Conf $conf */
+        $conf = static::getContainer()->get(Conf::class);
+        $conf->addOrUpdateParam($param, $value, ConfEnum::BOOLEAN);
+    }
+
+    private function createWebmaster(): void
+    {
+        UserFactory::new(['username' => 'admin', 'mail_address' => 'admin@example.com'])
+            ->withUserInfos(['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7, 'status' => UserStatusType::WEBMASTER])
+            ->afterInstantiate(static fn (User $user) => $user->addRole('ROLE_WEBMASTER'))
+            ->create();
     }
 
     private function getPictureUrl(): string
