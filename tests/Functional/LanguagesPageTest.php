@@ -92,20 +92,20 @@ class LanguagesPageTest extends WebTestCase
 
     public function testAMissingLanguageIsShownAndDeactivated(): void
     {
-        $this->getEntityManager()->persist(new Language()->setId('de_DE')->setName('Deutsch [DE]'));
+        $this->getEntityManager()->persist(new Language()->setId('xx_XX')->setName('Missing language'));
         $this->getEntityManager()->flush();
-        $this->findUserInfos('admin')->setLanguage('de_DE');
+        $this->findUserInfos('admin')->setLanguage('xx_XX');
         $this->getEntityManager()->flush();
 
         $crawler = $this->client->request('GET', '/admin/languages');
         $this->assertResponseIsSuccessful();
-        $this->assertSelectorTextContains('#language-de_DE', 'Deutsch [DE]');
-        $this->assertSelectorTextContains('#language-de_DE', 'files of this language are missing');
-        $this->assertSame('de_DE', $this->findUserInfos('admin')->getLanguage(), 'Displaying the page changes nothing.');
+        $this->assertSelectorTextContains('#language-xx_XX', 'Missing language');
+        $this->assertSelectorTextContains('#language-xx_XX', 'files of this language are missing');
+        $this->assertSame('xx_XX', $this->findUserInfos('admin')->getLanguage(), 'Displaying the page changes nothing.');
 
-        $this->client->submit($crawler->filter('#language-de_DE')->selectButton('Deactivate')->form());
+        $this->client->submit($crawler->filter('#language-xx_XX')->selectButton('Deactivate')->form());
 
-        $this->assertNull($this->findLanguage('de_DE'));
+        $this->assertNull($this->findLanguage('xx_XX'));
         $this->assertSame('en_GB', $this->findUserInfos('admin')->getLanguage());
     }
 

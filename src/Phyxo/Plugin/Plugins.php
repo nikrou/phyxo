@@ -12,6 +12,7 @@
 namespace Phyxo\Plugin;
 
 use App\DependencyInjection\Compiler\ExtensionPass;
+use App\Doctrine\Migrations\PluginMigrator;
 use App\Entity\Plugin;
 use App\Enum\ExtensionStateType;
 use App\Enum\ExtensionType;
@@ -55,6 +56,7 @@ class Plugins extends Extensions
         private readonly ?Conf $conf = null,
         #[Autowire('%plugins_dir%')]
         ?string $pluginsDir = null,
+        private readonly ?PluginMigrator $pluginMigrator = null,
     ) {
         $this->plugins_root_path = $pluginsDir;
     }
@@ -72,6 +74,11 @@ class Plugins extends Extensions
     public function setRootPath(string $plugins_root_path): void
     {
         $this->plugins_root_path = $plugins_root_path;
+    }
+
+    private function getPluginDir(string $plugin_id): string
+    {
+        return $this->plugins_root_path . '/' . $plugin_id;
     }
 
     public function performAction(string $action, string $plugin_id): ?string
@@ -94,6 +101,7 @@ class Plugins extends Extensions
                         break;
                     }
 
+                    $this->pluginMigrator?->migrate($plugin_id, $this->getPluginDir($plugin_id));
                     $this->getPluginService($plugin_id)?->install();
                     $plugin = new Plugin();
                     $plugin->setId($plugin_id);
@@ -107,6 +115,9 @@ class Plugins extends Extensions
                         $error = $this->performAction('install', $plugin_id);
                     } elseif ($crt_db_plugin->getState() === ExtensionStateType::ACTIVE) {
                         break;
+                    } else {
+                        // the files may have been replaced by hand since the last activation
+                        $this->pluginMigrator?->migrate($plugin_id, $this->getPluginDir($plugin_id));
                     }
 
                     if ($error === null && isset($this->db_plugins[$plugin_id])) {
@@ -131,6 +142,7 @@ class Plugins extends Extensions
 
                     $this->performAction('deactivate', $plugin_id);
                     $this->getPluginService($plugin_id)?->uninstall();
+                    $this->pluginMigrator?->revert($plugin_id, $this->getPluginDir($plugin_id));
                     $this->pluginRepository->deleteById($plugin_id);
                     unset($this->db_plugins[$plugin_id]);
                     if ($this->conf !== null) {
@@ -175,6 +187,7 @@ class Plugins extends Extensions
             return;
         }
 
+        $this->pluginMigrator?->migrate($plugin_id, $this->getPluginDir($plugin_id));
         $this->getPluginService($plugin_id)?->update($previous_version, $new_version);
         $this->pluginRepository->updateVersion($plugin_id, $new_version);
         $this->db_plugins[$plugin_id]->setVersion($new_version);

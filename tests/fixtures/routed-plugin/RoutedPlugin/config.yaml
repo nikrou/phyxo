@@ -1,0 +1,4 @@
+name: Routed plugin
+version: 0.1.0
+author: Nicolas
+description: A plugin with a class, controllers and migrations

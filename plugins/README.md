@@ -21,6 +21,8 @@ plugins/MyPlugin/
 │   └── MapController.php
 ├── Service/                 # optional: services of the plugin, injected in its classes
 │   └── MarkerFinder.php
+├── Migrations/              # optional: tables of the plugin
+│   └── Version20261222000000.php
 ├── public/                  # files served to browsers (scripts, stylesheets, images)
 ├── templates/               # Twig templates of the plugin, the Twig namespace @MyPlugin
 └── translations/
@@ -194,6 +196,23 @@ public function uninstall(): void
 ```
 
 An exception thrown by `install()` stops the installation; its message is displayed in the admin area.
+
+### Tables of the plugin
+
+A plugin creates its tables with Doctrine migrations: classes of `Plugins\<plugin id>\Migrations`, in `Migrations/`,
+extending `App\Doctrine\Migrations\AbstractPhyxoMigration`. `$this->table('my_plugin_places')` adds the table prefix of
+the installation: use it for the names of the tables, and for the names of their indexes. The migrations must work on
+MySQL, PostgreSQL and SQLite: build the SQL with `$this->platform`, as the migrations of `src/Migrations` do.
+
+- The migrations not applied yet are applied when the plugin is installed (before `install()`), activated, or updated
+  (before `update()`). After replacing the files of an active plugin by hand, deactivate the plugin and activate it
+  again.
+- `down()` is required: it is called when the plugin is uninstalled (after `uninstall()`), and removes the tables with
+  their data.
+- Never change a migration already released: add a new one.
+
+Read and write these tables with the DBAL connection (`Doctrine\DBAL\Connection`), in a class of `Service/`. The
+argument `string $prefix` of a constructor receives the table prefix. The entities of a plugin are not supported.
 
 ## Console commands
 

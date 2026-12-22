@@ -14,16 +14,10 @@ namespace App\Doctrine\Migrations;
 use App\Migrations\Version20261215000000;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
-use Doctrine\Migrations\Configuration\Configuration;
-use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
-use Doctrine\Migrations\Configuration\Migration\ExistingConfiguration;
 use Doctrine\Migrations\DependencyFactory;
-use Doctrine\Migrations\Metadata\Storage\TableMetadataStorageConfiguration;
 use Doctrine\Migrations\MigratorConfiguration;
-use Doctrine\Migrations\Version\DbalMigrationFactory;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\ExecutionResult;
-use Doctrine\Migrations\Version\MigrationFactory;
 use Doctrine\Migrations\Version\Version;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -89,19 +83,7 @@ class DatabaseMigrator
      */
     public function createDependencyFactory(): DependencyFactory
     {
-        $configuration = new Configuration();
-        $configuration->addMigrationsDirectory('App\Migrations', $this->rootProjectDir . '/src/Migrations');
-        $storage = new TableMetadataStorageConfiguration();
-        $storage->setTableName($this->prefix . 'migration_versions');
-        $configuration->setMetadataStorageConfiguration($storage);
-
-        $dependencyFactory = DependencyFactory::fromConnection(new ExistingConfiguration($configuration), new ExistingConnection($this->connection), $this->logger);
-        $dependencyFactory->setDefinition(
-            MigrationFactory::class,
-            fn (): MigrationFactory => new PrefixedMigrationFactory(new DbalMigrationFactory($this->connection, $this->logger), $this->prefix)
-        );
-
-        return $dependencyFactory;
+        return PrefixedDependencyFactory::create($this->connection, $this->prefix, $this->logger, 'App\Migrations', $this->rootProjectDir . '/src/Migrations', 'migration_versions');
     }
 
     private function isInstalled(): bool
