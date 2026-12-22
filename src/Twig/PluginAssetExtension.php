@@ -11,6 +11,7 @@
 
 namespace App\Twig;
 
+use App\Model\AssetModel;
 use App\Services\AssetsManager;
 use Override;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -34,21 +35,29 @@ class PluginAssetExtension extends AbstractExtension
 
     public function publicHeadContent(): string
     {
-        $links = [];
-        foreach ($this->assetsManager->getStylesheets() as $stylesheet) {
-            $links[] = sprintf('<link rel="stylesheet" href="%s">', $this->urlGenerator->generate('plugin_asset', ['id' => $stylesheet->getId(), 'path' => $stylesheet->getPath()]));
-        }
-
-        return implode('', $links);
+        return $this->stylesheetLinks($this->assetsManager->getStylesheetsForHead());
     }
 
     public function publicFooterContent(): string
     {
-        $scripts = [];
+        $scripts = [$this->stylesheetLinks($this->assetsManager->getStylesheetsAddedAfterHead())];
         foreach ($this->assetsManager->getScripts() as $script) {
             $scripts[] = sprintf('<script src="%s"></script>', $this->urlGenerator->generate('plugin_asset', ['id' => $script->getId(), 'path' => $script->getPath()]));
         }
 
         return implode('', $scripts);
+    }
+
+    /**
+     * @param AssetModel[] $stylesheets
+     */
+    private function stylesheetLinks(array $stylesheets): string
+    {
+        $links = [];
+        foreach ($stylesheets as $stylesheet) {
+            $links[] = sprintf('<link rel="stylesheet" href="%s">', $this->urlGenerator->generate('plugin_asset', ['id' => $stylesheet->getId(), 'path' => $stylesheet->getPath()]));
+        }
+
+        return implode('', $links);
     }
 }

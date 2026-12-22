@@ -3,6 +3,8 @@
 {% block content %}
   {{ include('_category_nav.html.twig') }}
     
+    {{ include('_template_zone_rows.html.twig', {contents: template_zone('thumbnails_before', {album: album|default(null), items: items|default([])})}) }}
+
     <div id="content" class="{% if album_view == 'list' %}content-list{% else %}content-grid{% endif %}">
 	{% if album_thumbnails is defined %} {# display sub-albums #}
 	    {{ include('_albums.html.twig') }}
@@ -18,4 +20,6 @@
 	    </div>
 	{% endif %}
   </div>
+
+    {{ include('_template_zone_rows.html.twig', {contents: template_zone('thumbnails_after', {album: album|default(null), items: items|default([])})}) }}
 {% endblock %}

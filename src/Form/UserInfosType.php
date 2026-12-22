@@ -24,11 +24,12 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\ResetType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints as Assert;
 
 class UserInfosType extends AbstractType
 {
@@ -51,10 +52,11 @@ class UserInfosType extends AbstractType
         $fields = $builder->create('fields');
         $fields->add(
             'nb_image_page',
-            TextType::class,
+            IntegerType::class,
             [
                 'label' => 'Number of photos per page',
-                'attr' => ['placeholder' => 'Number of photos per page'], 'required' => false,
+                'attr' => ['placeholder' => 'Number of photos per page', 'min' => 1],
+                'constraints' => [new Assert\NotBlank(), new Assert\Positive()],
             ]
         );
 
@@ -88,10 +90,11 @@ class UserInfosType extends AbstractType
 
         $fields->add(
             'recent_period',
-            TextType::class,
+            IntegerType::class,
             [
                 'label' => 'Recent period',
-                'attr' => ['placeholder' => 'Recent period'], 'required' => false,
+                'attr' => ['placeholder' => 'Recent period', 'min' => 0],
+                'constraints' => [new Assert\NotBlank(), new Assert\PositiveOrZero()],
             ]
         );
         $fields->add(

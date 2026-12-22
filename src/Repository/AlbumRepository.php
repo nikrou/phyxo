@@ -140,7 +140,7 @@ class AlbumRepository extends ServiceEntityRepository
      *
      * @param int[] $ids
      *
-     * @return int[]
+     * @return list<int>
      */
     public function getSubcatIds(array $ids): array
     {

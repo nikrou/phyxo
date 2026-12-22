@@ -71,6 +71,7 @@ class AlbumController extends AbstractController
             throw new AccessDeniedHttpException('Access denied to that album');
         }
 
+        $tpl_params['album'] = $album;
         $tpl_params['TITLE'] = $albumMapper->getBreadcrumb($album);
         $tpl_params['PAGE_TITLE'] = $translator->trans('Albums');
 

@@ -15,6 +15,7 @@ use App\Entity\Language;
 use App\Entity\Theme;
 use App\Entity\User;
 use App\Enum\UserStatusType;
+use App\EventSubscriber\ExtensionManagerSubscriber;
 use App\Tests\Factory\UserFactory;
 use App\Update\UpdateCheckCache;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,7 +29,8 @@ use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
 /**
- * Every page of the admin area that needs no parameter is displayed to a webmaster without error.
+ * Every page of the admin area that needs no parameter is displayed to a webmaster without error. The pages of the
+ * plugins are left out: they are not found while the plugin is inactive (PluginControllerTest).
  */
 class AdminPagesTest extends WebTestCase
 {
@@ -50,6 +52,10 @@ class AdminPagesTest extends WebTestCase
         $urls = [];
         foreach ($router->getRouteCollection()->all() as $name => $route) {
             if (!str_starts_with($route->getPath(), '/admin') || in_array($name, self::EXTERNAL_SITE_ROUTES, true)) {
+                continue;
+            }
+            $controller = $route->getDefault('_controller');
+            if (is_string($controller) && ExtensionManagerSubscriber::getPluginIdOfClass($controller) !== null) {
                 continue;
             }
             if ($route->getMethods() !== [] && !in_array('GET', $route->getMethods(), true)) {

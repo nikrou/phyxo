@@ -68,11 +68,11 @@ class UserToUserInfosTransformer implements DataTransformerInterface
             $userInfos->setLevel($userInfosModel->getLevel());
         }
 
-        if ($userInfosModel->getRecentPeriod()) {
+        if ($userInfosModel->getRecentPeriod() !== null) {
             $userInfos->setRecentPeriod($userInfosModel->getRecentPeriod());
         }
 
-        if ($userInfosModel->getNbImagePage()) {
+        if ($userInfosModel->getNbImagePage() !== null) {
             $userInfos->setNbImagePage($userInfosModel->getNbImagePage());
         }
 

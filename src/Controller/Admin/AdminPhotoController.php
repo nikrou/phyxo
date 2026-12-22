@@ -24,6 +24,7 @@ use App\Repository\ImageRepository;
 use App\Repository\RateRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
+use App\Services\AdminPhotoTabs;
 use App\Services\DerivativeService;
 use DateTime;
 use Doctrine\Persistence\ManagerRegistry;
@@ -33,7 +34,6 @@ use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageOptimizer;
 use Phyxo\Image\ImageStandardParams;
-use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,20 +43,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class AdminPhotoController extends AbstractController
 {
     private TranslatorInterface $translator;
-
-    /**
-     * @param array<string, int|string|null> $params
-     */
-    protected function setTabsheet(string $section = 'properties', array $params = []): TabSheet
-    {
-        $tabsheet = new TabSheet();
-        $tabsheet->add('properties', $this->translator->trans('Properties', [], 'admin'), $this->generateUrl('admin_photo', $params));
-        $tabsheet->add('coi', $this->translator->trans('Center of interest', [], 'admin'), $this->generateUrl('admin_photo_coi', $params), 'fa-crop');
-        $tabsheet->add('rotate', $this->translator->trans('Orientation', [], 'admin'), $this->generateUrl('admin_photo_rotate', $params), 'fa-rotate-right');
-        $tabsheet->select($section);
-
-        return $tabsheet;
-    }
 
     #[Route('/admin/photo/{image_id}/{category_id}', name: 'admin_photo', defaults: ['category_id' => null], requirements: ['category_id' => '\d+', 'image_id' => '\d+'])]
     public function edit(
@@ -73,6 +59,7 @@ class AdminPhotoController extends AbstractController
         AlbumMapper $albumMapper,
         ImageAlbumRepository $imageAlbumRepository,
         RateRepository $rateRepository,
+        AdminPhotoTabs $adminPhotoTabs,
         ManagerRegistry $managerRegistry,
         ?int $category_id = null,
     ): Response {
@@ -247,7 +234,7 @@ class AdminPhotoController extends AbstractController
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Photo', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet('properties', ['image_id' => $image_id, 'category_id' => $category_id]);
+        $tpl_params['tabsheet'] = $adminPhotoTabs->create($image_id, $category_id, 'properties');
 
         return $this->render('photo_properties.html.twig', $tpl_params);
     }
@@ -307,6 +294,7 @@ class AdminPhotoController extends AbstractController
         ImageMapper $imageMapper,
         TranslatorInterface $translator,
         DerivativeService $derivativeService,
+        AdminPhotoTabs $adminPhotoTabs,
         ?int $category_id = null,
     ): Response {
         $tpl_params = [];
@@ -368,7 +356,7 @@ class AdminPhotoController extends AbstractController
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_photo_coi', ['image_id' => $image_id, 'category_id' => $category_id]);
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Photo', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet('coi', ['image_id' => $image_id, 'category_id' => $category_id]);
+        $tpl_params['tabsheet'] = $adminPhotoTabs->create($image_id, $category_id, 'coi');
 
         return $this->render('photo_coi.html.twig', $tpl_params);
     }
@@ -383,12 +371,13 @@ class AdminPhotoController extends AbstractController
         ImageLibraryGuesser $imageLibraryGuesser,
         DerivativeService $derivativeService,
         string $rootProjectDir,
-        ?int $album_id = null,
+        AdminPhotoTabs $adminPhotoTabs,
+        ?int $category_id = null,
     ): Response {
         $tpl_params = [];
         $this->translator = $translator;
 
-        $tpl_params['album_id'] = $album_id;
+        $tpl_params['album_id'] = $category_id;
 
         $image = $imageRepository->find($image_id);
         $tpl_params['image'] = $image;
@@ -410,7 +399,7 @@ class AdminPhotoController extends AbstractController
 
         $tpl_params['TN_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_thumb->getUrlType(), 'image_extension' => $image->getExtension()]);
         $tpl_params['FILE_SRC'] = $this->generateUrl('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative_large->getUrlType(), 'image_extension' => $image->getExtension()]);
-        $tpl_params['tabsheet'] = $this->setTabsheet('rotate', ['image_id' => $image_id, 'album_id' => $album_id]);
+        $tpl_params['tabsheet'] = $adminPhotoTabs->create($image_id, $category_id, 'rotate');
 
         $tpl_params['orientations'] = [
             ['value' => 6, 'name' => $this->translator->trans('90° right', [], 'admin')],

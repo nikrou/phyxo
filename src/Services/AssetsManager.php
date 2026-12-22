@@ -12,18 +12,25 @@
 namespace App\Services;
 
 use App\Model\AssetModel;
+use Override;
+use Symfony\Contracts\Service\ResetInterface;
 
-class AssetsManager
+/**
+ * An asset added twice (by two zones of the same page, for example) is output once.
+ */
+class AssetsManager implements ResetInterface
 {
-    /** @var AssetModel[] */
+    /** @var array<string, AssetModel> */
     private array $stylesheets = [];
 
-    /** @var AssetModel[] */
+    /** @var array<string, AssetModel> */
     private array $scripts = [];
+
+    private int $stylesheetsInHead = 0;
 
     public function addStylesheet(string $extension_type, string $extension_id, string $path): void
     {
-        $this->stylesheets[] = new AssetModel(id: $extension_id, type: $extension_type, path: $path);
+        $this->stylesheets[self::key($extension_type, $extension_id, $path)] ??= new AssetModel(id: $extension_id, type: $extension_type, path: $path);
     }
 
     /**
@@ -31,12 +38,33 @@ class AssetsManager
      */
     public function getStylesheets(): array
     {
-        return $this->stylesheets;
+        return array_values($this->stylesheets);
+    }
+
+    /**
+     * The head of the page is rendered before its content, where a zone can add a stylesheet: the stylesheets added
+     * after the head are output at the bottom of the page.
+     *
+     * @return AssetModel[]
+     */
+    public function getStylesheetsForHead(): array
+    {
+        $this->stylesheetsInHead = count($this->stylesheets);
+
+        return array_values($this->stylesheets);
+    }
+
+    /**
+     * @return AssetModel[]
+     */
+    public function getStylesheetsAddedAfterHead(): array
+    {
+        return array_slice(array_values($this->stylesheets), $this->stylesheetsInHead);
     }
 
     public function addScript(string $extension_type, string $extension_id, string $path): void
     {
-        $this->scripts[] = new AssetModel(id: $extension_id, type: $extension_type, path: $path);
+        $this->scripts[self::key($extension_type, $extension_id, $path)] ??= new AssetModel(id: $extension_id, type: $extension_type, path: $path);
     }
 
     /**
@@ -44,6 +72,19 @@ class AssetsManager
      */
     public function getScripts(): array
     {
-        return $this->scripts;
+        return array_values($this->scripts);
+    }
+
+    private static function key(string $extension_type, string $extension_id, string $path): string
+    {
+        return $extension_type . '/' . $extension_id . '/' . $path;
+    }
+
+    #[Override]
+    public function reset(): void
+    {
+        $this->stylesheets = [];
+        $this->scripts = [];
+        $this->stylesheetsInHead = 0;
     }
 }

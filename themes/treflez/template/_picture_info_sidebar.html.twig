@@ -71,7 +71,7 @@
           </dd>
         </div>
       {% endif %}
-      {% if display_info.categories and related_categories is defined %}
+      {% if display_info.albums and related_categories is defined %}
         <div id="Categories" class="imageInfo">
           <dt>{{'Albums'|trans}}</dt>
           <dd>
@@ -146,6 +146,12 @@
           </dd>
         </div>
       {% endif %}
+      {% for content in template_zone('picture_info', {image: current.image, album: album}) %}
+        <div class="imageInfo">
+          <dt>{{content.title}}</dt>
+          <dd>{{content.html|raw}}</dd>
+        </div>
+      {% endfor %}
       <button type="button" id="show_exif_data" class="btn btn-sm btn-primary">
         <i class="fa fa-info mr-1"></i>
         {{'Show EXIF data'|trans}}</button>

@@ -42,7 +42,7 @@ final class UserInfosFactory extends PersistentObjectFactory
             'enabled_high' => self::faker()->boolean(),
             'expand' => self::faker()->boolean(),
             'language' => self::faker()->text(50),
-            'nb_image_page' => self::faker()->randomNumber(),
+            'nb_image_page' => self::faker()->numberBetween(1, 100),
             'recent_period' => self::faker()->randomNumber(),
             'show_nb_comments' => self::faker()->boolean(),
             'show_nb_hits' => self::faker()->boolean(),

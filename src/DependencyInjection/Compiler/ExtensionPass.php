@@ -13,9 +13,11 @@ namespace App\DependencyInjection\Compiler;
 
 use App\EventListener\PluginEventListener;
 use App\Services\ActivePlugins;
+use App\Twig\ThemeLoader;
 use Override;
 use Phyxo\Extension\AbstractPlugin;
 use Phyxo\Extension\AbstractTheme;
+use Symfony\Component\Config\Resource\GlobResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -28,6 +30,9 @@ use Symfony\Component\DependencyInjection\Reference;
  *
  * The events a plugin subscribes to are registered in the container, as adding listeners at runtime is deprecated
  * since Symfony 8.2, through listeners that call the plugin only while it is active.
+ *
+ * The templates/ directory of each plugin is the Twig namespace @<plugin id>, so that a template of a plugin cannot
+ * replace a template of the theme.
  */
 class ExtensionPass implements CompilerPassInterface
 {
@@ -54,6 +59,41 @@ class ExtensionPass implements CompilerPassInterface
                     ->addTag('kernel.event_listener', ['event' => $eventName, 'method' => '__invoke', 'priority' => $priority]);
             }
         }
+
+        $this->addPluginTemplatePaths($container);
+    }
+
+    private function addPluginTemplatePaths(ContainerBuilder $container): void
+    {
+        if (!$container->hasDefinition(ThemeLoader::class) || !$container->hasParameter('plugins_dir')) {
+            return;
+        }
+
+        $pluginsDir = $container->getParameterBag()->resolveValue($container->getParameter('plugins_dir'));
+        if (!is_string($pluginsDir) || !is_dir($pluginsDir)) {
+            return;
+        }
+
+        $themeLoader = $container->getDefinition(ThemeLoader::class);
+        foreach (self::findPluginTemplateDirs($pluginsDir) as $pluginId => $templatesDir) {
+            $themeLoader->addMethodCall('addPath', [$templatesDir, $pluginId]);
+        }
+
+        // a plugin copied by hand rebuilds the container in debug mode
+        $container->addResource(new GlobResource($pluginsDir, '/*/templates', false));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function findPluginTemplateDirs(string $pluginsDir): array
+    {
+        $dirs = [];
+        foreach (glob($pluginsDir . '/*/templates', GLOB_ONLYDIR) ?: [] as $templatesDir) {
+            $dirs[basename(dirname($templatesDir))] = $templatesDir;
+        }
+
+        return $dirs;
     }
 
     /**

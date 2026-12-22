@@ -12,8 +12,11 @@
 namespace App\Tests\EventSubscriber {
     use App\EventSubscriber\ExtensionManagerSubscriber;
     use App\Services\ActivePlugins;
+    use PHPUnit\Framework\Attributes\DataProvider;
     use PHPUnit\Framework\TestCase;
     use Plugins\CommandsOnly\Command\ExportCommand;
+    use Plugins\CommandsOnly\Controller\MapController;
+    use Prophecy\Argument;
     use Prophecy\PhpUnit\ProphecyTrait;
     use Symfony\Component\Console\Application;
     use Symfony\Component\Console\Command\Command;
@@ -21,9 +24,13 @@ namespace App\Tests\EventSubscriber {
     use Symfony\Component\Console\Event\ConsoleCommandEvent;
     use Symfony\Component\Console\Input\ArrayInput;
     use Symfony\Component\Console\Output\NullOutput;
+    use Symfony\Component\HttpFoundation\Request;
+    use Symfony\Component\HttpKernel\Event\ControllerEvent;
+    use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+    use Symfony\Component\HttpKernel\HttpKernelInterface;
 
     /**
-     * A plugin can be made only of console commands: they are available only while the plugin is active.
+     * The console commands and the controllers of a plugin are available only while the plugin is active.
      */
     class ExtensionManagerSubscriberTest extends TestCase
     {
@@ -61,12 +68,57 @@ namespace App\Tests\EventSubscriber {
             $this->assertNull(ExtensionManagerSubscriber::getPluginId(new ListCommand()));
         }
 
+        /**
+         * @return iterable<string, array{callable}>
+         */
+        public static function pluginControllers(): iterable
+        {
+            yield 'method of a controller' => [[new MapController(), 'world']];
+            yield 'invokable controller' => [new MapController()];
+            yield 'static method' => [MapController::class . '::create'];
+        }
+
+        #[DataProvider('pluginControllers')]
+        public function testTheControllersOfAnInactivePluginAreNotFound(callable $controller): void
+        {
+            $this->expectException(NotFoundHttpException::class);
+
+            $this->createSubscriber(active: false)->checkControllerAvailability($this->createControllerEvent($controller));
+        }
+
+        #[DataProvider('pluginControllers')]
+        public function testTheControllersOfAnActivePluginAreCalled(callable $controller): void
+        {
+            $event = $this->createControllerEvent($controller);
+
+            $this->createSubscriber(active: true)->checkControllerAvailability($event);
+
+            $this->assertSame($controller, $event->getController());
+        }
+
+        public function testTheControllersOfPhyxoDoNotDependOnPlugins(): void
+        {
+            $activePlugins = $this->prophesize(ActivePlugins::class);
+            $activePlugins->isActive(Argument::any())->shouldNotBeCalled();
+            $subscriber = new ExtensionManagerSubscriber($activePlugins->reveal());
+
+            $subscriber->checkControllerAvailability($this->createControllerEvent(static fn (): string => 'core'));
+            $subscriber->checkControllerAvailability($this->createControllerEvent([new ListCommand(), 'getName']));
+
+            $this->addToAssertionCount(1);
+        }
+
         private function createSubscriber(bool $active): ExtensionManagerSubscriber
         {
             $activePlugins = $this->prophesize(ActivePlugins::class);
             $activePlugins->isActive('CommandsOnly')->willReturn($active);
 
             return new ExtensionManagerSubscriber($activePlugins->reveal());
+        }
+
+        private function createControllerEvent(callable $controller): ControllerEvent
+        {
+            return new ControllerEvent($this->createStub(HttpKernelInterface::class), $controller, new Request(), HttpKernelInterface::MAIN_REQUEST);
         }
 
         private function createEvent(Command $command): ConsoleCommandEvent
@@ -81,5 +133,25 @@ namespace Plugins\CommandsOnly\Command {
 
     class ExportCommand extends Command
     {
+    }
+}
+
+namespace Plugins\CommandsOnly\Controller {
+    class MapController
+    {
+        public function __invoke(): string
+        {
+            return 'map';
+        }
+
+        public function world(): string
+        {
+            return 'world';
+        }
+
+        public static function create(): string
+        {
+            return 'static';
+        }
     }
 }

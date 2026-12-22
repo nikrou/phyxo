@@ -19,6 +19,7 @@ use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Tests\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -68,6 +69,55 @@ class ProfileTest extends WebTestCase
         $this->client->followRedirect();
         $this->assertResponseIsSuccessful();
         $this->assertSelectorExists('input[name="user_profile[user_infos][user_preferences][nb_image_page]"][value="42"]');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function invalidNumbers(): iterable
+    {
+        yield 'no photo per page' => ['nb_image_page', '0'];
+        yield 'negative number of photos per page' => ['nb_image_page', '-5'];
+        yield 'empty number of photos per page' => ['nb_image_page', ''];
+        yield 'number of photos per page that is not a number' => ['nb_image_page', 'abc'];
+        yield 'negative recent period' => ['recent_period', '-5'];
+        yield 'empty recent period' => ['recent_period', ''];
+        yield 'recent period that is not a number' => ['recent_period', 'abc'];
+    }
+
+    #[DataProvider('invalidNumbers')]
+    public function testInvalidNumbersAreRefused(string $field, string $value): void
+    {
+        $this->createThemeAndLanguage();
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+
+        $this->client->request('GET', '/profile');
+        $this->client->submitForm('user_profile[validate]', [
+            'user_profile[user_fields][current_password]' => self::PASSWORD,
+            sprintf('user_profile[user_infos][user_preferences][%s]', $field) => $value,
+        ]);
+
+        $this->assertSame(200, $this->client->getResponse()->getStatusCode()); // the form is displayed again
+        $this->assertSelectorExists(sprintf('input[name="user_profile[user_infos][user_preferences][%s]"].is-invalid', $field));
+        $userInfos = $this->getUserInfosFromDatabase($user);
+        $this->assertSame([15, 7], [$userInfos->getNbImagePage(), $userInfos->getRecentPeriod()]);
+    }
+
+    public function testTheRecentPeriodCanBeZero(): void
+    {
+        $this->createThemeAndLanguage();
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+
+        $this->client->request('GET', '/profile');
+        $this->client->submitForm('user_profile[validate]', [
+            'user_profile[user_fields][current_password]' => self::PASSWORD,
+            'user_profile[user_infos][user_preferences][recent_period]' => '0',
+        ]);
+
+        $this->assertResponseRedirects('/profile');
+        $this->assertSame(0, $this->getUserInfosFromDatabase($user)->getRecentPeriod());
     }
 
     public function testProfileCanBeResetToDefault(): void

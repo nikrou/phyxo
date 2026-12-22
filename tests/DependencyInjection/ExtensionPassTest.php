@@ -14,6 +14,7 @@ namespace App\Tests\DependencyInjection;
 use App\DependencyInjection\Compiler\ExtensionPass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 class ExtensionPassTest extends TestCase
 {
@@ -37,5 +38,19 @@ class ExtensionPassTest extends TestCase
         yield 'several methods' => [['block' => [['addBlock', 10], ['logBlock']]], [['block', 'addBlock', 10], ['block', 'logBlock', 0]]];
         yield 'named keys' => [['block' => ['method' => 'addBlock', 'priority' => -5]], [['block', 'addBlock', -5]]];
         yield 'several named keys' => [['block' => [['method' => 'addBlock'], ['method' => 'logBlock', 'priority' => 3]]], [['block', 'addBlock', 0], ['block', 'logBlock', 3]]];
+    }
+
+    public function testTheTemplatesOfEachPluginAreANamespaceNamedAfterThePlugin(): void
+    {
+        $pluginsDir = __DIR__ . '/../tmp/plugins/' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir([$pluginsDir . '/OpenStreetMap/templates', $pluginsDir . '/CommandsOnly/Command']);
+        $filesystem->touch($pluginsDir . '/templates');
+
+        try {
+            $this->assertSame(['OpenStreetMap' => $pluginsDir . '/OpenStreetMap/templates'], ExtensionPass::findPluginTemplateDirs($pluginsDir));
+        } finally {
+            $filesystem->remove(dirname($pluginsDir));
+        }
     }
 }

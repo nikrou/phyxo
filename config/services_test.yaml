@@ -18,6 +18,10 @@ services:
       $mediaCacheDir: '%media_cache_dir%'
       $prefix: '%env(DATABASE_PREFIX)%'
 
+  _instanceof:
+    Phyxo\Extension\AbstractPlugin:
+      tags: ['phyxo.plugin']
+
   App\Tests\Behat\:
     resource: '../tests/Behat/*'
 
@@ -26,3 +30,13 @@ services:
 
   App\Repository\ImageRepository:
     public: true
+
+  App\Tests\Twig\TemplateZoneRecorder:
+    tags:
+      - { name: kernel.event_listener, event: phyxo.template_zone.picture_info }
+      - { name: kernel.event_listener, event: phyxo.template_zone.thumbnails_before }
+      - { name: kernel.event_listener, event: phyxo.template_zone.thumbnails_after }
+
+  # a plugin with a class and controllers: plugins/ is not in the repository (see tests/Functional/PluginControllerTest.php)
+  Plugins\RoutedPlugin\:
+    resource: '../tests/fixtures/routed-plugin/RoutedPlugin/{RoutedPlugin.php,Controller/}'

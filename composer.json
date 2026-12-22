@@ -99,7 +99,8 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "App\\Tests\\": "tests/"
+      "App\\Tests\\": "tests/",
+      "Plugins\\RoutedPlugin\\": "tests/fixtures/routed-plugin/RoutedPlugin/"
     }
   },
   "scripts": {

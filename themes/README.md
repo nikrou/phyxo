@@ -57,6 +57,30 @@ While the gallery is locked (admin maintenance page), visitors who are not admin
 `gallery_locked` (HTTP 503); for the administrators, the request attribute `_gallery_locked` is set, so that
 `__layout.html.twig` can remind them (`app.request.attributes.get('_gallery_locked')`).
 
+### Zones for plugins
+
+A zone is a place of a template where plugins add content (a map, a button…). The Twig function `template_zone()`
+takes the name of the zone and a context for the plugins, and returns the contents the active plugins added. Each
+content has a `title` (can be empty) and an `html`. The theme lays them out in its own markup and outputs the HTML
+with `raw`:
+
+```twig
+{% for content in template_zone('picture_info', {image: current.image, album: album}) %}
+  <div class="imageInfo">
+    <dt>{{content.title}}</dt>
+    <dd>{{content.html|raw}}</dd>
+  </div>
+{% endfor %}
+```
+
+Plugins rely on the zones of `treflez`, so a theme should offer them with the same names and context:
+
+| Zone | Template | Context |
+| --- | --- | --- |
+| `picture_info` | the informations of a photo (`_picture_info_sidebar`, `_picture_info_cards`, `_picture_info_tabs`) | `image` (`App\Entity\Image`), `album` (`App\Entity\Album` or `null`) |
+| `thumbnails_before` | above the albums and photos of a list (`thumbnails`) | `album` (`App\Entity\Album`, `null` outside an album), `items` (ids of all the photos of the list) |
+| `thumbnails_after` | below them | same as `thumbnails_before` |
+
 ## Assets
 
 Assets are built into `build/`, with a `manifest.json` giving the public path of each file, for example with

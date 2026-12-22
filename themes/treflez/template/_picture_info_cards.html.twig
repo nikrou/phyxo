@@ -160,6 +160,14 @@
       </div>
     </div>
   </div>
+  {% for content in template_zone('picture_info', {image: current.image, album: album}) %}
+    <div class="card mb-2">
+      <div class="card-body">
+        <h5 class="card-title">{{content.title}}</h5>
+        {{content.html|raw}}
+      </div>
+    </div>
+  {% endfor %}
   {% if display_info.tags %}
     <div id="card-tags" class="card mb-2">
       <div class="card-body">

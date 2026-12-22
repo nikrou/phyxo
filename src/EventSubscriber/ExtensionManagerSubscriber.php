@@ -12,14 +12,19 @@
 namespace App\EventSubscriber;
 
 use App\Services\ActivePlugins;
+use Closure;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpKernel\Event\ControllerEvent;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * The console commands of a plugin (Plugins\<id>\Command\...) are services like the others: they are hidden from
- * the list and cannot be run while the plugin is not active.
+ * The console commands (Plugins\<id>\Command\...) and the controllers (Plugins\<id>\Controller\...) of a plugin are
+ * services like the others, and the routes of the controllers are in the cached router: while the plugin is not
+ * active, its commands are hidden from the list and cannot be run, and its routes answer 404.
  */
 class ExtensionManagerSubscriber implements EventSubscriberInterface
 {
@@ -31,6 +36,7 @@ class ExtensionManagerSubscriber implements EventSubscriberInterface
     {
         return [
             ConsoleEvents::COMMAND => ['checkAvailability'],
+            KernelEvents::CONTROLLER => ['checkControllerAvailability'],
         ];
     }
 
@@ -52,15 +58,41 @@ class ExtensionManagerSubscriber implements EventSubscriberInterface
         }
     }
 
+    public function checkControllerAvailability(ControllerEvent $event): void
+    {
+        $controller = $event->getController();
+        $class = match (true) {
+            is_array($controller) => is_object($controller[0]) ? $controller[0]::class : (string) $controller[0],
+            is_string($controller) => explode('::', $controller)[0],
+            $controller instanceof Closure => null,
+            is_object($controller) => $controller::class,
+            default => null,
+        };
+
+        if ($class !== null && !$this->isClassAvailable($class)) {
+            throw new NotFoundHttpException('The plugin of this page is not active.');
+        }
+    }
+
     private function isAvailable(Command $command): bool
     {
-        $pluginId = self::getPluginId($command);
+        return $this->isClassAvailable($command::class);
+    }
+
+    private function isClassAvailable(string $class): bool
+    {
+        $pluginId = self::getPluginIdOfClass($class);
 
         return $pluginId === null || $this->activePlugins->isActive($pluginId);
     }
 
     public static function getPluginId(Command $command): ?string
     {
-        return preg_match('`^Plugins\\\\([^\\\\]+)\\\\Command\\\\`', $command::class, $matches) ? $matches[1] : null;
+        return self::getPluginIdOfClass($command::class);
+    }
+
+    public static function getPluginIdOfClass(string $class): ?string
+    {
+        return preg_match('`^Plugins\\\\([^\\\\]+)\\\\(Command|Controller)\\\\`', $class, $matches) ? $matches[1] : null;
     }
 }

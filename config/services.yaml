@@ -69,9 +69,10 @@ services:
   Themes\:
     resource: '../themes/*/*.php'
 
-  # Plugins: their class Plugins\<id>\<id> extends AbstractPlugin; a plugin can also be made only of commands, in Command/
+  # Plugins: their class Plugins\<id>\<id> extends AbstractPlugin; a plugin can also be made only of commands, in Command/;
+  # its controllers, in Controller/, are tagged as controllers by their #[Route] attributes; its services are in Service/
   Plugins\:
-    resource: '../plugins/*/{*.php,Command/*.php}'
+    resource: '../plugins/*/{*.php,Command/*.php,Controller/*.php,Service/*.php}'
 
   # add more service definitions when explicit configuration is needed
   # please note that last definitions always *replace* previous ones

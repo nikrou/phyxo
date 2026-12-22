@@ -17,8 +17,12 @@ plugins/MyPlugin/
 │   └── MyPluginSettingsType.php
 ├── Command/                 # optional: console commands
 │   └── ExportCommand.php
+├── Controller/              # optional: pages of the plugin
+│   └── MapController.php
+├── Service/                 # optional: services of the plugin, injected in its classes
+│   └── MarkerFinder.php
 ├── public/                  # files served to browsers (scripts, stylesheets, images)
-├── templates/               # Twig templates of the plugin
+├── templates/               # Twig templates of the plugin, the Twig namespace @MyPlugin
 └── translations/
 ```
 
@@ -86,11 +90,63 @@ hand.
 only while the plugin is active. The events of Phyxo are in `src/Events`; the events of Symfony (`KernelEvents`…)
 can be used too.
 
-A listener can add stylesheets and scripts to the page (`addPluginCss()`, `addPluginScript()`) and templates
-(`$this->getThemeLoader()->addPath(__DIR__ . '/templates')`).
+A listener can add stylesheets and scripts to the page (`addPluginCss()`, `addPluginScript()`). These files must
+be in the directory `public/` of the plugin: `$this->addPluginCss('MyPlugin', 'public/css/map.css')`. The files outside
+`public/` and the PHP files are not served.
 
-The stylesheets and scripts must be in the directory `public/` of the plugin:
-`$this->addPluginCss('MyPlugin', 'public/css/map.css')`. The files outside `public/` and the PHP files are not served.
+The templates of the plugin are in the Twig namespace of the plugin: `@MyPlugin/map.html.twig` is
+`plugins/MyPlugin/templates/map.html.twig`. A block of the menu names its template without namespace: the listener
+adds the directory first (`$this->getThemeLoader()->addPath(__DIR__ . '/templates')`, as `LanguageSwitcher` does).
+
+### A link in the menu
+
+A plugin adds a link to the block "Menu" of the menubar by listening to `MenuLinksEvent`:
+
+```php
+public function addMenuLink(MenuLinksEvent $event): void
+{
+    $event->addLink('my_plugin_map', 'World map', $this->urlGenerator->generate('plugin_my_plugin_map'));
+}
+```
+
+The links of Phyxo keep their place: a link with the id of one of them (`tags`, `search`, `comments`, `about`,
+`rss`) is ignored.
+
+### Zones of the templates
+
+A plugin adds content to a page through the zones of the theme (the list is in
+[`themes/README.md`](../themes/README.md), "Zones for plugins"). Each zone dispatches a `TemplateZoneEvent` under the
+name `TemplateZoneEvent::eventName('<zone>')`: the plugin listens to the zones it needs, reads the context, and adds a
+content with a title and some HTML. The theme outputs the HTML as is: escape what comes from users, for example by
+rendering a Twig template. The zones of `treflez` have constants in `TemplateZoneEvent`; name a zone that only another
+theme has with a string.
+
+```php
+use App\Events\TemplateZoneEvent;
+use Twig\Environment;
+
+class MyPlugin extends AbstractPlugin
+{
+    public function __construct(AssetsManager $assetsManager, ThemeLoader $themeLoader, private readonly Environment $twig)
+    {
+        parent::__construct($assetsManager, $themeLoader);
+    }
+
+    #[Override]
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            TemplateZoneEvent::eventName(TemplateZoneEvent::PICTURE_INFO) => 'addPictureInfo',
+        ];
+    }
+
+    public function addPictureInfo(TemplateZoneEvent $event): void
+    {
+        $image = $event->getContext()['image'];
+        $event->addContent($this->twig->render('@MyPlugin/picture_info.html.twig', ['image' => $image]), 'My plugin');
+    }
+}
+```
 
 ### Installation, update, uninstallation
 
@@ -141,6 +197,68 @@ class ExportCommand extends Command
 ```
 
 While the plugin is not active, its commands are hidden from `./bin/console list` and cannot be run.
+
+## Pages
+
+A controller is a class of `Plugins\<plugin id>\Controller`, with `#[Route]` attributes like the controllers of
+Phyxo. Its actions can ask for services as arguments.
+
+```php
+namespace Plugins\MyPlugin\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+class MapController extends AbstractController
+{
+    #[Route('/my-plugin/map', name: 'plugin_my_plugin_map')]
+    public function map(): Response
+    {
+        return $this->render('@MyPlugin/map.html.twig');
+    }
+
+    #[Route('/admin/my-plugin/places', name: 'plugin_my_plugin_admin_places')]
+    public function places(): Response
+    {
+        // ...
+    }
+}
+```
+
+- Start the name of a route with `plugin_<plugin id>_` and its path with a prefix of the plugin, so that it does
+  not replace a route of Phyxo or of another plugin.
+- A path that starts with `/admin` is only for administrators, as the pages of the admin area.
+- While the plugin is not active, its pages answer 404.
+- Clear the cache after adding or changing a route by hand (`./bin/console cache:clear`).
+
+### A tab on the pages of a photo
+
+The pages of a photo in the admin area (properties, center of interest, orientation) have tabs. A plugin adds its
+tab by listening to `AdminTabsEvent::eventName(AdminPhotoTabs::TABS)`; the context of the event has the `image_id`
+and the `album_id` (`null` when the photo is not edited from an album). Its page shows the same tabs with
+`AdminPhotoTabs::create()`:
+
+```php
+public function addPhotoTab(AdminTabsEvent $event): void
+{
+    $context = $event->getContext();
+    $url = $this->urlGenerator->generate('plugin_my_plugin_photo', ['image_id' => $context['image_id'], 'album_id' => $context['album_id']]);
+    $event->getTabSheet()->add('my_plugin', 'Location', $url, 'fa-map');
+}
+```
+
+```php
+#[Route('/admin/my-plugin/photo/{image_id}/{album_id}', name: 'plugin_my_plugin_photo', defaults: ['album_id' => null])]
+public function photo(int $image_id, ?int $album_id, AdminPhotoTabs $adminPhotoTabs): Response
+{
+    return $this->render('@MyPlugin/photo.html.twig', [
+        'tabsheet' => $adminPhotoTabs->create($image_id, $album_id, 'my_plugin'),
+    ]);
+}
+```
+
+The template extends `__layout.html.twig` of the admin area, which shows the `tabsheet`.
 
 ## Settings
 

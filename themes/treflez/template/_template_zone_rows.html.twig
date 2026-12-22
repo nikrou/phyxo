@@ -1,0 +1,10 @@
+{% for content in contents %}
+  <div class="row justify-content-center mb-3">
+    <div class="col-12">
+      {% if content.title is not empty %}
+        <h5>{{content.title}}</h5>
+      {% endif %}
+      {{content.html|raw}}
+    </div>
+  </div>
+{% endfor %}

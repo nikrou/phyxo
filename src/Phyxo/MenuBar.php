@@ -15,6 +15,7 @@ use App\DataMapper\AlbumMapper;
 use App\DataMapper\TagMapper;
 use App\DataMapper\UserMapper;
 use App\Entity\Tag;
+use App\Events\MenuLinksEvent;
 use App\Security\AppUserService;
 use Phyxo\Block\BlockManager;
 use Phyxo\Block\DisplayBlock;
@@ -292,6 +293,10 @@ class MenuBar
                     'COUNTER' => $this->userMapper->getNumberAvailableComments(),
                 ];
             }
+
+            $menuLinksEvent = new MenuLinksEvent();
+            $this->eventDispatcher->dispatch($menuLinksEvent);
+            $data += $menuLinksEvent->getLinks();
 
             $data['about'] = [
                 'TITLE' => $this->translator->trans('About Phyxo'),

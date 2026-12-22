@@ -19,8 +19,8 @@ use App\Enum\UserStatusType;
 class UserInfosModel
 {
     private ?string $username = null;
-    private int $recent_period;
-    private int $nb_image_page;
+    private ?int $recent_period = null;
+    private ?int $nb_image_page = null;
     private ?Language $language = null;
     private ?Theme $theme = null;
     private UserStatusType $status;
@@ -41,24 +41,24 @@ class UserInfosModel
         return $this->username;
     }
 
-    public function getRecentPeriod(): int
+    public function getRecentPeriod(): ?int
     {
         return $this->recent_period;
     }
 
-    public function setRecentPeriod(int $recent_period): self
+    public function setRecentPeriod(?int $recent_period): self
     {
         $this->recent_period = $recent_period;
 
         return $this;
     }
 
-    public function getNbImagePage(): int
+    public function getNbImagePage(): ?int
     {
         return $this->nb_image_page;
     }
 
-    public function setNbImagePage(int $nb_image_page): self
+    public function setNbImagePage(?int $nb_image_page): self
     {
         $this->nb_image_page = $nb_image_page;
 
