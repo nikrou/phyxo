@@ -71,9 +71,9 @@ In templates, get the URL of an asset from the manifest with `phyxo_asset()`:
 <script src="{{ phyxo_asset('theme.js', 'mytheme/manifest.json') }}"></script>
 ```
 
-A file of the theme that is not built (an image, for instance) is served by the route `theme_asset`:
-`{{ path('theme_asset', {id: 'mytheme', path: 'img/logo.png'}) }}`. Only files inside the theme directory can be
-served.
+A file of the theme that is not built (an image, for instance) goes into the directory `public/` of the theme. The
+route `theme_asset` serves it: `{{ path('theme_asset', {id: 'mytheme', path: 'public/img/logo.png'}) }}`. The files
+outside `public/` and the PHP files are not served.
 
 ## Translations
 

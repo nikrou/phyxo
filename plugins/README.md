@@ -17,6 +17,7 @@ plugins/MyPlugin/
 │   └── MyPluginSettingsType.php
 ├── Command/                 # optional: console commands
 │   └── ExportCommand.php
+├── public/                  # files served to browsers (scripts, stylesheets, images)
 ├── templates/               # Twig templates of the plugin
 └── translations/
 ```
@@ -87,6 +88,9 @@ can be used too.
 
 A listener can add stylesheets and scripts to the page (`addPluginCss()`, `addPluginScript()`) and templates
 (`$this->getThemeLoader()->addPath(__DIR__ . '/templates')`).
+
+The stylesheets and scripts must be in the directory `public/` of the plugin:
+`$this->addPluginCss('MyPlugin', 'public/css/map.css')`. The files outside `public/` and the PHP files are not served.
 
 ### Installation, update, uninstallation
 

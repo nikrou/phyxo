@@ -21,6 +21,8 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ExtensionAssetController extends AbstractController
 {
+    private const string PUBLIC_DIRECTORY = 'public';
+
     public function __construct(private readonly MimeTypeGuesserInterface $mimeTypes)
     {
     }
@@ -28,36 +30,41 @@ class ExtensionAssetController extends AbstractController
     #[Route('/asset/plugin/{id}/{path}', name: 'plugin_asset', requirements: ['id' => '[^/]*', 'path' => '.+'])]
     public function pluginAsset(string $id, string $path, string $pluginsDir): Response
     {
-        $asset_path = sprintf('%s/%s/%s', $pluginsDir, $id, $path);
-
-        if (!$this->isAssetInRightDirectory($asset_path, $pluginsDir . DIRECTORY_SEPARATOR . $id)) {
-            throw new NotFoundHttpException(sprintf('Asset "%s" not found"', $path));
-        }
-
-        return $this->sendFile($asset_path);
+        return $this->sendExtensionAsset($pluginsDir, $id, $path);
     }
 
     #[Route('/asset/theme/{id}/{path}', name: 'theme_asset', requirements: ['id' => '[^/]*', 'path' => '.+'])]
     public function themeAsset(string $id, string $path, string $themesDir): Response
     {
-        $asset_path = sprintf('%s/%s/%s', $themesDir, $id, $path);
-
-        if (!$this->isAssetInRightDirectory($asset_path, $themesDir . DIRECTORY_SEPARATOR . $id)) {
-            throw new NotFoundHttpException(sprintf('Asset "%s" not found"', $path));
-        }
-
-        return $this->sendFile($asset_path);
+        return $this->sendExtensionAsset($themesDir, $id, $path);
     }
 
-    protected function isAssetInRightDirectory(string $path, string $assetDirectory): bool
+    private function sendExtensionAsset(string $extensionsDir, string $id, string $path): Response
+    {
+        $extensionDir = $extensionsDir . '/' . $id;
+        $assetPath = $extensionDir . '/' . $path;
+
+        if (in_array($id, ['', '.', '..'], true) || !is_file($assetPath) || $this->isPhpFile($assetPath) || !$this->isInDirectory($assetPath, $extensionDir . '/' . self::PUBLIC_DIRECTORY)) {
+            throw new NotFoundHttpException(sprintf('Asset "%s" not found', $path));
+        }
+
+        return $this->sendFile($assetPath);
+    }
+
+    private function isPhpFile(string $path): bool
+    {
+        return strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'php';
+    }
+
+    private function isInDirectory(string $path, string $directory): bool
     {
         $realPath = realpath($path);
-        $realAssetDirectory = realpath($assetDirectory);
-        if ($realPath === false || $realAssetDirectory === false) {
+        $realDirectory = realpath($directory);
+        if ($realPath === false || $realDirectory === false) {
             return false;
         }
 
-        return str_starts_with($realPath, $realAssetDirectory);
+        return str_starts_with($realPath, $realDirectory . DIRECTORY_SEPARATOR);
     }
 
     protected function sendFile(string $path): Response
