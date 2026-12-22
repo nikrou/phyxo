@@ -16,6 +16,7 @@ use App\Entity\Image;
 use App\Entity\ImageAlbum;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
+use App\Events\AlbumsDeletedEvent;
 use App\Repository\AlbumRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageAlbumRepository;
@@ -26,6 +27,7 @@ use DateTime;
 use Exception;
 use Phyxo\Conf;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AlbumMapper
@@ -45,6 +47,7 @@ class AlbumMapper
         private readonly UserCacheAlbumRepository $userCacheAlbumRepository,
         private readonly ImageAlbumRepository $imageAlbumRepository,
         private readonly ImageRepository $imageRepository,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -993,6 +996,8 @@ class AlbumMapper
         // destruction of the albums
         $this->userCacheAlbumRepository->deleteForAlbums($ids);
         $this->getRepository()->deleteAlbums($ids);
+
+        $this->eventDispatcher->dispatch(new AlbumsDeletedEvent(array_values(array_unique(array_map(intval(...), $ids)))));
     }
 
     /**

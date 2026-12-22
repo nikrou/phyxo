@@ -15,7 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpKernel\Event\TerminateEvent;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\KernelInterface;
 
@@ -30,11 +30,12 @@ class ClearCacheAfterCodeChangeSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            KernelEvents::TERMINATE => 'onKernelTerminate',
+            // before the response is sent, or the redirection would run with the old container; after the session is saved
+            KernelEvents::RESPONSE => ['clearCache', -2000],
         ];
     }
 
-    public function onKernelTerminate(TerminateEvent $event): bool
+    public function clearCache(ResponseEvent $event): bool
     {
         if (!$event->isMainRequest()) {
             return false;
@@ -45,7 +46,7 @@ class ClearCacheAfterCodeChangeSubscriber implements EventSubscriberInterface
         }
 
         $application = new Application($this->kernel);
-        $application->setAutoExit(true);
+        $application->setAutoExit(false);
 
         $input = new ArrayInput(['command' => 'cache:clear', '--no-warmup' => true]);
         $output = new NullOutput();

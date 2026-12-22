@@ -18,6 +18,7 @@ use App\Enum\ExtensionStateType;
 use App\Enum\UserStatusType;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Plugins\RoutedPlugin\RoutedPlugin;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Zenstruck\Foundry\Test\Factories;
@@ -125,6 +126,64 @@ class PluginControllerTest extends WebTestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertCount(0, $crawler->filter('a:contains("Location")'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function albumPages(): iterable
+    {
+        yield 'properties' => ['edit'];
+        yield 'photo ranks' => ['sort_order'];
+        yield 'permissions' => ['permissions'];
+        yield 'notification' => ['notification'];
+    }
+
+    #[DataProvider('albumPages')]
+    public function testAPluginAddsATabToTheAlbumPagesOfTheAdminArea(string $page): void
+    {
+        $this->savePlugin(ExtensionStateType::ACTIVE);
+        $travels = $this->createAlbum('Travels');
+        $italy = $this->createAlbum('Italy', $travels);
+        $this->client->loginUser($this->createUser('admin', UserStatusType::WEBMASTER));
+
+        $crawler = $this->client->request('GET', sprintf('/admin/album/%d/%s/%d', $italy->getId(), $page, $travels->getId()));
+        $this->assertResponseIsSuccessful();
+        $tabUrl = sprintf('/admin/routed-plugin/album/%d/%d', $italy->getId(), $travels->getId());
+        $this->assertSame($tabUrl, $crawler->filter('a:contains("Tracks")')->attr('href'));
+
+        $this->client->request('GET', $tabUrl);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('properties, sort_order, permissions, notification, routed_plugin (selected)', $this->client->getResponse()->getContent());
+    }
+
+    public function testTheAlbumTabOfAnInactivePluginIsNotShown(): void
+    {
+        $this->savePlugin(ExtensionStateType::INACTIVE);
+        $album = $this->createAlbum('Travels');
+        $this->client->loginUser($this->createUser('admin', UserStatusType::WEBMASTER));
+
+        $crawler = $this->client->request('GET', sprintf('/admin/album/%d/edit', $album->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('a:contains("Tracks")'));
+    }
+
+    public function testAPluginKnowsTheDeletedAlbumsAndTheirSubAlbums(): void
+    {
+        $this->savePlugin(ExtensionStateType::ACTIVE);
+        $travels = $this->createAlbum('Travels');
+        $italy = $this->createAlbum('Italy', $travels);
+        $this->createAlbum('Home');
+        $albumIds = [$travels->getId(), $italy->getId()];
+        $this->client->loginUser($this->createUser('admin', UserStatusType::WEBMASTER));
+
+        $this->client->request('GET', sprintf('/admin/album/%d/delete', $travels->getId()));
+
+        $this->assertResponseRedirects();
+        /** @var RoutedPlugin $plugin */
+        $plugin = static::getContainer()->get(RoutedPlugin::class);
+        $this->assertEqualsCanonicalizing($albumIds, $plugin->deletedAlbumIds);
     }
 
     public function testAnActivePluginAddsALinkToTheMenu(): void

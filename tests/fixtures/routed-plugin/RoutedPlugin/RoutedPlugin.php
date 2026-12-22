@@ -12,8 +12,10 @@
 namespace Plugins\RoutedPlugin;
 
 use App\Events\AdminTabsEvent;
+use App\Events\AlbumsDeletedEvent;
 use App\Events\BlockEvent;
 use App\Events\MenuLinksEvent;
+use App\Services\AdminAlbumTabs;
 use App\Services\AdminPhotoTabs;
 use App\Services\AssetsManager;
 use App\Twig\ThemeLoader;
@@ -23,6 +25,9 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 class RoutedPlugin extends AbstractPlugin
 {
+    /** @var list<int> */
+    public array $deletedAlbumIds = [];
+
     public function __construct(AssetsManager $assetsManager, ThemeLoader $themeLoader, private readonly UrlGeneratorInterface $urlGenerator)
     {
         parent::__construct($assetsManager, $themeLoader);
@@ -33,6 +38,8 @@ class RoutedPlugin extends AbstractPlugin
     {
         return [
             AdminTabsEvent::eventName(AdminPhotoTabs::TABS) => 'addPhotoTab',
+            AdminTabsEvent::eventName(AdminAlbumTabs::TABS) => 'addAlbumTab',
+            AlbumsDeletedEvent::class => 'recordDeletedAlbums',
             MenuLinksEvent::class => 'addMenuLink',
             BlockEvent::class => 'addDropdowns',
         ];
@@ -47,6 +54,16 @@ class RoutedPlugin extends AbstractPlugin
             $this->urlGenerator->generate('plugin_routed_plugin_photo', ['image_id' => $context['image_id'], 'category_id' => $context['album_id']]),
             'fa-map'
         );
+    }
+
+    public function addAlbumTab(AdminTabsEvent $event): void
+    {
+        $event->getTabSheet()->add('routed_plugin', 'Tracks', $this->urlGenerator->generate('plugin_routed_plugin_album', $event->getContext()), 'fa-map');
+    }
+
+    public function recordDeletedAlbums(AlbumsDeletedEvent $event): void
+    {
+        $this->deletedAlbumIds = $event->getAlbumIds();
     }
 
     public function addMenuLink(MenuLinksEvent $event): void

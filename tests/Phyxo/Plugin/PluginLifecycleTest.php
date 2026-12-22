@@ -121,6 +121,27 @@ class PluginLifecycleTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->workspace . '/Plugin1');
     }
 
+    public function testActivatingAPluginWhoseFilesAreNewerUpdatesIt(): void
+    {
+        $plugins = $this->createPlugins([$this->dbPlugin('Plugin1', ExtensionStateType::INACTIVE)->setVersion('0.0.9')]);
+
+        $this->assertNull($plugins->performAction('activate', 'Plugin1'));
+
+        $this->assertSame(['update from 0.0.9 to 0.1.0'], $this->plugin->calls);
+        $this->pluginRepository->updateVersion('Plugin1', '0.1.0')->shouldHaveBeenCalledOnce();
+        $this->pluginRepository->updateState('Plugin1', ExtensionStateType::ACTIVE)->shouldHaveBeenCalledOnce();
+    }
+
+    public function testActivatingAPluginWhoseFilesDidNotChangeDoesNotUpdateIt(): void
+    {
+        $plugins = $this->createPlugins([$this->dbPlugin('Plugin1', ExtensionStateType::INACTIVE)->setVersion('0.1.0')]);
+        $this->pluginRepository->updateState('Plugin1', ExtensionStateType::ACTIVE)->shouldBeCalledOnce();
+
+        $this->assertNull($plugins->performAction('activate', 'Plugin1'));
+
+        $this->assertSame([], $this->plugin->calls);
+    }
+
     public function testAPluginWithoutClassCanBeActivated(): void
     {
         $plugins = $this->createPlugins([]);
@@ -185,6 +206,12 @@ class RecordingPlugin extends AbstractPlugin
         }
 
         $this->calls[] = 'install';
+    }
+
+    #[Override]
+    public function update(string $previousVersion, string $newVersion): void
+    {
+        $this->calls[] = sprintf('update from %s to %s', $previousVersion, $newVersion);
     }
 
     #[Override]

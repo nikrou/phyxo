@@ -23,6 +23,7 @@ use Phyxo\Conf;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AlbumMapperTest extends TestCase
@@ -89,7 +90,8 @@ class AlbumMapperTest extends TestCase
             $this->prophesize(UserRepository::class)->reveal(),
             $this->prophesize(UserCacheAlbumRepository::class)->reveal(),
             $this->prophesize(ImageAlbumRepository::class)->reveal(),
-            $this->prophesize(ImageRepository::class)->reveal()
+            $this->prophesize(ImageRepository::class)->reveal(),
+            $this->prophesize(EventDispatcherInterface::class)->reveal()
         );
 
         $expectedComputedAlbums = [

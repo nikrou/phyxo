@@ -99,6 +99,12 @@ be in the directory `public/` of the plugin: `$this->addPluginCss('MyPlugin', 'p
 The templates of the plugin are in the Twig namespace of the plugin: `@MyPlugin/map.html.twig` is
 `plugins/MyPlugin/templates/map.html.twig`.
 
+### Data about albums
+
+A plugin that stores data about albums deletes the data of the deleted albums by listening to `AlbumsDeletedEvent`.
+`getAlbumIds()` returns the ids of the deleted albums, sub-albums included. The event is not received while the plugin
+is inactive.
+
 ### A link in the menu
 
 A plugin adds a link to the block "Menu" of the menubar by listening to `MenuLinksEvent`:
@@ -185,7 +191,7 @@ public function install(): void
 #[Override]
 public function update(string $previousVersion, string $newVersion): void
 {
-    // called when the files of the plugin have been replaced by a new version
+    // called after the files of the plugin were replaced by a new version, with the code of the new version
 }
 
 #[Override]
@@ -197,6 +203,12 @@ public function uninstall(): void
 
 An exception thrown by `install()` stops the installation; its message is displayed in the admin area.
 
+`update()` is called when the `version` of `config.yaml` is higher than the recorded version: on the first request after
+the files were replaced, or when the plugin is activated if it was inactive. An exception thrown by `update()` or by a
+migration deactivates the plugin and is logged. Activating the plugin again retries the update.
+
+After replacing the files of a plugin by hand, clear the cache (`./bin/console cache:clear`).
+
 ### Tables of the plugin
 
 A plugin creates its tables with Doctrine migrations: classes of `Plugins\<plugin id>\Migrations`, in `Migrations/`,
@@ -205,8 +217,8 @@ the installation: use it for the names of the tables, and for the names of their
 MySQL, PostgreSQL and SQLite: build the SQL with `$this->platform`, as the migrations of `src/Migrations` do.
 
 - The migrations not applied yet are applied when the plugin is installed (before `install()`), activated, or updated
-  (before `update()`). After replacing the files of an active plugin by hand, deactivate the plugin and activate it
-  again.
+  (before `update()`). During the development of an active plugin, deactivate the plugin and activate it again to apply
+  a new migration without changing the version.
 - `down()` is required: it is called when the plugin is uninstalled (after `uninstall()`), and removes the tables with
   their data.
 - Never change a migration already released: add a new one.
@@ -299,6 +311,16 @@ public function photo(int $image_id, ?int $album_id, AdminPhotoTabs $adminPhotoT
 ```
 
 The template extends `__layout.html.twig` of the admin area, which shows the `tabsheet`.
+
+### A tab on the pages of an album
+
+The pages of an album in the admin area (properties, photo ranks, permissions, notification) work the same way: listen
+to `AdminTabsEvent::eventName(AdminAlbumTabs::TABS)`, whose context has the `album_id` and the `parent_id` (the album
+whose list of sub-albums led to the page, or `null`), and show the tabs with `AdminAlbumTabs::create()`:
+
+```php
+$adminAlbumTabs->create($album_id, $parent_id, 'my_plugin');
+```
 
 ## Settings
 

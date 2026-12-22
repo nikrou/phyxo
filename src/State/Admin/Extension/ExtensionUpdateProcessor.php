@@ -47,13 +47,12 @@ final readonly class ExtensionUpdateProcessor implements ProcessorInterface
                 throw Violation::of('extensionId', sprintf('No update is available for %s.', $data->extensionId));
             }
 
+            // the container must be built again, even if the update fails: it may have replaced files
+            $this->requestStack->getMainRequest()?->attributes->set(ClearCacheAfterCodeChangeSubscriber::CLEAR_CACHE_ATTRIBUTE, true);
             $this->installer->update($update);
         } catch (UpdateException|IOExceptionInterface $exception) {
             throw new HttpException(Response::HTTP_BAD_GATEWAY, $exception->getMessage(), $exception);
         }
-
-        // the code of the extension changed: the container must be built again
-        $this->requestStack->getMainRequest()?->attributes->set(ClearCacheAfterCodeChangeSubscriber::CLEAR_CACHE_ATTRIBUTE, true);
 
         return null;
     }

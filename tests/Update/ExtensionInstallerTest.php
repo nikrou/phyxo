@@ -26,6 +26,7 @@ use Phyxo\Language\LanguageActionException;
 use Phyxo\Language\Languages;
 use Phyxo\Plugin\Plugins;
 use Phyxo\Theme\Themes;
+use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Prophecy\Prophecy\ObjectProphecy;
 use Symfony\Component\Filesystem\Filesystem;
@@ -96,7 +97,7 @@ class ExtensionInstallerTest extends TestCase
         $this->assertFileDoesNotExist($archive);
     }
 
-    public function testUpdatePluginReplacesItsFilesThenCallsItsUpdate(): void
+    public function testUpdatePluginReplacesItsFilesAndLeavesItsUpdateToTheNextRequest(): void
     {
         new Filesystem()->dumpFile($this->workspace . '/plugins/MyPlugin/config.yaml', "version: 1.0.0\n");
         $this->serveArchive(201, 'phyxo_upgrade', ['MyPlugin/config.yaml' => "version: 1.1.0\n"]);
@@ -104,7 +105,24 @@ class ExtensionInstallerTest extends TestCase
         $this->createInstaller()->update($this->createUpdate(ExtensionCategory::PLUGINS, 'MyPlugin', '1.0.0', 201, '1.1.0'));
 
         $this->assertStringEqualsFile($this->workspace . '/plugins/MyPlugin/config.yaml', "version: 1.1.0\n");
-        $this->plugins->update('MyPlugin', '1.0.0')->shouldHaveBeenCalledOnce();
+        $this->plugins->update(Argument::cetera())->shouldNotHaveBeenCalled();
+    }
+
+    public function testThePluginIsLoadedBeforeItsFilesAreReplaced(): void
+    {
+        $configFile = $this->workspace . '/plugins/MyPlugin/config.yaml';
+        new Filesystem()->dumpFile($configFile, "version: 1.0.0\n");
+        $this->serveArchive(201, 'phyxo_upgrade', ['MyPlugin/config.yaml' => "version: 1.1.0\n"]);
+        $filesOfLoadedPlugin = null;
+        $this->plugins->getPluginService('MyPlugin')->will(function () use ($configFile, &$filesOfLoadedPlugin): null {
+            $filesOfLoadedPlugin ??= file_get_contents($configFile);
+
+            return null;
+        });
+
+        $this->createInstaller()->update($this->createUpdate(ExtensionCategory::PLUGINS, 'MyPlugin', '1.0.0', 201, '1.1.0'));
+
+        $this->assertSame("version: 1.0.0\n", $filesOfLoadedPlugin);
     }
 
     public function testUpdateThemeRecordsItsVersionAndRepublishesItsAssets(): void

@@ -134,10 +134,12 @@ class AdminExtensionUpdateController extends AbstractController
      */
     private function updateExtensions(Request $request, iterable $updates): void
     {
+        // before the updates: one that fails may have replaced files
+        $request->attributes->set(ClearCacheAfterCodeChangeSubscriber::CLEAR_CACHE_ATTRIBUTE, true);
+
         foreach ($updates as $update) {
             try {
                 $this->installer->update($update);
-                $request->attributes->set(ClearCacheAfterCodeChangeSubscriber::CLEAR_CACHE_ATTRIBUTE, true);
                 $this->addFlash('success', $this->translator->trans(
                     '{extension} has been updated to version {version}.',
                     ['extension' => $update->name, 'version' => $update->revision->revisionName],

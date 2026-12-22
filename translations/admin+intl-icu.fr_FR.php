@@ -831,6 +831,7 @@ return [
     'Extension {extension} has been installed.' => 'L\'extension {extension} a été installée.',
     'No update is available for {extension}.' => 'Aucune mise à jour n\'est disponible pour {extension}.',
     '{extension} has been updated to version {version}.' => '{extension} a été mis à jour en version {version}.',
+    'The update of the plugin {plugin} failed: the plugin has been deactivated. The logs give the error.' => 'La mise à jour du plugin {plugin} a échoué : le plugin a été désactivé. L\'erreur est dans les journaux.',
     'Check now' => 'Vérifier maintenant',
     'The result of the check is kept for a day.' => 'Le résultat de la vérification est conservé une journée.',
     'Language {language} has been activated' => 'La langue {language} a été activée',

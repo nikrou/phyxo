@@ -17,12 +17,15 @@ use App\Twig\ThemeLoader;
 use Override;
 use Phyxo\Extension\AbstractPlugin;
 use Phyxo\Extension\AbstractTheme;
+use Phyxo\Plugin\Plugins;
+use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\Config\Resource\GlobResource;
 use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Indexes the theme and plugin services by their id, taken from their namespace, so that an extension does not have
@@ -33,12 +36,15 @@ use Symfony\Component\DependencyInjection\Reference;
  *
  * The templates/ directory of each plugin is the Twig namespace @<plugin id>, so that a template of a plugin cannot
  * replace a template of the theme.
+ *
+ * The versions of the plugins are kept in a parameter, for PluginUpdateSubscriber.
  */
 class ExtensionPass implements CompilerPassInterface
 {
     public const string THEME_TAG = 'phyxo.theme';
     public const string PLUGIN_TAG = 'phyxo.plugin';
     public const string ID_ATTRIBUTE = 'id';
+    public const string PLUGIN_VERSIONS_PARAMETER = 'phyxo.plugin_versions';
 
     #[Override]
     public function process(ContainerBuilder $container): void
@@ -61,6 +67,22 @@ class ExtensionPass implements CompilerPassInterface
         }
 
         $this->addPluginTemplatePaths($container);
+        $this->setPluginVersions($container);
+    }
+
+    private function setPluginVersions(ContainerBuilder $container): void
+    {
+        $pluginsDir = $container->hasParameter('plugins_dir') ? $container->getParameterBag()->resolveValue($container->getParameter('plugins_dir')) : null;
+        $versions = [];
+        foreach (is_string($pluginsDir) ? glob($pluginsDir . '/*/' . Plugins::CONFIG_FILE) ?: [] : [] as $configFile) {
+            $container->addResource(new FileResource($configFile));
+            $config = Yaml::parseFile($configFile);
+            if (is_array($config) && is_scalar($config['version'] ?? null)) {
+                $versions[basename(dirname($configFile))] = (string) $config['version'];
+            }
+        }
+
+        $container->setParameter(self::PLUGIN_VERSIONS_PARAMETER, $versions);
     }
 
     private function addPluginTemplatePaths(ContainerBuilder $container): void

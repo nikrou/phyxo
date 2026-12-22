@@ -62,6 +62,10 @@ services:
     autowire: false
     autoconfigure: false
 
+  App\EventSubscriber\PluginUpdateSubscriber:
+    autowire: false
+    autoconfigure: false
+
   App\EventSubscriber\ExtensionManagerSubscriber:
     autowire: false
     autoconfigure: false

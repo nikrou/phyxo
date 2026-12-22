@@ -41,6 +41,21 @@ class PluginRepository extends ServiceEntityRepository
         return $qb->getQuery()->getResult();
     }
 
+    /**
+     * Read from the database, not from the entities already loaded.
+     */
+    public function findVersion(string $plugin_id): ?string
+    {
+        $versions = $this->createQueryBuilder('p')
+            ->select('p.version')
+            ->where('p.id = :id')
+            ->setParameter('id', $plugin_id)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return isset($versions[0]) && is_string($versions[0]) ? $versions[0] : null;
+    }
+
     public function addPlugin(Plugin $plugin): void
     {
         $this->getEntityManager()->persist($plugin);

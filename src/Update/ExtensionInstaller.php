@@ -71,6 +71,7 @@ class ExtensionInstaller
                 ExtensionCategory::LANGUAGES => $this->updateLanguage($archive, $update),
             };
         } finally {
+            OpcacheResetter::reset();
             new Filesystem()->remove($archive);
         }
     }
@@ -101,8 +102,10 @@ class ExtensionInstaller
 
     private function updatePlugin(string $archive, ExtensionUpdate $update): void
     {
+        // the container of this request creates the plugin with the arguments of its previous version; the next request
+        // calls the update() method of the new one (PluginUpdateSubscriber)
+        $this->plugins->getPluginService($update->id);
         $this->extractor->extractExtension($archive, self::CONFIG_FILE, $this->pluginsDir, $update->id);
-        $this->plugins->update($update->id, $update->currentVersion);
     }
 
     private function updateTheme(string $archive, ExtensionUpdate $update): void

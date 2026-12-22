@@ -171,22 +171,11 @@ class CoreUpdater
             $this->fs->remove($archive);
         }
 
-        $this->resetOpcache();
+        OpcacheResetter::reset();
         $this->obsoleteFileRemover->remove();
         $this->cache->invalidate();
         $this->removeOtherCaches();
         $this->fs->remove($this->updateModeFile);
-    }
-
-    /**
-     * Otherwise, for opcache.revalidate_freq seconds (2 by default), the next requests run the scripts compiled before
-     * the files were replaced, mixed with the new ones: the redirection following the update falls in that window.
-     */
-    private function resetOpcache(): void
-    {
-        if (function_exists('opcache_reset') && in_array(ini_get('opcache.restrict_api'), ['', false], true)) {
-            opcache_reset();
-        }
     }
 
     private function download(CoreVersion $version): string

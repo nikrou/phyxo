@@ -11,7 +11,6 @@
 
 namespace App\Services;
 
-use App\Entity\Plugin;
 use App\Enum\ExtensionStateType;
 use App\Repository\PluginRepository;
 use Doctrine\DBAL\Exception\TableNotFoundException;
@@ -21,9 +20,9 @@ use Symfony\Contracts\Service\ResetInterface;
 class ActivePlugins implements ResetInterface
 {
     /**
-     * @var list<string>|null
+     * @var array<string, string>|null
      */
-    private ?array $ids = null;
+    private ?array $versions = null;
 
     public function __construct(private readonly PluginRepository $pluginRepository)
     {
@@ -31,7 +30,7 @@ class ActivePlugins implements ResetInterface
 
     public function isActive(string $pluginId): bool
     {
-        return in_array($pluginId, $this->getIds(), true);
+        return isset($this->getVersions()[$pluginId]);
     }
 
     /**
@@ -39,21 +38,32 @@ class ActivePlugins implements ResetInterface
      */
     public function getIds(): array
     {
-        if ($this->ids === null) {
+        return array_map(strval(...), array_keys($this->getVersions()));
+    }
+
+    /**
+     * @return array<string, string> versions recorded in the database, by plugin id
+     */
+    public function getVersions(): array
+    {
+        if ($this->versions === null) {
             try {
-                $this->ids = array_values(array_map(static fn (Plugin $plugin): string => (string) $plugin->getId(), $this->pluginRepository->findAllByState(ExtensionStateType::ACTIVE)));
+                $this->versions = [];
+                foreach ($this->pluginRepository->findAllByState(ExtensionStateType::ACTIVE) as $plugin) {
+                    $this->versions[(string) $plugin->getId()] = (string) $plugin->getVersion();
+                }
             } catch (TableNotFoundException) {
                 // the database is not installed yet, or the tests are emptying it
-                $this->ids = [];
+                $this->versions = [];
             }
         }
 
-        return $this->ids;
+        return $this->versions;
     }
 
     #[Override]
     public function reset(): void
     {
-        $this->ids = null;
+        $this->versions = null;
     }
 }

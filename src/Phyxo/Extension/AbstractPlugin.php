@@ -50,7 +50,8 @@ abstract class AbstractPlugin implements EventSubscriberInterface, ConfigurableE
     }
 
     /**
-     * Called when the files of the plugin have been replaced by a new version. An exception is displayed.
+     * Called on the first request after the files of the plugin were replaced by a new version, or when the plugin is
+     * activated if it was inactive. An exception deactivates the plugin.
      */
     public function update(string $previousVersion, string $newVersion): void
     {

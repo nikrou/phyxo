@@ -11,7 +11,9 @@
 
 namespace Plugins\RoutedPlugin\Controller;
 
+use App\Services\AdminAlbumTabs;
 use App\Services\AdminPhotoTabs;
+use Phyxo\TabSheet\TabSheet;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -33,8 +35,19 @@ class MapController
     #[Route('/admin/routed-plugin/photo/{image_id}/{category_id}', name: 'plugin_routed_plugin_photo', defaults: ['category_id' => null], requirements: ['image_id' => '\d+', 'category_id' => '\d+'])]
     public function photo(int $image_id, ?int $category_id, AdminPhotoTabs $adminPhotoTabs): Response
     {
+        return $this->listTabs($adminPhotoTabs->create($image_id, $category_id, 'routed_plugin'));
+    }
+
+    #[Route('/admin/routed-plugin/album/{album_id}/{parent_id}', name: 'plugin_routed_plugin_album', defaults: ['parent_id' => null], requirements: ['album_id' => '\d+', 'parent_id' => '\d+'])]
+    public function album(int $album_id, ?int $parent_id, AdminAlbumTabs $adminAlbumTabs): Response
+    {
+        return $this->listTabs($adminAlbumTabs->create($album_id, $parent_id, 'routed_plugin'));
+    }
+
+    private function listTabs(TabSheet $tabSheet): Response
+    {
         $tabs = [];
-        foreach ($adminPhotoTabs->create($image_id, $category_id, 'routed_plugin') as $name => $tab) {
+        foreach ($tabSheet as $name => $tab) {
             $tabs[] = $name . ($tab->getSelected() ? ' (selected)' : '');
         }
 

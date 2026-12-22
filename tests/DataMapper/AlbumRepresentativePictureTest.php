@@ -28,6 +28,7 @@ use Phyxo\Conf;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
@@ -173,7 +174,8 @@ class AlbumRepresentativePictureTest extends KernelTestCase
             $userRepository,
             $userCacheAlbumRepository,
             $imageAlbumRepository,
-            $imageRepository
+            $imageRepository,
+            $this->prophesize(EventDispatcherInterface::class)->reveal()
         );
 
         return $albumMapper->getInfosOfImages($this->john, [$this->holidays], $image_ids, $imageMapper);

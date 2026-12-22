@@ -116,8 +116,7 @@ class Plugins extends Extensions
                     } elseif ($crt_db_plugin->getState() === ExtensionStateType::ACTIVE) {
                         break;
                     } else {
-                        // the files may have been replaced by hand since the last activation
-                        $this->pluginMigrator?->migrate($plugin_id, $this->getPluginDir($plugin_id));
+                        $this->applyReplacedFiles($plugin_id, (string) $crt_db_plugin->getVersion());
                     }
 
                     if ($error === null && isset($this->db_plugins[$plugin_id])) {
@@ -176,6 +175,18 @@ class Plugins extends Extensions
         }
 
         return $error;
+    }
+
+    /**
+     * The files of an inactive plugin may have been replaced since it was deactivated.
+     */
+    private function applyReplacedFiles(string $plugin_id, string $recorded_version): void
+    {
+        if (isset($this->fs_plugins[$plugin_id]) && version_compare($recorded_version, (string) $this->fs_plugins[$plugin_id]['version'], '<')) {
+            $this->update($plugin_id, $recorded_version);
+        } else {
+            $this->pluginMigrator?->migrate($plugin_id, $this->getPluginDir($plugin_id));
+        }
     }
 
     public function update(string $plugin_id, string $previous_version): void

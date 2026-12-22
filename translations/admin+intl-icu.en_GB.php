@@ -812,6 +812,7 @@ return [
     'Extension {extension} has been installed.' => 'Extension {extension} has been installed.',
     'No update is available for {extension}.' => 'No update is available for {extension}.',
     '{extension} has been updated to version {version}.' => '{extension} has been updated to version {version}.',
+    'The update of the plugin {plugin} failed: the plugin has been deactivated. The logs give the error.' => 'The update of the plugin {plugin} failed: the plugin has been deactivated. The logs give the error.',
     'Check now' => 'Check now',
     'The result of the check is kept for a day.' => 'The result of the check is kept for a day.',
     'Language {language} has been activated' => 'Language {language} has been activated',

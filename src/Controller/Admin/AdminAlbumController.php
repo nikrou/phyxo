@@ -24,13 +24,13 @@ use App\Repository\UserCacheRepository;
 use App\Repository\UserInfosRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
+use App\Services\AdminAlbumTabs;
 use Doctrine\Persistence\ManagerRegistry;
 use LogicException;
 use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\ImageStandardParams;
-use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,20 +42,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminAlbumController extends AbstractController
 {
-    private TranslatorInterface $translator;
-
-    protected function setTabsheet(int $album_id, string $section = 'properties', ?int $parent_id = null): TabSheet
-    {
-        $tabsheet = new TabSheet();
-        $tabsheet->add('properties', $this->translator->trans('Properties', [], 'admin'), $this->generateUrl('admin_album', ['album_id' => $album_id, 'parent_id' => $parent_id]), 'fa-pencil');
-        $tabsheet->add('sort_order', $this->translator->trans('Manage photo ranks', [], 'admin'), $this->generateUrl('admin_album_sort_order', ['album_id' => $album_id, 'parent_id' => $parent_id]), 'fa-random');
-        $tabsheet->add('permissions', $this->translator->trans('Permissions', [], 'admin'), $this->generateUrl('admin_album_permissions', ['album_id' => $album_id, 'parent_id' => $parent_id]), 'fa-lock');
-        $tabsheet->add('notification', $this->translator->trans('Notification', [], 'admin'), $this->generateUrl('admin_album_notification', ['album_id' => $album_id, 'parent_id' => $parent_id]), 'fa-envelope');
-        $tabsheet->select($section);
-
-        return $tabsheet;
-    }
-
     #[Route('/admin/album/{album_id}/edit/{parent_id}', name: 'admin_album', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+', 'album_id' => '\d+'])]
     public function properties(
         Request $request,
@@ -67,10 +53,10 @@ class AdminAlbumController extends AbstractController
         ImageAlbumRepository $imageAlbumRepository,
         ImageMapper $imageMapper,
         ManagerRegistry $managerRegistry,
+        AdminAlbumTabs $adminAlbumTabs,
         ?int $parent_id = null,
     ): Response {
         $tpl_params = [];
-        $this->translator = $translator;
 
         $album = $albumMapper->getRepository()->find($album_id);
 
@@ -219,7 +205,7 @@ class AdminAlbumController extends AbstractController
         $tpl_params['CACHE_KEYS'] = Utils::getAdminClientCacheKeys($managerRegistry, ['categories'], $this->generateUrl('homepage'));
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_albums_options');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet($album_id, 'properties', $parent_id);
+        $tpl_params['tabsheet'] = $adminAlbumTabs->create($album_id, $parent_id, 'properties');
 
         return $this->render('album_properties.html.twig', $tpl_params);
     }
@@ -232,10 +218,10 @@ class AdminAlbumController extends AbstractController
         AlbumMapper $albumMapper,
         ImageStandardParams $image_std_params,
         TranslatorInterface $translator,
+        AdminAlbumTabs $adminAlbumTabs,
         ?int $parent_id = null,
     ): Response {
         $tpl_params = [];
-        $this->translator = $translator;
 
         $album = $albumMapper->getRepository()->find($album_id);
 
@@ -355,7 +341,7 @@ class AdminAlbumController extends AbstractController
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_albums_options');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
         $tpl_params['ALBUM_ID'] = $album_id;
-        $tpl_params['tabsheet'] = $this->setTabsheet($album_id, 'sort_order', $parent_id);
+        $tpl_params['tabsheet'] = $adminAlbumTabs->create($album_id, $parent_id, 'sort_order');
 
         return $this->render('album_sort_order.html.twig', $tpl_params);
     }
@@ -372,10 +358,10 @@ class AdminAlbumController extends AbstractController
         UserRepository $userRepository,
         GroupRepository $groupRepository,
         ManagerRegistry $managerRegistry,
+        AdminAlbumTabs $adminAlbumTabs,
         ?int $parent_id = null,
     ): Response {
         $tpl_params = [];
-        $this->translator = $translator;
 
         $album = $albumMapper->getRepository()->find($album_id);
 
@@ -510,7 +496,7 @@ class AdminAlbumController extends AbstractController
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_albums');
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_albums_options');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet($album_id, 'permissions', $parent_id);
+        $tpl_params['tabsheet'] = $adminAlbumTabs->create($album_id, $parent_id, 'permissions');
 
         return $this->render('album_permissions.html.twig', $tpl_params);
     }
@@ -526,10 +512,10 @@ class AdminAlbumController extends AbstractController
         GroupRepository $groupRepository,
         ImageMapper $imageMapper,
         TranslatorInterface $translator,
+        AdminAlbumTabs $adminAlbumTabs,
         ?int $parent_id = null,
     ): Response {
         $tpl_params = [];
-        $this->translator = $translator;
 
         $album = $albumMapper->getRepository()->find($album_id);
 
@@ -596,7 +582,7 @@ class AdminAlbumController extends AbstractController
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_albums');
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_albums_options');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet($album_id, 'notification', $parent_id);
+        $tpl_params['tabsheet'] = $adminAlbumTabs->create($album_id, $parent_id, 'notification');
 
         return $this->render('album_notification.html.twig', $tpl_params);
     }
