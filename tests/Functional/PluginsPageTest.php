@@ -120,6 +120,7 @@ class PluginsPageTest extends WebTestCase
 
     public function testTheListenersOfAPluginRunOnlyWhileItIsActive(): void
     {
+        $this->getEntityManager()->persist(new Language()->setId('fr_FR')->setName('Français'));
         $plugin = new Plugin()->setId(self::PLUGIN)->setVersion('0.1.0')->setState(ExtensionStateType::INACTIVE);
         $this->getEntityManager()->persist($plugin);
         $this->getEntityManager()->flush();

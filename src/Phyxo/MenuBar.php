@@ -102,32 +102,17 @@ class MenuBar
     protected function linksBlock(): void
     {
         if (($block = $this->menu->getBlock('mbLinks')) && !empty($this->conf['links'])) {
-            $data = [];
-            foreach ($this->conf['links'] as $url => $url_data) {
-                if (!is_array($url_data)) {
-                    $url_data = ['label' => $url_data];
+            $links = [];
+            foreach ($this->conf['links'] as $url => $link) {
+                if (!is_array($link)) {
+                    $link = ['label' => $link];
                 }
 
-                $tpl_var = [
-                    'URL' => $url,
-                    'LABEL' => $url_data['label'],
-                ];
-
-                if (!isset($url_data['new_window']) || $url_data['new_window']) {
-                    $tpl_var['new_window'] = [
-                        'NAME' => ($url_data['nw_name'] ?? ''),
-                        'FEATURES' => ($url_data['nw_features'] ?? ''),
-                    ];
-                }
-
-                $data[] = $tpl_var;
+                $links[] = ['name' => $link['label'], 'url' => $url, 'new_window' => $link['new_window'] ?? true];
             }
 
-            $block->setData($data);
-
-            if ($block->getData() !== []) {
-                $block->setTemplate('menubar_links');
-            }
+            $block->setData(['links' => $links]);
+            $block->setTemplate('menubar_dropdown');
         }
     }
 

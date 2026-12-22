@@ -57,6 +57,13 @@ While the gallery is locked (admin maintenance page), visitors who are not admin
 `gallery_locked` (HTTP 503); for the administrators, the request attribute `_gallery_locked` is set, so that
 `__layout.html.twig` can remind them (`app.request.attributes.get('_gallery_locked')`).
 
+### Dropdowns of links in the menu
+
+The template `menubar_dropdown` lays out a dropdown of links of the menubar: the links of `$conf['links']`, and the
+dropdowns added by plugins (`LanguageSwitcher` adds one). It is included with `block`: `block.title` is the title to
+translate, and `block.data.links` the links, each with a `name`, a `url` and sometimes a `title` and `new_window`
+(boolean). A theme without `treflez` as parent must have this template.
+
 ### Zones for plugins
 
 A zone is a place of a template where plugins add content (a map, a button…). The Twig function `template_zone()`

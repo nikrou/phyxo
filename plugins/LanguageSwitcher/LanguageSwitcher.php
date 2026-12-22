@@ -11,38 +11,64 @@
 
 namespace Plugins\LanguageSwitcher;
 
+use App\Entity\Language;
 use App\Events\BlockEvent;
-use Phyxo\Block\DisplayBlock;
-use Phyxo\Block\RegisteredBlock;
+use App\Repository\LanguageRepository;
+use App\Services\AssetsManager;
+use App\Twig\ThemeLoader;
+use Override;
 use Phyxo\Extension\AbstractPlugin;
-use Symfony\Component\Intl\Locales;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 class LanguageSwitcher extends AbstractPlugin
 {
+    private const int MAX_LANGUAGES = 5;
+
+    public function __construct(
+        AssetsManager $assetsManager,
+        ThemeLoader $themeLoader,
+        private readonly RequestStack $requestStack,
+        private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly LanguageRepository $languageRepository,
+    ) {
+        parent::__construct($assetsManager, $themeLoader);
+    }
+
+    #[Override]
     public static function getSubscribedEvents(): array
     {
         return [
-            BlockEvent::class => 'addBlock'
+            BlockEvent::class => 'addLanguagesMenu',
         ];
     }
 
-    public function addBlock(BlockEvent $event): void
+    public function addLanguagesMenu(BlockEvent $event): void
     {
-        $menu = $event->getMenu();
-
-        $menu->registerBlock(new RegisteredBlock('mbLanguages', 'Languages', 'languageSwitcher', [$this, 'languageData']));
+        $event->addDropdown('mbLanguages', 'Languages', $this->getLanguageLinks(), self::getPluginId());
     }
 
-    public function languageData(DisplayBlock $block): void
+    /**
+     * @return list<array{name: string, url: string}>
+     */
+    private function getLanguageLinks(): array
     {
-        $block->setData(
-            ['locales' => [
-                ['code' => 'fr_FR', 'name' => Locales::getName('fr', 'fr')],
-                ['code' => 'en_GB', 'name' => Locales::getName('en', 'en')]
-            ]]
-        );
-        $block->setTemplate('menubar_languages');
+        // the menu is rendered in a sub-request: the page to display in another language is the main request
+        $attributes = $this->requestStack->getMainRequest()?->attributes;
+        $route = $attributes?->get('_route');
+        $routeParams = $attributes?->get('_route_params');
+        if (!is_string($route) || !is_array($routeParams)) {
+            return [];
+        }
 
-        $this->getThemeLoader()->addPath(__DIR__ . '/templates');
+        $activeLanguages = $this->languageRepository->findBy([], ['name' => 'ASC'], self::MAX_LANGUAGES);
+        if (count($activeLanguages) < 2) {
+            return [];
+        }
+
+        return array_map(fn (Language $language): array => [
+            'name' => (string) $language->getName(),
+            'url' => $this->urlGenerator->generate($route, ['_locale' => $language->getId()] + $routeParams),
+        ], $activeLanguages);
     }
 }

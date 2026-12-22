@@ -153,6 +153,37 @@ class PluginControllerTest extends WebTestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertCount(0, $crawler->filter('a:contains("World map")'));
+        $this->assertCount(0, $crawler->filter('button:contains("Places")'));
+    }
+
+    public function testAnActivePluginAddsADropdownToTheMenu(): void
+    {
+        $this->insertInstallationConfiguration();
+        $this->savePlugin(ExtensionStateType::ACTIVE);
+        $album = $this->createAlbum('Travels');
+        $this->createImage('Lake', [$album]);
+
+        $crawler = $this->client->request('GET', sprintf('/album/%d', $album->getId()));
+
+        $this->assertResponseIsSuccessful();
+        $links = $crawler->filterXPath('//li[button[normalize-space() = "Places"]]//a');
+        $this->assertSame(
+            [['Lakes & rivers', '/routed-plugin/map/1', 'Photos of lakes'], ['Mountains', '/routed-plugin/map/2', null]],
+            $links->each(static fn ($link): array => [$link->text(), $link->attr('href'), $link->attr('title')])
+        );
+        $this->assertCount(0, $crawler->filter('button:contains("Nowhere")'));
+    }
+
+    public function testTheDropdownOfAPluginCanBeMovedOrHiddenInTheAdminArea(): void
+    {
+        $this->savePlugin(ExtensionStateType::ACTIVE);
+        $this->client->loginUser($this->createUser('admin', UserStatusType::WEBMASTER));
+
+        $this->client->request('GET', '/admin/menubar');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('#menu_mbRoutedPlugin', 'Places');
+        $this->assertSelectorTextContains('#menu_mbRoutedPlugin .menuAuthor', 'RoutedPlugin');
     }
 
     private function savePlugin(ExtensionStateType $state): void

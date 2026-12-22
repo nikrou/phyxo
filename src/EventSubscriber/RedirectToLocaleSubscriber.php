@@ -15,6 +15,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Intl\Locales;
 use Symfony\Component\Routing\RouterInterface;
 
 class RedirectToLocaleSubscriber implements EventSubscriberInterface
@@ -38,7 +39,9 @@ class RedirectToLocaleSubscriber implements EventSubscriberInterface
             return;
         }
 
-        if ($locale = $request->attributes->get('_locale')) {
+        $locale = $request->query->getString('_locale');
+        // the locale is kept in the session: an invalid one would break every page
+        if ($locale !== '' && Locales::exists($locale)) {
             $request->getSession()->set('_locale', $locale);
             $response = new RedirectResponse($this->router->generate($request->attributes->get('_route'), $request->attributes->get('_route_params')));
             $event->setResponse($response);

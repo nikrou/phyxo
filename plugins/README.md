@@ -95,8 +95,7 @@ be in the directory `public/` of the plugin: `$this->addPluginCss('MyPlugin', 'p
 `public/` and the PHP files are not served.
 
 The templates of the plugin are in the Twig namespace of the plugin: `@MyPlugin/map.html.twig` is
-`plugins/MyPlugin/templates/map.html.twig`. A block of the menu names its template without namespace: the listener
-adds the directory first (`$this->getThemeLoader()->addPath(__DIR__ . '/templates')`, as `LanguageSwitcher` does).
+`plugins/MyPlugin/templates/map.html.twig`.
 
 ### A link in the menu
 
@@ -111,6 +110,28 @@ public function addMenuLink(MenuLinksEvent $event): void
 
 The links of Phyxo keep their place: a link with the id of one of them (`tags`, `search`, `comments`, `about`,
 `rss`) is ignored.
+
+### A dropdown in the menu
+
+A plugin adds a dropdown of links to the menubar by listening to `BlockEvent`, as `LanguageSwitcher` does. The theme
+lays it out (template `menubar_dropdown`), and the administrator can move or hide it (*Menu Management*):
+
+```php
+public function addPlacesMenu(BlockEvent $event): void
+{
+    $event->addDropdown('mbMyPluginPlaces', 'Places', [
+        ['name' => 'Lakes', 'url' => $this->urlGenerator->generate('plugin_my_plugin_map', ['place' => 'lakes'])],
+        ['name' => 'Mountains', 'url' => $this->urlGenerator->generate('plugin_my_plugin_map', ['place' => 'mountains'])],
+    ], self::getPluginId());
+}
+```
+
+The first argument is the id of the block, unique in the menubar. The title is translated by the theme; the names of
+the links are displayed as they are. A link can also have a `title` (its tooltip) and `new_window` (`true` opens it
+in a new window). A dropdown without link is not displayed.
+
+For anything else than links, register a block with its own template: `$event->getMenu()->registerBlock()`. That template
+is named without namespace, so add its directory first: `$this->getThemeLoader()->addPath(__DIR__ . '/templates')`.
 
 ### Zones of the templates
 

@@ -1,0 +1,8 @@
+<li class="nav-item dropdown">
+  <button type="button" class="btn btn-link nav-link dropdown-toggle" data-toggle="dropdown">{{block.title|trans}}</button>
+  <div class="dropdown-menu dropdown-menu-right" role="menu">
+    {% for link in block.data.links %}
+      <a class="dropdown-item" href="{{link.url}}"{% if link.title is defined %} title="{{link.title}}"{% endif %}{% if link.new_window|default(false) %} target="_blank" rel="noopener"{% endif %}>{{link.name}}</a>
+    {% endfor %}
+  </div>
+</li>

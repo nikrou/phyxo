@@ -17,7 +17,7 @@ namespace Phyxo\Block;
 class DisplayBlock
 {
     private int $position;
-    private string $title;
+    private string $title = '';
 
     /** @var array<string, mixed> */
     public array $data = [];

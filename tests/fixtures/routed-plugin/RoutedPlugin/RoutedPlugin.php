@@ -12,6 +12,7 @@
 namespace Plugins\RoutedPlugin;
 
 use App\Events\AdminTabsEvent;
+use App\Events\BlockEvent;
 use App\Events\MenuLinksEvent;
 use App\Services\AdminPhotoTabs;
 use App\Services\AssetsManager;
@@ -33,6 +34,7 @@ class RoutedPlugin extends AbstractPlugin
         return [
             AdminTabsEvent::eventName(AdminPhotoTabs::TABS) => 'addPhotoTab',
             MenuLinksEvent::class => 'addMenuLink',
+            BlockEvent::class => 'addDropdowns',
         ];
     }
 
@@ -51,5 +53,14 @@ class RoutedPlugin extends AbstractPlugin
     {
         $event->addLink('routed_plugin', 'World map', $this->urlGenerator->generate('plugin_routed_plugin_map', ['album_id' => 0]));
         $event->addLink('about', 'Not the about page', '/elsewhere');
+    }
+
+    public function addDropdowns(BlockEvent $event): void
+    {
+        $event->addDropdown('mbRoutedPlugin', 'Places', [
+            ['name' => 'Lakes & rivers', 'url' => '/routed-plugin/map/1', 'title' => 'Photos of lakes'],
+            ['name' => 'Mountains', 'url' => '/routed-plugin/map/2'],
+        ], self::getPluginId());
+        $event->addDropdown('mbRoutedPluginEmpty', 'Nowhere', [], self::getPluginId());
     }
 }
