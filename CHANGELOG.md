@@ -1,5 +1,8 @@
-# Phyxo 5.0.1 - 2026-12-20
+# Phyxo 5.0.1 - 2026-12-22
 
+- Fix small security issue
+
+# Phyxo 5.0.1 - 2026-12-20
 - Fix small issues
 - Fix upgrade	
 	

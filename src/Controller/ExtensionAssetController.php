@@ -21,6 +21,16 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ExtensionAssetController extends AbstractController
 {
+    /**
+     * Only these files are public: an extension also holds PHP sources, templates and configuration files.
+     */
+    private const array PUBLIC_FILE_EXTENSIONS = [
+        'css', 'js', 'mjs', 'map',
+        'avif', 'gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'webp',
+        'eot', 'otf', 'ttf', 'woff', 'woff2',
+        'mp3', 'mp4', 'ogg', 'vtt', 'webm',
+    ];
+
     public function __construct(private readonly MimeTypeGuesserInterface $mimeTypes)
     {
     }
@@ -28,36 +38,40 @@ class ExtensionAssetController extends AbstractController
     #[Route('/asset/plugin/{id}/{path}', name: 'plugin_asset', requirements: ['id' => '[^/]*', 'path' => '.+'])]
     public function pluginAsset(string $id, string $path, string $pluginsDir): Response
     {
-        $asset_path = sprintf('%s/%s/%s', $pluginsDir, $id, $path);
-
-        if (!$this->isAssetInRightDirectory($asset_path, $pluginsDir . DIRECTORY_SEPARATOR . $id)) {
-            throw new NotFoundHttpException(sprintf('Asset "%s" not found"', $path));
-        }
-
-        return $this->sendFile($asset_path);
+        return $this->sendExtensionAsset($pluginsDir, $id, $path);
     }
 
     #[Route('/asset/theme/{id}/{path}', name: 'theme_asset', requirements: ['id' => '[^/]*', 'path' => '.+'])]
     public function themeAsset(string $id, string $path, string $themesDir): Response
     {
-        $asset_path = sprintf('%s/%s/%s', $themesDir, $id, $path);
-
-        if (!$this->isAssetInRightDirectory($asset_path, $themesDir . DIRECTORY_SEPARATOR . $id)) {
-            throw new NotFoundHttpException(sprintf('Asset "%s" not found"', $path));
-        }
-
-        return $this->sendFile($asset_path);
+        return $this->sendExtensionAsset($themesDir, $id, $path);
     }
 
-    protected function isAssetInRightDirectory(string $path, string $assetDirectory): bool
+    private function sendExtensionAsset(string $extensionsDir, string $id, string $path): Response
+    {
+        $assetPath = sprintf('%s/%s/%s', $extensionsDir, $id, $path);
+
+        if (in_array($id, ['', '.', '..'], true) || !$this->isPublicFile($assetPath) || !$this->isInDirectory($assetPath, $extensionsDir . '/' . $id)) {
+            throw new NotFoundHttpException(sprintf('Asset "%s" not found', $path));
+        }
+
+        return $this->sendFile($assetPath);
+    }
+
+    private function isPublicFile(string $path): bool
+    {
+        return is_file($path) && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PUBLIC_FILE_EXTENSIONS, true);
+    }
+
+    private function isInDirectory(string $path, string $directory): bool
     {
         $realPath = realpath($path);
-        $realAssetDirectory = realpath($assetDirectory);
-        if ($realPath === false || $realAssetDirectory === false) {
+        $realDirectory = realpath($directory);
+        if ($realPath === false || $realDirectory === false) {
             return false;
         }
 
-        return str_starts_with($realPath, $realAssetDirectory);
+        return str_starts_with($realPath, $realDirectory . DIRECTORY_SEPARATOR);
     }
 
     protected function sendFile(string $path): Response
