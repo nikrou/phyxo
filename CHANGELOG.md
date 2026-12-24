@@ -15,6 +15,8 @@
 - Fix visitors able to change, validate or delete the comments of other users
 - Require a form and a token to manage comments and in the batch manager
 - Fix deleting multiple size images in the batch manager
+- Require a form and a token to change the configuration and the menus
+- Fix saving the configuration of photo sizes
 
 # Phyxo 5.0.3 - 2026-12-24
 

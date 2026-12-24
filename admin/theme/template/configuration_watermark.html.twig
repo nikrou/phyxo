@@ -8,6 +8,7 @@
 
 {% block content %}
     <form method="post" action="{{F_ACTION}}" class="watermark" enctype="multipart/form-data">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminConfigurationController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <div class="form-row align-items-center" id="new-watermark">
 		<div class="col-auto">

@@ -28,6 +28,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminMenubarController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_menubar';
+
     #[Route('/admin/menubar', name: 'admin_menubar')]
     public function index(Conf $conf, EventDispatcherInterface $eventDispatcher): Response
     {
@@ -60,31 +62,35 @@ class AdminMenubarController extends AbstractController
         return $this->render('menubar.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/menubar/update', name: 'admin_menubar_update')]
+    #[Route('/admin/menubar/update', name: 'admin_menubar_update', methods: ['POST'])]
     public function update(Request $request, Conf $conf, EventDispatcherInterface $eventDispatcher, TranslatorInterface $translator): Response
     {
-        if ($request->isMethod('POST')) {
-            $menu = new BlockManager('menubar');
-            $menu->loadDefaultBlocks();
-            $menu->loadRegisteredBlocks($eventDispatcher);
-            $reg_blocks = $menu->getRegisteredBlocks();
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
 
-            $mb_conf = $conf['blk_menubar'] ?? [];
-
-            foreach ($mb_conf as $id => $pos) {
-                $hide = $request->request->get('hide_' . $id);
-                $mb_conf[$id] = ($hide ? -1 : +1) * abs($pos);
-
-                if ($pos = $request->request->get('pos_' . $id)) {
-                    $mb_conf[$id] = $mb_conf[$id] > 0 ? (int) $pos : -(int) $pos;
-                }
-            }
-
-            $mb_conf = $this->makeConsecutive($reg_blocks, $mb_conf);
-            $conf->addOrUpdateParam('blk_' . $menu->getId(), $mb_conf, ConfEnum::JSON);
-
-            $this->addFlash('success', $translator->trans('Order of menubar items has been updated successfully.', [], 'admin'));
+            return $this->redirectToRoute('admin_menubar');
         }
+
+        $menu = new BlockManager('menubar');
+        $menu->loadDefaultBlocks();
+        $menu->loadRegisteredBlocks($eventDispatcher);
+        $reg_blocks = $menu->getRegisteredBlocks();
+
+        $mb_conf = $conf['blk_menubar'] ?? [];
+
+        foreach ($mb_conf as $id => $pos) {
+            $hide = $request->request->get('hide_' . $id);
+            $mb_conf[$id] = ($hide ? -1 : +1) * abs($pos);
+
+            if ($pos = $request->request->get('pos_' . $id)) {
+                $mb_conf[$id] = $mb_conf[$id] > 0 ? (int) $pos : -(int) $pos;
+            }
+        }
+
+        $mb_conf = $this->makeConsecutive($reg_blocks, $mb_conf);
+        $conf->addOrUpdateParam('blk_' . $menu->getId(), $mb_conf, ConfEnum::JSON);
+
+        $this->addFlash('success', $translator->trans('Order of menubar items has been updated successfully.', [], 'admin'));
 
         return $this->redirectToRoute('admin_menubar');
     }

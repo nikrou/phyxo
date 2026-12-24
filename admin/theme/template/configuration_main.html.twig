@@ -8,6 +8,7 @@
 
 {% block content %}
     <form method="post" action="{{F_ACTION}}" class="properties">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminConfigurationController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Basic settings'|trans}}</h3>
 	    <p>

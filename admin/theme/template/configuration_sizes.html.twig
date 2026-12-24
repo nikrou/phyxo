@@ -8,6 +8,7 @@
 
 {% block content %}
     <form method="post" action="{{F_ACTION}}" class="properties">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminConfigurationController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Original Size'|trans}}</h3>
 	    <div>
@@ -124,7 +125,7 @@
 		{% endif %}
 	    </p>
 	    <p>
-		<a class="btn btn-reset" href="{{path('admin_configuration_sizes_restore')}}" onclick="return confirm('{{'Are you sure?'|trans}}');">{{'Reset to default values'|trans}}</a>
+		<button type="submit" form="restore-sizes-form" class="btn btn-reset" onclick="return confirm('{{'Are you sure?'|trans}}');">{{'Reset to default values'|trans}}</button>
 	    </p>
 	</div>
 
@@ -145,8 +146,10 @@
 	{% endif %}
 
 	<p>
-	    <input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	    <input type="submit" class="btn btn-submit" name="submit" value="{{'Save Settings'|trans}}">
 	</p>
+    </form>
+    <form id="restore-sizes-form" action="{{path('admin_configuration_sizes_restore')}}" method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminConfigurationController::CSRF_TOKEN_ID')) }}">
     </form>
 {% endblock %}

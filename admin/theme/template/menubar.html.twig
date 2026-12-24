@@ -7,6 +7,7 @@
 
 {% block content %}
     <form id="menuOrdering" action="{{path('admin_menubar_update')}}" method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminMenubarController::CSRF_TOKEN_ID')) }}">
 	<ul class="menuUl">
 	    {% for block in blocks %}
 		<li class="menuLi {% if block.pos<0 %}menuLi_hidden{% endif %}" id="menu_{{block.reg.getId}}">
