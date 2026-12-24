@@ -53,7 +53,7 @@ class AdminMaintenanceController extends AbstractController
     #[Route(
         '/admin/maintenace/{action}',
         name: 'admin_maintenance_action',
-        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_detail|history_summary|feeds|database|search|obsolete'],
+        requirements: ['action' => 'configuration|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_detail|history_summary|feeds|database|search|obsolete'],
         methods: ['POST']
     )]
     public function index(
@@ -87,14 +87,6 @@ class AdminMaintenanceController extends AbstractController
             case 'configuration':
                 $this->fixConfiguration($conf);
                 $this->addFlash('success', $translator->trans('Database configuration has been fixed.', [], 'admin'));
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'lock_gallery':
-                $conf['gallery_locked'] = true;
-
-                return $this->redirectToRoute('admin_maintenance');
-            case 'unlock_gallery':
-                $conf['gallery_locked'] = false;
 
                 return $this->redirectToRoute('admin_maintenance');
             case 'albums':
@@ -264,12 +256,6 @@ class AdminMaintenanceController extends AbstractController
         $purge_urls[$translator->trans(ImageSizeType::CUSTOM->value, [], 'admin')] = $this->generateUrl('admin_maintenance_derivatives', ['type' => ImageSizeType::CUSTOM->value]);
 
         $tpl_params['purge_derivatives'] = $purge_urls;
-
-        if ($conf['gallery_locked']) {
-            $tpl_params['U_MAINT_UNLOCK_GALLERY'] = $this->generateUrl('admin_maintenance_action', ['action' => 'unlock_gallery']);
-        } else {
-            $tpl_params['U_MAINT_LOCK_GALLERY'] = $this->generateUrl('admin_maintenance_action', ['action' => 'lock_gallery']);
-        }
 
         return $this->render('maintenance.html.twig', $tpl_params);
     }

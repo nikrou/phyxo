@@ -6,18 +6,6 @@
 {% endblock %}
 
 {% block content %}
-	<ul>
-		{% if U_MAINT_LOCK_GALLERY is defined %}
-			<li>
-				<button type="submit" form="maintenance-action" formaction="{{U_MAINT_LOCK_GALLERY}}" class="btn btn-link p-0 align-baseline" onclick="return confirm('{{'A locked gallery is only visible to administrators'|trans}}');">{{'Lock gallery'|trans}}</button>
-			</li>
-		{% else %}
-			<li>
-				<button type="submit" form="maintenance-action" formaction="{{U_MAINT_UNLOCK_GALLERY}}" class="btn btn-link p-0 align-baseline">{{'Unlock gallery'|trans}}</button>
-			</li>
-		{% endif %}
-	</ul>
-
 	{% if advanced_features is defined  %}
 		<ul>
 			{% for feature in advanced_features %}

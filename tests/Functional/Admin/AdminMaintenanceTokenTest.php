@@ -81,6 +81,14 @@ class AdminMaintenanceTokenTest extends WebTestCase
         $this->assertSame(0, $this->countTags());
     }
 
+    public function testThePageDoesNotOfferToLockTheGallery(): void
+    {
+        $crawler = $this->client->request('GET', '/admin/maintenace');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('[formaction*="lock_gallery"]'));
+    }
+
     /**
      * The actions are not sent: some of them change the files of the project.
      */
