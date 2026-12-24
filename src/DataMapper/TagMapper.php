@@ -353,6 +353,30 @@ class TagMapper
         $this->invalidateUserCacheNbTags();
     }
 
+    public function duplicateTag(Tag $source, string $name): void
+    {
+        $duplicate = new Tag();
+        $duplicate->setName($name);
+        $duplicate->setUrlName($name);
+        $duplicate->setLastModified(new DateTime());
+        $this->getRepository()->addOrUpdateTag($duplicate);
+        $this->imageTagRepository->copyToTag($source, $duplicate);
+
+        $this->invalidateUserCacheNbTags();
+    }
+
+    /**
+     * @param Tag[] $tags
+     */
+    public function mergeTags(array $tags, Tag $destination): void
+    {
+        foreach ($tags as $tag) {
+            $this->imageTagRepository->copyToTag($tag, $destination);
+        }
+
+        $this->deleteTags(array_map(fn (Tag $tag): int => $tag->getId(), $tags));
+    }
+
     /**
      * Set tags of images. Overwrites all existing associations.
      *

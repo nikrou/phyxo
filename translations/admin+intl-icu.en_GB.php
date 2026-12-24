@@ -816,7 +816,7 @@ return [
     'group(s) deleted' => 'group(s) deleted',
     'You have %d orphan tags: %s.' => 'You have %d orphan tags: %s.',
     'No destination tag selected' => 'No destination tag selected',
-    'Tags <em>{tags_deleted}</em> merged into tag <em>{destination_tag}</em>' => 'Tags <em>{tags_deleted}</em> merged into tag <em>{destination_tag}</em>',
+    'Tags "{tags_deleted}" merged into tag "{destination_tag}"' => 'Tags "{tags_deleted}" merged into tag "{destination_tag}"',
     'The tags were deleted' => 'The tags were deleted',
     'The tag was deleted' => 'The tag was deleted',
     'Orphan tags deleted' => 'Orphan tags deleted',

@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\ImageTag;
+use App\Entity\Tag;
 use App\Enum\UserPrivacyLevelType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
@@ -33,6 +34,39 @@ class ImageTagRepository extends ServiceEntityRepository
     {
         $this->getEntityManager()->persist($image_tag);
         $this->getEntityManager()->flush();
+    }
+
+    public function copyToTag(Tag $source, Tag $destination): void
+    {
+        $existing = [];
+        foreach ($this->findBy(['tag' => $destination]) as $image_tag) {
+            $existing[$image_tag->getImage()->getId()] = $image_tag;
+        }
+
+        foreach ($this->findBy(['tag' => $source]) as $image_tag) {
+            $copy = $existing[$image_tag->getImage()->getId()] ?? null;
+            if ($copy instanceof ImageTag && (!$this->isPendingAddition($copy) || $this->isPendingAddition($image_tag))) {
+                continue;
+            }
+
+            if (!$copy instanceof ImageTag) {
+                $copy = new ImageTag();
+                $copy->setImage($image_tag->getImage());
+                $copy->setTag($destination);
+            }
+
+            $copy->setCreatedBy($image_tag->getCreatedBy());
+            $copy->setValidated($image_tag->isValidated());
+            $copy->setStatus($image_tag->getStatus());
+            $this->getEntityManager()->persist($copy);
+        }
+
+        $this->getEntityManager()->flush();
+    }
+
+    private function isPendingAddition(ImageTag $image_tag): bool
+    {
+        return !$image_tag->isValidated() && $image_tag->getStatus() !== ImageTag::STATUS_TO_DELETE;
     }
 
     /**

@@ -122,7 +122,7 @@
 						<%_.each(tags, function(tag, index) { %>
 							<p>
 								<label>
-									<inputchecked="checked"<% type="radio" name="destination_tag" value="<%- tag.id %>" <% if (index === 0) { %> } %>>
+									<input type="radio" name="destination_tag" value="<%- tag.id %>"<% if (index === 0) { %> checked="checked"<% } %>>
 										<%- tag.name %>
 
 										<span class="text-danger <% if (index === 0) { %>d-none<% } %>">
@@ -150,7 +150,7 @@
 								<%_.each(tags, function(tag, index) { %>
 									<tr>
 										<td><%- tag.name %></td>
-										<td><input type="text" class="form-control" name="tag_name-<%- tag.id %>" value="<%- tag.name %>" size="50"></td>
+										<td><input type="text" class="form-control" name="duplicate_name-<%- tag.id %>" value="<%- tag.name %>" size="50"></td>
 									</tr>
 								<% });%>
 			</script>

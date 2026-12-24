@@ -4,6 +4,7 @@
 - Fix expiry, reuse and forged host of password reset links
 - Escape tag names in page titles and values written by the installer
 - Require a form and a token to delete photos and albums and to manage extensions
+- Fix renaming, duplicating and merging tags in the administration
 
 # Phyxo 5.0.3 - 2026-12-24
 
