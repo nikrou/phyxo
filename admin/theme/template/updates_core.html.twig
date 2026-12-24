@@ -46,7 +46,8 @@
 	<form action="{{path('admin_update', { 'step': STEP })}}" method="post">
 	    <p><input type="submit" class="btn btn-submit" name="submit" value="{{'Update to Phyxo {version}'|trans({'version': UPGRADE_TO})}}"></p>
 	    <p class="autoupdate_bar" style="display:none;">&nbsp; {{'Update in progress... Please wait.'|trans}}</p>
-	    <p><input type="hidden" name="upgrade_to" value="{{UPGRADE_TO}}"></p>
+	    <p><input type="hidden" name="upgrade_to" value="{{UPGRADE_TO}}">
+		<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminUpdateController::CSRF_TOKEN_ID')) }}"></p>
 	</form>
     {% endif %}
 
@@ -75,7 +76,8 @@
 		    <p class="autoupdate_bar" style="display:none;">&nbsp; {{'Update in progress... Please wait.'|trans}}</p>
 	    </fieldset>
 
-	    <p><input type="hidden" name="upgrade_to" value="{{UPGRADE_TO}}"></p>
+	    <p><input type="hidden" name="upgrade_to" value="{{UPGRADE_TO}}">
+		<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminUpdateController::CSRF_TOKEN_ID')) }}"></p>
 	</form>
     {% endif %}
 {% endblock %}

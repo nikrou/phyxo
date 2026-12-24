@@ -31,6 +31,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUpdateController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'core-update';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'core'): TabSheet
@@ -66,6 +68,12 @@ class AdminUpdateController extends AbstractController
         ?string $version = null,
         int $step = 0,
     ): Response {
+        if ($request->isMethod('POST') && !$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_update');
+        }
+
         $tpl_params = [];
 
         $tpl_params['missing'] = ['plugins' => '', 'themes' => '', 'languages' => ''];

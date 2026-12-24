@@ -8,6 +8,7 @@
 - Require a form and a token to manage tags and groups
 - Require a form and a token for the maintenance actions
 - Remove the button to lock the gallery, which never worked
+- Require a token to update Phyxo
 
 # Phyxo 5.0.3 - 2026-12-24
 
