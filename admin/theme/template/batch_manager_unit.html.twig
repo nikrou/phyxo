@@ -22,6 +22,7 @@
 
 {% block content %}
     <form action="{{F_ACTION}}" method="POST">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminBatchManagerController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Display options'|trans}}</h3>
 	    <p>{{'photos per page'|trans}} :

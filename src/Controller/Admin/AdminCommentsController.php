@@ -26,6 +26,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminCommentsController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_comments';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'all'): TabSheet
@@ -95,7 +97,7 @@ class AdminCommentsController extends AbstractController
         return $this->render('comments.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/comments/update/{section}/{start}', name: 'admin_comments_update', defaults: ['section' => 'all', 'start' => 0], requirements: ['section' => 'all|pending', 'start' => '\d+'])]
+    #[Route('/admin/comments/update/{section}/{start}', name: 'admin_comments_update', defaults: ['section' => 'all', 'start' => 0], requirements: ['section' => 'all|pending', 'start' => '\d+'], methods: ['POST'])]
     public function update(
         Request $request,
         CommentRepository $commentRepository,
@@ -104,29 +106,33 @@ class AdminCommentsController extends AbstractController
         string $section = 'all',
         int $start = 0,
     ): Response {
-        if ($request->isMethod('POST')) {
-            if (!$request->request->has('comments')) {
-                $this->addFlash('error', $translator->trans('Select at least one comment', [], 'admin'));
-            } else {
-                if ($request->request->get('validate')) {
-                    $commentRepository->validateUserComment($request->request->all('comments'));
-                    $userCacheRepository->invalidateNumberAvailableComments();
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
 
-                    $this->addFlash(
-                        'info',
-                        $translator->trans('number_of_comments_validated', ['count' => count($request->request->all('comments'))], 'admin')
-                    );
-                }
+            return $this->redirectToRoute('admin_comments', ['section' => $section, 'start' => $start]);
+        }
 
-                if ($request->request->get('reject')) {
-                    $commentRepository->deleteByIds($request->request->all('comments'));
-                    $userCacheRepository->invalidateNumberAvailableComments();
+        if (!$request->request->has('comments')) {
+            $this->addFlash('error', $translator->trans('Select at least one comment', [], 'admin'));
+        } else {
+            if ($request->request->get('validate')) {
+                $commentRepository->validateUserComment($request->request->all('comments'));
+                $userCacheRepository->invalidateNumberAvailableComments();
 
-                    $this->addFlash(
-                        'info',
-                        $translator->trans('number_of_comments_rejected', ['count' => count($request->request->all('comments'))], 'admin')
-                    );
-                }
+                $this->addFlash(
+                    'info',
+                    $translator->trans('number_of_comments_validated', ['count' => count($request->request->all('comments'))], 'admin')
+                );
+            }
+
+            if ($request->request->get('reject')) {
+                $commentRepository->deleteByIds($request->request->all('comments'));
+                $userCacheRepository->invalidateNumberAvailableComments();
+
+                $this->addFlash(
+                    'info',
+                    $translator->trans('number_of_comments_rejected', ['count' => count($request->request->all('comments'))], 'admin')
+                );
             }
         }
 

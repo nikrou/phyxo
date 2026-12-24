@@ -63,6 +63,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 class AdminBatchManagerController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_batch_manager';
+
     private TranslatorInterface $translator;
     private DerivativeService $derivativeService;
     private readonly User $user;
@@ -169,6 +171,12 @@ class AdminBatchManagerController extends AbstractController
         ];
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_batch_manager_global');
+            }
+
             $start = 0;
             $request->getSession()->set('bulk_manager_filter', []);
 
@@ -484,10 +492,17 @@ class AdminBatchManagerController extends AbstractController
         '/admin/batch/global/empty_caddie/{start}',
         name: 'admin_batch_manager_global_empty_caddie',
         defaults: ['start' => 0],
-        requirements: ['start' => '\d+']
+        requirements: ['start' => '\d+'],
+        methods: ['POST']
     )]
-    public function emptyCaddie(CaddieRepository $caddieRepository, TranslatorInterface $translator, int $start = 0): Response
+    public function emptyCaddie(Request $request, CaddieRepository $caddieRepository, TranslatorInterface $translator, int $start = 0): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_batch_manager_global', ['start' => $start]);
+        }
+
         $caddieRepository->emptyCaddies($this->user->getId());
         $this->addFlash('success', $translator->trans('Caddie has been emptied', [], 'admin'));
 
@@ -1036,6 +1051,12 @@ class AdminBatchManagerController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_batch_manager_unit');
+            }
+
             $collection = explode(',', $request->request->getString('element_ids'));
 
             foreach ($imageMapper->getRepository()->findBy(['id' => $collection]) as $image) {
