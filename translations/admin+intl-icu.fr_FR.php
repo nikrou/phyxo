@@ -778,7 +778,7 @@ return [
     'Select at least one group' => 'Sélectionner au moins un groupe',
     'group(s) deleted' => 'groupe(s) supprimé(s)',
     'No destination tag selected' => 'Pas de mot-clé cible',
-    'Tags <em>{tags_deleted}</em> merged into tag <em>{destination_tag}</em>' => 'Les mots-clés <em>{tags_deleted}</em> ont été fusionné dans le mot-clé <em>{destination_tag}</em>',
+    'Tags "{tags_deleted}" merged into tag "{destination_tag}"' => 'Les tags "{tags_deleted}" ont été fusionnés dans le tag "{destination_tag}"',
     'The tags were deleted' => 'Les mots-clés ont été supprimés',
     'The tag was deleted' => 'Le mot-clé a été supprimé',
     'Tags have been validated' => 'Les mots-clés ont été validés',

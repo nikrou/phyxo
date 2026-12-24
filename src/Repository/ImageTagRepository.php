@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\ImageTag;
+use App\Entity\Tag;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -28,6 +29,28 @@ class ImageTagRepository extends ServiceEntityRepository
     public function addOrUpdateImageTag(ImageTag $image_tag): void
     {
         $this->getEntityManager()->persist($image_tag);
+        $this->getEntityManager()->flush();
+    }
+
+    public function copyToTag(Tag $source, Tag $destination): void
+    {
+        $tagged = [];
+        foreach ($this->findBy(['tag' => $destination]) as $image_tag) {
+            $tagged[$image_tag->getImage()->getId()] = true;
+        }
+
+        foreach ($this->findBy(['tag' => $source]) as $image_tag) {
+            if (isset($tagged[$image_tag->getImage()->getId()])) {
+                continue;
+            }
+
+            $copy = new ImageTag();
+            $copy->setImage($image_tag->getImage());
+            $copy->setTag($destination);
+            $copy->setCreatedBy($image_tag->getCreatedBy());
+            $this->getEntityManager()->persist($copy);
+        }
+
         $this->getEntityManager()->flush();
     }
 

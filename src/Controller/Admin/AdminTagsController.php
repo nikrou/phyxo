@@ -104,104 +104,73 @@ class AdminTagsController extends AbstractController
             return $this->redirectToRoute('admin_tags');
         }
 
+        $selected_tags = $tagMapper->getRepository()->findBy(['id' => array_map(intval(...), $request->request->all('tags'))]);
+
         if ($request->request->get('action') === 'edit') {
-            $existing_names = [];
-            foreach ($tagMapper->getRepository()->findAll() as $tag) {
-                $existing_names[] = $tag->getName();
-            }
+            $existing_names = $this->getTagNames($tagMapper);
 
-            $current_name_of = [];
-            foreach ($tagMapper->getRepository()->findBy(['id' => $request->request->get('edit_list')]) as $tag) {
-                $current_name_of[$tag->getId()] = $tag;
-            }
-
-            // we must not rename tag with an already existing name
-            foreach (explode(',', $request->request->getString('edit_list')) as $tag_id) {
-                $tag_name = $request->request->getString('tag_name-' . $tag_id);
-
-                if ($tag_name !== $current_name_of[(int) $tag_id]->getName()) {
-                    if (in_array($tag_name, $existing_names)) {
-                        $this->addFlash('error', $translator->trans('Tag "{tag}" already exists', ['tag' => $tag_name], 'admin'));
-                    } elseif (!empty($tag_name)) {
-                        $current_tag = $current_name_of[(int) $tag_id];
-                        $current_tag->setName($tag_name);
-                        $current_tag->setUrlName($tag_name);
-                        $tagMapper->getRepository()->addOrUpdateTag($current_tag);
-                    }
+            foreach ($selected_tags as $tag) {
+                $tag_name = trim($request->request->getString('tag_name-' . $tag->getId()));
+                if ($tag_name === '') {
+                    continue;
                 }
+
+                if ($tag_name === $tag->getName()) {
+                    continue;
+                }
+
+                if (in_array($tag_name, $existing_names)) {
+                    $this->addFlash('error', $translator->trans('Tag "{tag}" already exists', ['tag' => $tag_name], 'admin'));
+                    continue;
+                }
+
+                $tag->setName($tag_name);
+                $tag->setUrlName($tag_name);
+                $tagMapper->getRepository()->addOrUpdateTag($tag);
+                $existing_names[] = $tag_name;
             }
         } elseif ($request->request->get('action') === 'duplicate') {
-            $existing_names = [];
-            foreach ($tagMapper->getRepository()->findAll() as $tag) {
-                $existing_names[] = $tag->getName();
-            }
+            $existing_names = $this->getTagNames($tagMapper);
 
-            $current_name_of = [];
-            foreach ($tagMapper->getRepository()->findBy(['id' => $request->request->get('tags')]) as $tag) {
-                $current_name_of[$tag->getId()] = $tag;
-            }
-
-            // we must not rename tag with an already existing name
-            foreach ($request->request->all('tags') as $tag_id) {
-                $tag_name = $request->request->getString('tag_name-' . $tag_id);
-
-                if ($tag_name != $current_name_of[$tag_id]->getName()) {
-                    if (in_array($tag_name, $existing_names)) {
-                        $this->addFlash('error', $translator->trans('Tag "{tag}" already exists', ['tag' => $tag_name], 'admin'));
-                    } elseif (!empty($tag_name)) {
-                        $destination_tag = new Tag();
-                        $destination_tag->setName($tag_name);
-                        $destination_tag->setUrlName($tag_name);
-                        $tagMapper->getRepository()->addOrUpdateTag($destination_tag);
-
-                        $existing_tag_images = $current_name_of[$tag_id]->getImageTags();
-                        if (!$existing_tag_images->isEmpty()) {
-                            foreach ($existing_tag_images as $tag_image) {
-                                $destination_tag->addImageTag($tag_image);
-                            }
-
-                            $tagMapper->getRepository()->addOrUpdateTag($destination_tag);
-                        }
-
-                        $this->addFlash(
-                            'success',
-                            $translator->trans('Tag "{tag}" is now a duplicate of "{duplicate_tag}"', ['tag' => $tag_name, 'duplicate_tag' => $current_name_of[$tag_id]->getName()], 'admin')
-                        );
-                    }
+            foreach ($selected_tags as $tag) {
+                $tag_name = trim($request->request->getString('duplicate_name-' . $tag->getId()));
+                if ($tag_name === '') {
+                    continue;
                 }
+
+                if (in_array($tag_name, $existing_names)) {
+                    $this->addFlash('error', $translator->trans('Tag "{tag}" already exists', ['tag' => $tag_name], 'admin'));
+                    continue;
+                }
+
+                $tagMapper->duplicateTag($tag, $tag_name);
+                $existing_names[] = $tag_name;
+
+                $this->addFlash(
+                    'success',
+                    $translator->trans('Tag "{tag}" is now a duplicate of "{duplicate_tag}"', ['tag' => $tag_name, 'duplicate_tag' => $tag->getName()], 'admin')
+                );
             }
         } elseif ($request->request->get('action') === 'merge') {
-            if (!$request->request->get('destination_tag')) {
+            $destination_tag = $tagMapper->getRepository()->find($request->request->getInt('destination_tag'));
+
+            if (count($selected_tags) < 2) {
+                $this->addFlash('error', $translator->trans('Select at least two tags for merging', [], 'admin'));
+            } elseif (is_null($destination_tag)) {
                 $this->addFlash('error', $translator->trans('No destination tag selected', [], 'admin'));
             } else {
-                $destination_tag = $tagMapper->getRepository()->find($request->request->get('destination_tag'));
-                $tag_ids = $request->request->all('tags');
+                $merged_tags = array_filter($selected_tags, fn (Tag $tag): bool => $tag !== $destination_tag);
+                $merged_names = array_map(fn (Tag $tag): string => $tag->getName(), $merged_tags);
+                $tagMapper->mergeTags($merged_tags, $destination_tag);
 
-                if (count($tag_ids) > 1) {
-                    $tags_deleted = [];
-                    foreach ($tagMapper->getRepository()->findBy(['id' => $request->request->get('tags')]) as $tag) {
-                        $existing_tag_images = $tag->getImageTags();
-                        if (!$existing_tag_images->isEmpty()) {
-                            foreach ($existing_tag_images as $tag_image) {
-                                $destination_tag->addImageTag($tag_image);
-                            }
-                        }
-
-                        $tags_deleted[] = $tag->getName();
-                        $tagMapper->getRepository()->delete($tag);
-                    }
-
-                    $tagMapper->getRepository()->addOrUpdateTag($destination_tag);
-
-                    $this->addFlash(
-                        'sucess',
-                        $translator->trans(
-                            'Tags <em>{tags_deleted}</em> merged into tag <em>{destination_tag}</em>',
-                            ['tags_deleted' => implode(', ', $tags_deleted), 'destination_tag' => $destination_tag->getName()],
-                            'admin'
-                        )
-                    );
-                }
+                $this->addFlash(
+                    'success',
+                    $translator->trans(
+                        'Tags "{tags_deleted}" merged into tag "{destination_tag}"',
+                        ['tags_deleted' => implode(', ', $merged_names), 'destination_tag' => $destination_tag->getName()],
+                        'admin'
+                    )
+                );
             }
         } elseif ($request->request->get('action') === 'delete' && $request->request->has('tags')) {
             if (!$request->request->get('confirm_deletion')) {
@@ -299,5 +268,13 @@ class AdminTagsController extends AbstractController
         $tpl_params['PAGE_TITLE'] = $translator->trans('Pending tags', [], 'admin');
 
         return $this->render('tags_pending.html.twig', $tpl_params);
+    }
+
+    /**
+     * @return array<?string>
+     */
+    private function getTagNames(TagMapper $tagMapper): array
+    {
+        return array_map(fn (Tag $tag): ?string => $tag->getName(), $tagMapper->getRepository()->findAll());
     }
 }
