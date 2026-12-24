@@ -69,9 +69,9 @@ class DerivativeService
             return;
         }
 
-        // names built by MediaController: <path>-<type>.<extension>, <path>-cu_<sizes>.<extension> for a custom size
-        $type_pattern = $type === 'all' ? '[a-z0-9]{2}' : preg_quote(DerivativeParams::derivativeToUrl($type), '#');
-        $pattern = '#^' . preg_quote($image->getPathBasename(), '#') . '-' . $type_pattern . '(_[a-zA-Z0-9]+)?\.[a-zA-Z0-9]+$#';
+        // names built by MediaController: <path>-<type>.<extension>, <path>-original.<extension>, <path>-cu<sizes>.<extension> for a custom size (sizes start with e or s)
+        $type_pattern = $type === 'all' ? '([a-z0-9]{2}|original)' : preg_quote(DerivativeParams::derivativeToUrl($type), '#');
+        $pattern = '#^' . preg_quote($image->getPathBasename(), '#') . '-' . $type_pattern . '([es][0-9x]+)?\.[a-zA-Z0-9]+$#';
 
         $fs = new Filesystem();
         $finder = new Finder();
