@@ -128,6 +128,8 @@ class UserRepository extends ServiceEntityRepository
         $qb->leftJoin('u.userInfos', 'ui');
         $qb->where('ui.activation_key = :activation_key');
         $qb->setParameter('activation_key', $key);
+        $qb->andWhere('ui.activation_key_expire > :now');
+        $qb->setParameter('now', new DateTime());
 
         return $qb->getQuery()->getOneOrNullResult();
     }

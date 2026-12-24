@@ -62,6 +62,13 @@ Then install from the browser as above, or from the command line:
 ./bin/console phyxo:user:create   # first user
 ```
 
+Set the public address of the gallery in `.env.local`. The password reset emails use it for their links, instead of the
+host name sent by the browser. The web installer writes it, change it when the address of the gallery changes:
+
+```sh
+DEFAULT_URI=https://photos.example.com
+```
+
 ## Upgrade
 
 Replace the files with the new release (or `git pull` and `composer install`), then run:
