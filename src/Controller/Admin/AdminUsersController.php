@@ -41,6 +41,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUsersController extends AbstractController
 {
+    private const string CSRF_TOKEN_ID = 'admin_users';
+
     private TranslatorInterface $translator;
 
     public function setTabsheet(string $section = 'list', int $user_id = 0): TabSheet
@@ -164,7 +166,7 @@ class AdminUsersController extends AbstractController
     }
 
     #[Route('/admin/users/{user_id}/perm', name: 'admin_user_perm', requirements: ['user_id' => '\d+'])]
-    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, AlbumPermissionManager $albumPermissionManager, TranslatorInterface $translator, UserRepository $userRepository): Response
+    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, AlbumPermissionManager $albumPermissionManager, TranslatorInterface $translator, UserRepository $userRepository, CsrfTokenManagerInterface $csrfTokenManager): Response
     {
         $tpl_params = [];
         $this->translator = $translator;
@@ -172,6 +174,12 @@ class AdminUsersController extends AbstractController
         $user = $userRepository->find($user_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_user_perm', ['user_id' => $user_id]);
+            }
+
             if ($request->request->get('falsify') && $request->request->has('cat_true')) {
                 foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_true')]) as $album) {
                     $albumPermissionManager->revoke($album, [$user], []);
@@ -187,6 +195,7 @@ class AdminUsersController extends AbstractController
         $tpl_params['L_CAT_OPTIONS_TRUE'] = $translator->trans('Authorized', [], 'admin');
         $tpl_params['L_CAT_OPTIONS_FALSE'] = $translator->trans('Forbidden', [], 'admin');
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_user_perm', ['user_id' => $user_id]);
+        $tpl_params['csrf_token'] = $csrfTokenManager->getToken(self::CSRF_TOKEN_ID);
 
         // retrieve category ids authorized to the groups the user belongs to
         $group_authorized = [];

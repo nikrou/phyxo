@@ -127,7 +127,7 @@ class AlbumAccessChangesTest extends WebTestCase
         $url = sprintf('/admin/users/%d/perm', $this->john->getId());
         $this->assertForbidden($this->john, $this->private);
 
-        $this->submit($url, ['trueify' => '1', 'cat_false' => [$this->private->getId()]]);
+        $this->submit($url, ['trueify' => '1', 'cat_false' => [$this->private->getId()]], $url);
         $this->assertAllowed($this->john, $this->private);
 
         $this->client->loginUser($this->admin);
@@ -135,7 +135,7 @@ class AlbumAccessChangesTest extends WebTestCase
         $this->assertResponseIsSuccessful();
         $this->assertCount(1, $crawler->filter(sprintf('select[name="cat_true[]"] option[value="%d"]', $this->private->getId())));
 
-        $this->submit($url, ['falsify' => '1', 'cat_true' => [$this->private->getId()]]);
+        $this->submit($url, ['falsify' => '1', 'cat_true' => [$this->private->getId()]], $url);
         $this->assertForbidden($this->john, $this->private);
     }
 
