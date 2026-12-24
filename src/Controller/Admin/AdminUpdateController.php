@@ -99,6 +99,7 @@ class AdminUpdateController extends AbstractController
         $updater = new Updates($userMapper, $core_version, $plugins, $themes, $languages);
         $updater->setUpdateUrl($this->getStringParameter($params, 'update_url'));
 
+        $last_version = null;
         if ($step === 0) {
             $tpl_params['CHECK_VERSION'] = false;
             $tpl_params['DEV_VERSION'] = false;
@@ -144,7 +145,6 @@ class AdminUpdateController extends AbstractController
         // +-----------------------------------------------------------------------+
         // |                                Step 1                                 |
         // +-----------------------------------------------------------------------+
-        $last_version = null;
         if ($step === 1) {
             $tpl_params['MINOR_VERSION'] = $version['version'];
             $tpl_params['MAJOR_VERSION'] = $last_version;

@@ -9,6 +9,7 @@
 - Require a form and a token for the maintenance actions
 - Remove the button to lock the gallery, which never worked
 - Require a token to update Phyxo
+- Fix the link to a major update when a minor update is also available
 
 # Phyxo 5.0.3 - 2026-12-24
 

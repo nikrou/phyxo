@@ -10,3 +10,4 @@ parameters:
   # cookies
   main_cookie: phyxo_id
   remember_cookie: phyxo_remember_me
+  update_url: 'http://127.0.0.1:8977/versions'
