@@ -2,10 +2,11 @@
 {% extends "mail/text/__layout.text.twig" %}
 
 {% block content %}
+{% autoescape false %}
     {{'Hello'|trans}}
     {{USERNAME}},
 
-    {% if subscribe_by_admin %}
+    {% if subscribe_by_admin is defined %}
 	{{'The webmaster has subscribed you to receiving notifications by mail.'|trans}}
     {% endif %}
 
@@ -24,21 +25,21 @@
     {% if content_new_elements_single is defined %}
 	{{'New photos were added'|trans}}
 	{{'on'|trans}}
-	{{content_new_elements_single.DATE_SINGLE|date('Y-m-d H:m:i')}}.
+	{{content_new_elements_single.DATE_SINGLE|date('Y-m-d H:i:s')}}.
     {% endif %}
 
     {% if content_new_elements_between is defined %}
 	{{'New photos were added'|trans}}
 	{{'between'|trans}}
-	{{content_new_elements_between.DATE_BETWEEN_1|date('Y-m-d H:m:i')}}
+	{{content_new_elements_between.DATE_BETWEEN_1|date('Y-m-d H:i:s')}}
 	{{'and'|trans}}
-	{{content_new_elements_between.DATE_BETWEEN_2|date('Y-m-d H:m:i')}}.
+	{{content_new_elements_between.DATE_BETWEEN_2|date('Y-m-d H:i:s')}}.
     {% endif %}
 
     {% if global_new_lines is defined %}
 	{% for line in global_new_lines %}
 	    o
-	    {{line}}
+	    {{line|striptags}}
 	{% endfor %}
     {% endif %}
 
@@ -59,7 +60,7 @@
 	{% for recent_post in recent_posts %}
 	    {{recent_post.TITLE}}
 
-	    {{recent_post.HTML_DATA}}
+	    {{recent_post.HTML_DATA|replace({'<li>': "\n", '<br>': "\n"})|striptags}}
 	{% endfor %}
     {% endif %}
 
@@ -72,4 +73,5 @@
     {{'If you encounter problems or have any question, please send a message to'|trans}}
     {{CONTACT_MAIL}}
     ______________________________________________________________________________
+{% endautoescape %}
 {% endblock %}

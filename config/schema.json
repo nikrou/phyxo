@@ -6112,6 +6112,10 @@
                                 "$ref": "#/$defs/types/string_null",
                                 "default": "notification"
                             },
+                            "notification_subscription": {
+                                "$ref": "#/$defs/types/string_null",
+                                "default": "notification_subscription"
+                            },
                             "gallery_locked": {
                                 "$ref": "#/$defs/types/string_null",
                                 "default": "gallery_locked"

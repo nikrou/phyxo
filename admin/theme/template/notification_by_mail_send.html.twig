@@ -30,10 +30,10 @@
 		    <tbody>
 			{% for user in send.users %}
 			    <tr>
-				<td><label for="send_selection-{u.ID}">{{user.USERNAME}}</label></td>
-				<td><label for="send_selection-{u.ID}">{{user.EMAIL}}</label></td>
-				<td><label for="send_selection-{u.ID}">{{user.LAST_SEND}}</label></td>
-				<td><input type="checkbox" name="send_selection[]" value="{{user.ID}}" {{user.CHECKED}} id="send_selection-{{user.ID}}"></td>
+				<td><label for="send_selection-{{user.ID}}">{{user.USERNAME}}</label></td>
+				<td><label for="send_selection-{{user.ID}}">{{user.EMAIL}}</label></td>
+				<td><label for="send_selection-{{user.ID}}">{{user.LAST_SEND}}</label></td>
+				<td><input type="checkbox" name="send_selection[]" value="{{user.ID}}" checked id="send_selection-{{user.ID}}"></td>
 			    </tr>
 			{% endfor %}
 		    </tbody>

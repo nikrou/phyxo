@@ -1,0 +1,39 @@
+{% extends "__layout.html.twig" %}
+
+{% set action = subscribe ? 'Subscribe to notification by mail'|trans : 'Unsubscribe from notification by mail'|trans %}
+
+{% block content %}
+    <nav class="navbar navbar-contextual navbar-expand-lg {{theme_config.navbar_contextual_style}} {{theme_config.navbar_contextual_bg}} sticky-top mb-5">
+	<div class="container{% if theme_config.fluid_width %}-fluid{% endif %}">
+	    <div class="navbar-brand mr-auto">
+		<ol class="breadcrumb">
+		    <li class="breadcrumb-item"><a href="{{ path('homepage') }}" title="{{'Home'|trans}}"><i class="fa fa-home" aria-hidden="true"></i></a></li>
+		    <li class="breadcrumb-item">{{'Notification'|trans}}</li>
+		</ol>
+	    </div>
+	</div>
+    </nav>
+
+    {{ include('_infos_errors.html.twig') }}
+
+    <div class="container{% if theme_config.fluid_width %}-fluid{% endif %}">
+	<div class="card">
+	    <h4 class="card-header">{{action}}</h4>
+	    <div class="card-body">
+		{% if done %}
+		    <p>
+			{% if subscribe %}
+			    {{'You have subscribed to receiving notifications by mail.'|trans({}, 'admin')}}
+			{% else %}
+			    {{'You have unsubscribed from receiving notifications by mail.'|trans({}, 'admin')}}
+			{% endif %}
+		    </p>
+		{% else %}
+		    <form method="post" class="notification-subscription">
+			<button type="submit" class="btn btn-primary">{{action}}</button>
+		    </form>
+		{% endif %}
+	    </div>
+	</div>
+    </div>
+{% endblock %}

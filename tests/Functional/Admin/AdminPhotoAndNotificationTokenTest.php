@@ -194,7 +194,8 @@ class AdminPhotoAndNotificationTokenTest extends WebTestCase
 
         $this->client->request('POST', $url, ['_token' => $token]);
 
-        $this->assertResponseIsSuccessful();
+        $this->client->followRedirect();
+        $this->assertStringNotContainsString('Invalid security token', (string) $this->client->getResponse()->getContent());
     }
 
     /**

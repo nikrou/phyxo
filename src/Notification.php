@@ -18,6 +18,7 @@ use App\Entity\Image;
 use App\Entity\User;
 use App\Entity\UserMailNotification;
 use App\Enum\ImageSizeType;
+use App\Enum\PictureSectionType;
 use App\Repository\CommentRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\UserInfosRepository;
@@ -301,11 +302,11 @@ class Notification
 
         foreach ($date_detail['elements'] ?? [] as $element) {
             $derivative = new DerivativeImage($element, $params);
-            $tn_src = $this->router->generate('media', ['path' => $element->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $element->getExtension()]);
+            $tn_src = $this->router->generate('media', ['path' => $element->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $element->getExtension()], UrlGeneratorInterface::ABSOLUTE_URL);
             $description .= '<a href="';
             $description .= $this->router->generate(
                 'picture',
-                ['image_id' => $element->getId(), 'type' => 'file', 'element_id' => $element->getFile()],
+                ['image_id' => $element->getId(), 'section' => PictureSectionType::LIST->value, 'element_id' => (string) $element->getId()],
                 UrlGeneratorInterface::ABSOLUTE_URL
             );
             $description .= '"><img src="' . $tn_src . '"></a>';
@@ -402,7 +403,7 @@ class Notification
             } elseif (!empty($this->conf['mail_sender_name'])) {
                 $this->env['send_as_name'] = $this->conf['mail_sender_name'];
             } else {
-                $this->env['send_as_name'] = $this->conf['gallery_title'];
+                $this->env['send_as_name'] = (string) $this->conf['gallery_title'];
             }
 
             $this->env['send_as_mail_address'] = $this->userMapper->getWebmaster()->getMailAddress();
@@ -452,8 +453,8 @@ class Notification
         return [
             'USERNAME' => $nbm_user->getUser()->getUsername(),
             'SEND_AS_NAME' => $this->env['send_as_name'],
-            'UNSUBSCRIBE_LINK' => $this->router->generate('notification_unsubscribe', [], UrlGeneratorInterface::ABSOLUTE_URL),
-            'SUBSCRIBE_LINK' => $this->router->generate('notification_subscribe', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            'UNSUBSCRIBE_LINK' => $this->router->generate('notification_unsubscribe', ['check_key' => $nbm_user->getCheckKey()], UrlGeneratorInterface::ABSOLUTE_URL),
+            'SUBSCRIBE_LINK' => $this->router->generate('notification_subscribe', ['check_key' => $nbm_user->getCheckKey()], UrlGeneratorInterface::ABSOLUTE_URL),
             'CONTACT_MAIL' => $this->env['send_as_mail_address'],
         ];
     }
@@ -800,8 +801,11 @@ class Notification
             ->subject('[' . $this->conf['gallery_title'] . '] ' . $subject)
             ->to(new Address($to['email'], $to['name']))
             ->textTemplate('mail/text/notification.text.twig')
-            ->htmlTemplate('mail/html/notification.html.twig')
             ->context($tpl_params);
+
+        if ($this->conf['nbm_send_html_mail']) {
+            $message->htmlTemplate('mail/html/notification.html.twig');
+        }
 
         $message->from(new Address($from['email'], $from['name']));
         $message->replyTo(new Address($from['email'], $from['name']));

@@ -89,34 +89,31 @@ class AdminNotificationController extends AbstractController
                 return $this->redirectToRoute('admin_notification_subscribe');
             }
 
-            if ($request->request->get('falsify') && $request->request->has('cat_true')) {
+            if ($request->request->has('falsify') && $request->request->has('cat_true')) {
                 $check_key_treated = $notification->unsubscribe_notification_by_mail(true, $request->request->all('cat_true'));
                 $notification->do_timeout_treatment('cat_true', $check_key_treated);
-            } elseif ($request->request->get('trueify') && $request->request->has('cat_false')) {
+            } elseif ($request->request->has('trueify') && $request->request->has('cat_false')) {
                 $check_key_treated = $notification->subscribe_notification_by_mail(true, $request->request->all('cat_false'));
                 $notification->do_timeout_treatment('cat_false', $check_key_treated);
             }
-        } else {
-            $notification->insert_new_data_user_mail_notification();
+
+            $this->addResultMessages($notification);
+
+            return $this->redirectToRoute('admin_notification_subscribe');
         }
+
+        $notification->insert_new_data_user_mail_notification();
 
         $data_users = $notification->get_user_notifications('subscribe');
 
         $opt_true = [];
-        $opt_true_selected = [];
         $opt_false = [];
-        $opt_false_selected = [];
         foreach ($data_users as $nbm_user) {
+            $label = $nbm_user->getUser()->getUsername() . '[' . $nbm_user->getUser()->getMailAddress() . ']';
             if ($nbm_user->getEnabled()) {
-                $opt_true[$nbm_user->getCheckKey()] = $nbm_user->getUser()->getUsername() . '[' . $nbm_user->getUser()->getMailAddress() . ']';
-                if ($request->request->get('falsify') && $request->request->has('cat_true') && in_array($nbm_user->getCheckKey(), $request->request->all('cat_true'))) {
-                    $opt_true_selected[] = $nbm_user->getCheckKey();
-                }
+                $opt_true[$nbm_user->getCheckKey()] = $label;
             } else {
-                $opt_false[$nbm_user->getCheckKey()] = $nbm_user->getUser()->getUsername() . '[' . $nbm_user->getUser()->getMailAddress() . ']';
-                if ($request->request->get('trueify') && $request->request->has('cat_false') && in_array($nbm_user->getCheckKey(), $request->request->all('cat_false'))) {
-                    $opt_false_selected[] = $nbm_user->getCheckKey();
-                }
+                $opt_false[$nbm_user->getCheckKey()] = $label;
             }
         }
 
@@ -124,9 +121,9 @@ class AdminNotificationController extends AbstractController
         $tpl_params['L_CAT_OPTIONS_FALSE'] = $translator->trans('Unsubscribed', [], 'admin');
 
         $tpl_params['category_option_true'] = $opt_true;
-        $tpl_params['category_option_true_selected'] = $opt_true_selected;
+        $tpl_params['category_option_true_selected'] = [];
         $tpl_params['category_option_false'] = $opt_false;
-        $tpl_params['category_option_false_selected'] = $opt_false_selected;
+        $tpl_params['category_option_false_selected'] = [];
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_notification_subscribe');
 
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_notification');
@@ -154,31 +151,32 @@ class AdminNotificationController extends AbstractController
                 return $this->redirectToRoute('admin_notification_send');
             }
 
+            // without keys the notification service would send the mail to all the subscribers
+            if ($request->request->all('send_selection') === []) {
+                $this->addFlash('error', $translator->trans('No user to send notifications by mail.'));
+
+                return $this->redirectToRoute('admin_notification_send');
+            }
+
             $check_key_treated = $notification->do_action_send_mail_notification(
                 'send',
                 $request->request->all('send_selection'),
                 $request->request->get('send_customize_mail_content')
             );
             $notification->do_timeout_treatment('send_selection', $check_key_treated);
+            $this->addResultMessages($notification);
 
-            if ($request->request->get('send_customize_mail_content')) {
-                $tpl_var['CUSTOMIZE_MAIL_CONTENT'] = $request->request->get('send_customize_mail_content');
-            }
+            return $this->redirectToRoute('admin_notification_send');
         }
 
         $tpl_var['users'] = [];
-        $data_users = $notification->do_action_send_mail_notification('list_to_send', [], '');
-
-        foreach ($data_users as $nbm_user) {
-            if (in_array($nbm_user->getCheckKey(), $request->request->all('send_selection'))) {
-                $tpl_var['users'][] = [
-                    'ID' => $nbm_user->getCheckKey(),
-                    'CHECKED' => ($request->request->get('send_selection') && !in_array($nbm_user->getCheckKey(), $request->request->all('send_selection'))) ? '' : 'checked="checked"',
-                    'USERNAME' => $nbm_user->getUser()->getUsername(),
-                    'EMAIL' => $nbm_user->getUser()->getMailAddress(),
-                    'LAST_SEND' => $nbm_user->getLastSend() ? $nbm_user->getLastSend()->format('Y-m-d H:m:i') : '',
-                ];
-            }
+        foreach ($notification->do_action_send_mail_notification('list_to_send') as $nbm_user) {
+            $tpl_var['users'][] = [
+                'ID' => $nbm_user->getCheckKey(),
+                'USERNAME' => $nbm_user->getUser()->getUsername(),
+                'EMAIL' => $nbm_user->getUser()->getMailAddress(),
+                'LAST_SEND' => $nbm_user->getLastSend() ? $nbm_user->getLastSend()->format('Y-m-d H:i:s') : '',
+            ];
         }
 
         $tpl_params['send'] = $tpl_var;
@@ -190,5 +188,16 @@ class AdminNotificationController extends AbstractController
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_notification');
 
         return $this->render('notification_by_mail_send.html.twig', $tpl_params);
+    }
+
+    private function addResultMessages(Notification $notification): void
+    {
+        foreach ($notification->getInfos() as $message) {
+            $this->addFlash('success', $message);
+        }
+
+        foreach ($notification->getErrors() as $message) {
+            $this->addFlash('error', $message);
+        }
     }
 }

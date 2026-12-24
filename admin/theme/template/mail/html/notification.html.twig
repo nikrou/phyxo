@@ -6,7 +6,7 @@
 	<h2>{{'Notification'|trans}}</h2>
 	<p>{{'Hello'|trans}} {{USERNAME}},</p>
 
-	{% if subscribe_by_admin %}
+	{% if subscribe_by_admin is defined %}
 	    <p>{{'The webmaster has subscribed you to receiving notifications by mail.'|trans}}</p>
 	{% endif %}
 	{% if subscribe_by_himself is defined %}
@@ -23,7 +23,7 @@
 	    <p>
 		{{'New photos were added'|trans}}
 		{{'on'|trans}}
-		{{content_new_elements_single.DATE_SINGLE|date('Y-m-d H:m:i')}}.
+		{{content_new_elements_single.DATE_SINGLE|date('Y-m-d H:i:s')}}.
 	    </p>
 	{% endif %}
 
@@ -31,16 +31,16 @@
 	    <p>
 		{{'New photos were added'|trans}}
 		{{'between'|trans}}
-		{{content_new_elements_between.DATE_BETWEEN_1|date('Y-m-d H:m:i')}}
+		{{content_new_elements_between.DATE_BETWEEN_1|date('Y-m-d H:i:s')}}
 		{{'and'|trans}}
-		{{content_new_elements_between.DATE_BETWEEN_2|date('Y-m-d H:m:i')}}.
+		{{content_new_elements_between.DATE_BETWEEN_2|date('Y-m-d H:i:s')}}.
 	    </p>
 	{% endif %}
 
 	{% if global_new_lines is defined %}
 	    <ul id="nbm_new_line">
 		{% for line in global_new_lines %}
-		    <li>{{line}}</li>
+		    <li>{{line|raw}}</li>
 		{% endfor %}
 	    </ul>
 	{% endif %}
@@ -73,7 +73,7 @@
 	<div id="nbm_recent_post">
 	    {% for recent_post in recent_posts %}
 		<h2>{{recent_post.TITLE}}</h2>
-		{{recent_post.HTML_DATA}}
+		{{recent_post.HTML_DATA|raw}}
 	    {% endfor %}
 	</div>
     {% endif %}

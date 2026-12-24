@@ -2109,6 +2109,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         calendar_by_day?: string|Param, // Default: "calendar_by_day"
  *         about?: string|Param, // Default: "about"
  *         notification?: string|Param, // Default: "notification"
+ *         notification_subscription?: string|Param, // Default: "notification_subscription"
  *         gallery_locked?: string|Param, // Default: "gallery_locked"
  *     },
  * }
