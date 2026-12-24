@@ -12,6 +12,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Album;
+use App\Entity\Favorite;
 use App\Entity\Image;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
@@ -76,5 +77,20 @@ class ImagePrivacyLevelTest extends WebTestCase
 
         $this->client->request('GET', '/media/upload/2026/01/01/beach-th.jpg');
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND); // visible: only the file is missing
+    }
+
+    public function testAnImageCanBeAddedToFavoritesOnlyByAUserWhoSeesIt(): void
+    {
+        $john = $this->createUser('john');
+
+        $this->client->loginUser($john);
+        $this->client->request('GET', sprintf('/add-to-favorites/%d', $this->secret->getId()));
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertSame(0, $this->getEntityManager()->getRepository(Favorite::class)->count([]));
+
+        $this->client->loginUser($this->mary);
+        $this->client->request('GET', sprintf('/add-to-favorites/%d', $this->secret->getId()));
+        $this->assertResponseRedirects('/favorites');
+        $this->assertSame(1, $this->getEntityManager()->getRepository(Favorite::class)->count([]));
     }
 }

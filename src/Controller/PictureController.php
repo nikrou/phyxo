@@ -363,7 +363,7 @@ class PictureController extends AbstractController
         }
 
         $tpl_params['related_categories'] = [];
-        foreach ($imageAlbumRepository->findBy(['image' => $image_id]) as $image_album) {
+        foreach ($imageAlbumRepository->getRelatedAlbum($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image_album) {
             $tpl_params['related_categories'][] = $albumMapper->getBreadcrumb($image_album->getAlbum())[0];
         }
 
