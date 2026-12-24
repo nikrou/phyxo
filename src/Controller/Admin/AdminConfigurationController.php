@@ -32,11 +32,12 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminConfigurationController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_configuration';
+
     /** @var array<string> */
     private array $main_checkboxes = [
         'allow_user_registration',
@@ -124,7 +125,6 @@ class AdminConfigurationController extends AbstractController
         string $section,
         Conf $conf,
         ParameterBagInterface $params,
-        CsrfTokenManagerInterface $csrfTokenManager,
         ImageStandardParams $image_std_params,
     ): Response {
         $tpl_params = [];
@@ -159,14 +159,18 @@ class AdminConfigurationController extends AbstractController
                 break;
         }
 
-        $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
-
         return $this->render('configuration_' . $section . '.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/configuration/sizes/restore', 'admin_configuration_sizes_restore')]
-    public function sizeRestore(ImageStandardParams $image_std_params, Conf $conf, TranslatorInterface $translator, DerivativeService $derivativeService): Response
+    #[Route('/admin/configuration/sizes/restore', 'admin_configuration_sizes_restore', methods: ['POST'])]
+    public function sizeRestore(Request $request, ImageStandardParams $image_std_params, Conf $conf, TranslatorInterface $translator, DerivativeService $derivativeService): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_configuration', ['section' => 'sizes']);
+        }
+
         $image_std_params->setAndSave($image_std_params->getDefaultSizes());
         $derivativeService->clearCache(ImageSizeType::getAllTypes(), ImageSizeType::getAllTypes());
         $this->addFlash('success', $translator->trans('Your configuration settings have been saved', [], 'admin'));
@@ -412,6 +416,12 @@ class AdminConfigurationController extends AbstractController
         ImageStandardParams $image_std_params,
         DerivativeService $derivativeService,
     ): Response {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $this->translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_configuration', ['section' => $section]);
+        }
+
         $conf_updated = false;
         $error = false;
 
@@ -702,6 +712,9 @@ class AdminConfigurationController extends AbstractController
                         $pderivative['minh'] = null;
                     }
                 }
+
+                // otherwise the next loops write in the last size
+                unset($pderivative);
 
                 // step 2 - check validity
                 $prev_w = 0;

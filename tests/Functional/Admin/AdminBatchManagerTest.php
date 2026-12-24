@@ -49,7 +49,7 @@ class AdminBatchManagerTest extends WebTestCase
 
         /** @var string $mediaCacheDir */
         $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
-        $derivatives = ['peak-th.jpg', 'peak-me.jpg', 'peak-cu_e250x250.jpg', 'peak-2-th.jpg'];
+        $derivatives = ['peak-th.jpg', 'peak-me.jpg', 'peak-cue250x250.jpg', 'peak-2-th.jpg'];
         $fs = new Filesystem();
         foreach ($derivatives as $derivative) {
             $fs->dumpFile(sprintf('%s/upload/2026/01/01/%s', $mediaCacheDir, $derivative), 'derivative');
