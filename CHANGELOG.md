@@ -1,11 +1,16 @@
-# Phyxo 5.0.1 - 2026-12-22
+# Phyxo 5.0.3 - 2026-12-24
+
+- Fix security issues on album permissions, album thumbnails and names of tags
+
+# Phyxo 5.0.2 - 2026-12-22
 
 - Fix small security issue
 
 # Phyxo 5.0.1 - 2026-12-20
+
 - Fix small issues
-- Fix upgrade	
-	
+- Fix upgrade
+
 # Phyxo 5.0.0 - 2026-12-13
 
 - Ignore album with no representative picture

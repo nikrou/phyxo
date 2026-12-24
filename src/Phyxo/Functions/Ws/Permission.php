@@ -192,6 +192,7 @@ class Permission
         }
 
         $service->getAlbumMapper()->getRepository()->addOrUpdateAlbum($album);
+        $service->getUserMapper()->invalidateUserCache();
 
         return $service->invoke('pwg.permissions.getList', ['cat_id' => $params['cat_id']]);
     }

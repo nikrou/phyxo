@@ -257,7 +257,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @param int[] $forbidden_albums
      */
-    public function getRandomImageInAlbum(int $album_id, string $uppercats = '', array $forbidden_albums = [], bool $recursive = true): ?Image
+    public function getRandomImageInAlbum(int $album_id, string $uppercats, array $forbidden_albums, UserPrivacyLevelType $level, bool $recursive = true): ?Image
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('count(1)');
@@ -270,6 +270,9 @@ class ImageRepository extends ServiceEntityRepository
             $qb->orWhere($qb->expr()->like('a.uppercats', ':uppercats'));
             $qb->setParameter('uppercats', $uppercats . ',%');
         }
+
+        $qb->andWhere('i.level <= :level');
+        $qb->setParameter('level', $level->value);
 
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
@@ -288,6 +291,9 @@ class ImageRepository extends ServiceEntityRepository
                 $qb->orWhere($qb->expr()->like('a.uppercats', ':uppercats'));
                 $qb->setParameter('uppercats', $uppercats . ',%');
             }
+
+            $qb->andWhere('i.level <= :level');
+            $qb->setParameter('level', $level->value);
 
             if ($forbidden_albums !== []) {
                 $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));

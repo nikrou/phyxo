@@ -12,6 +12,7 @@
 namespace App\DataMapper;
 
 use App\Entity\Album;
+use App\Entity\Group;
 use App\Entity\Image;
 use App\Entity\ImageAlbum;
 use App\Entity\User;
@@ -207,12 +208,14 @@ class AlbumMapper
     public function removeComputedAlbum(array $albums, array $album): array
     {
         $parent_id = $album['id_uppercat'];
+        // read from $albums: sub-albums removed before their parent are no longer counted
+        $count_albums = $albums[$album['album_id']]['count_categories'];
         if ($parent_id !== null && isset($albums[$parent_id])) {
             $albums[$parent_id]['nb_categories']--;
 
             while ($parent_id !== null && isset($albums[$parent_id])) {
                 $albums[$parent_id]['count_images'] -= $album['nb_images'];
-                $albums[$parent_id]['count_categories'] -= 1 + $album['count_categories'];
+                $albums[$parent_id]['count_categories'] -= 1 + $count_albums;
 
                 $parent_id = $albums[$parent_id]['id_uppercat'];
             }
@@ -449,7 +452,7 @@ class AlbumMapper
         }
 
         if ($parent_status === Album::STATUS_PRIVATE) {
-            $this->albumRepository->updateAlbums(['status' => Album::STATUS_PRIVATE], $ids);
+            $this->setAlbumsStatus($ids, Album::STATUS_PRIVATE);
         }
     }
 
@@ -580,21 +583,25 @@ class AlbumMapper
                 }
 
                 // step 3, remove the inconsistant permissions from sub-albums
+                $allowed_groups = $ref_album->getGroupAccess()->toArray();
+                $allowed_users = $ref_album->getUserAccess()->toArray();
                 foreach ($this->getRepository()->getSubAlbums([$top_album->getId()]) as $subalbum) {
-                    $subalbum->clearAllGroupAccess();
-                    $subalbum->clearAllUserAccess();
+                    // the query above did not change the albums already in memory
+                    $subalbum->setStatus(Album::STATUS_PRIVATE);
 
-                    if (count($ref_album->getGroupAccess()) > 0) {
-                        foreach ($ref_album->getGroupAccess() as $group) {
-                            $subalbum->addGroupAccess($group);
+                    foreach ($subalbum->getGroupAccess()->toArray() as $group) {
+                        if (!in_array($group, $allowed_groups, true)) {
+                            $subalbum->removeGroupAccess($group);
                         }
                     }
 
-                    if (count($ref_album->getUserAccess()) > 0) {
-                        foreach ($ref_album->getUserAccess() as $user) {
-                            $subalbum->addUserAccess($user);
+                    foreach ($subalbum->getUserAccess()->toArray() as $user) {
+                        if (!in_array($user, $allowed_users, true)) {
+                            $subalbum->removeUserAccess($user);
                         }
                     }
+
+                    $this->albumRepository->addOrUpdateAlbum($subalbum);
                 }
             }
         }
@@ -619,6 +626,102 @@ class AlbumMapper
         }
 
         return array_unique($uppercats);
+    }
+
+    /**
+     * A user or group allowed on an album is also allowed on its private parents, so that the album can be reached;
+     * a user or group no longer allowed on an album is no longer allowed on its sub-albums either.
+     *
+     * @param list<User>  $users
+     * @param list<Group> $groups
+     */
+    public function setAccess(Album $album, array $users, array $groups, bool $applyToSubAlbums = false): void
+    {
+        $this->revokeAccess(
+            $album,
+            array_values(array_filter($album->getUserAccess()->toArray(), static fn (User $user): bool => !in_array($user, $users, true))),
+            array_values(array_filter($album->getGroupAccess()->toArray(), static fn (Group $group): bool => !in_array($group, $groups, true))),
+            flush: false,
+        );
+        $this->grantAccess($album, $users, $groups, $applyToSubAlbums);
+    }
+
+    /**
+     * @param list<User>  $users
+     * @param list<Group> $groups
+     */
+    public function grantAccess(Album $album, array $users, array $groups, bool $applyToSubAlbums = false): void
+    {
+        $albums = $this->getPrivateParents($album);
+        if ($applyToSubAlbums) {
+            $albums = array_merge($albums, $this->getPrivateSubAlbums($album));
+        }
+
+        foreach ($albums as $target) {
+            foreach ($users as $user) {
+                $target->addUserAccess($user);
+            }
+
+            foreach ($groups as $group) {
+                $target->addGroupAccess($group);
+            }
+        }
+
+        $this->albumRepository->addOrUpdateAlbum($album);
+    }
+
+    /**
+     * @param list<User>  $users
+     * @param list<Group> $groups
+     */
+    public function revokeAccess(Album $album, array $users, array $groups, bool $flush = true): void
+    {
+        foreach ($this->getPrivateSubAlbums($album) as $target) {
+            foreach ($users as $user) {
+                $target->removeUserAccess($user);
+            }
+
+            foreach ($groups as $group) {
+                $target->removeGroupAccess($group);
+            }
+        }
+
+        if ($flush) {
+            $this->albumRepository->addOrUpdateAlbum($album);
+        }
+    }
+
+    /**
+     * The album included.
+     *
+     * @return list<Album>
+     */
+    private function getPrivateParents(Album $album): array
+    {
+        $ids = array_map(intval(...), explode(',', (string) $album->getUppercats()));
+        $ids[] = $album->getId();
+
+        return array_values(array_filter(
+            $this->albumRepository->findBy(['id' => array_unique($ids)]),
+            static fn (Album $parent): bool => $parent->getStatus() === Album::STATUS_PRIVATE,
+        ));
+    }
+
+    /**
+     * The album included.
+     *
+     * @return list<Album>
+     */
+    private function getPrivateSubAlbums(Album $album): array
+    {
+        $albums = [$album];
+        foreach ($this->albumRepository->getSubAlbums([(int) $album->getId()]) as $subAlbum) {
+            if ($subAlbum instanceof Album && $subAlbum->getId() !== $album->getId() && $subAlbum->getStatus() === Album::STATUS_PRIVATE) {
+                $albums[] = $subAlbum;
+            }
+        }
+
+        return $albums;
     }
 
     /**
@@ -1109,12 +1212,12 @@ class AlbumMapper
             } elseif ($album->getRepresentativePictureId()) { // if a representative picture is set, it has priority
                 $image_id = $album->getRepresentativePictureId();
             } elseif ($this->conf['allow_random_representative']) { // searching a random representant among elements in sub-categories
-                if (($random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums())) instanceof Image) {
+                if (($random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums(), $user->getUserInfos()->getLevel())) instanceof Image) {
                     $image_id = $random_image->getId();
                 }
             } elseif ($userCacheAlbum->getCountAlbums() > 0 && $userCacheAlbum->getCountImages() > 0) { // searching a random representant among representant of sub-categories
-                if (($random_image = $this->getRepository()->findRandomRepresentantAmongSubAlbums($album->getUppercats())) instanceof Album) {
-                    $image_id = $random_image->getId();
+                if (($sub_album = $this->getRepository()->findRandomRepresentantAmongSubAlbums($album->getUppercats())) instanceof Album) {
+                    $image_id = $sub_album->getRepresentativePictureId();
                 }
             }
 
@@ -1145,69 +1248,32 @@ class AlbumMapper
     public function getInfosOfImages(User $user, array $albums, array $image_ids, ImageMapper $imageMapper): array
     {
         $infos_of_images = [];
-        $bad_level_ids = [];
+        $user_infos = $user->getUserInfos();
 
-        foreach ($imageMapper->getRepository()->findBy(['id' => $image_ids]) as $image) {
-            if ($image->getLevel()->value <= $user->getUserInfos()->getLevel()->value) {
+        foreach ($imageMapper->getRepository()->getList($image_ids, $user_infos->getForbiddenAlbums()) as $image) {
+            if ($image->getLevel()->value <= $user_infos->getLevel()->value) {
                 $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
-            } else {
-                $bad_level_ids[] = $image->getId();
             }
         }
 
-        $missing_image_ids = array_values(array_diff($image_ids, $bad_level_ids, array_keys($infos_of_images)));
-        // problem: we must not display the thumbnail of a photo which has a higher privacy level than user privacy level
-        foreach ($missing_image_ids as $id) {
-            // * what is the represented album?
-            // * find a random photo matching user permissions
-            // * register it at user_representative_picture_id
-            // * set it as the representative_picture_id for the album
-
-            foreach ($albums as $album) {
-                if ($album->getRepresentativePictureId() === $id) {
-                    // searching a random representant among elements in sub-categories
-                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums());
-
-                    if (!is_null($random_image) && !in_array($random_image->getId(), $image_ids)) {
-                        $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
-
-                        if ($this->conf['representative_cache_on_level']) {
-                            // @TODO save representative picture in cache
-                        }
-
-                        $album->setRepresentativePictureId($random_image->getId());
-                    }
-
-                    $this->getRepository()->addOrUpdateAlbum($album);
-                }
+        $hidden_image_ids = array_diff($image_ids, array_keys($infos_of_images));
+        foreach ($albums as $album) {
+            if (!in_array($album->getRepresentativePictureId(), $hidden_image_ids, true)) {
+                continue;
             }
-        }
 
-        // problem: we must not display the thumbnail of a photo which has a higher privacy level than user privacy level
-        foreach ($bad_level_ids as $id) {
-            // * what is the represented album?
-            // * find a random photo matching user permissions
-            // * register it at user_representative_picture_id
-            // * set it as the representative_picture_id for the album
-
-            foreach ($albums as $album) {
-                if ($id === $album->getRepresentativePictureId()) {
-                    // searching a random representant among elements in sub-categories
-                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user->getUserInfos()->getForbiddenAlbums());
-
-                    if (!is_null($random_image) && !in_array($random_image->getId(), $image_ids)) {
-                        $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
-
-                        if ($this->conf['representative_cache_on_level']) {
-                            // @TODO save representative picture in cache
-                        }
-
-                        $album->setRepresentativePictureId($random_image->getId());
-                    }
-
-                    $this->getRepository()->addOrUpdateAlbum($album);
-                }
+            $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $user_infos->getForbiddenAlbums(), $user_infos->getLevel());
+            if (!$random_image instanceof Image) {
+                continue;
             }
+
+            $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
+            if ($this->conf['representative_cache_on_level']) {
+                $this->userCacheAlbumRepository->updateUserRepresentativePicture((int) $user->getId(), (int) $album->getId(), (int) $random_image->getId());
+            }
+
+            // not saved in the album: the replacement is for this user only
+            $album->setRepresentativePictureId($random_image->getId());
         }
 
         return $infos_of_images;

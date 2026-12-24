@@ -65,9 +65,9 @@
         <div id="Tags" class="imageInfo">
           <dt>{{'Tags'|trans}}</dt>
           <dd>
-            {% autoescape false %}
-              {{related_tags|map(tag => "<a href='#{tag.URL}'>#{tag.name}</a>")|join(', ')}}
-            {% endautoescape %}
+            {% for tag in related_tags %}
+              <a href="{{tag.URL}}">{{tag.name}}</a>{{ loop.last ? '' : ', ' }}
+            {% endfor %}
           </dd>
         </div>
       {% endif %}

@@ -15,13 +15,11 @@ use App\DataMapper\AlbumMapper;
 use App\Entity\Album;
 use App\Entity\User;
 use App\Entity\UserCache;
-use App\Entity\UserCacheAlbum;
 use App\Repository\ImageAlbumRepository;
 use App\Repository\ImageRepository;
 use App\Repository\UserCacheAlbumRepository;
 use App\Repository\UserCacheRepository;
 use App\Repository\UserRepository;
-use DateTime;
 use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
@@ -106,75 +104,60 @@ class UserProvider implements UserProviderInterface
 
     private function getUserCacheInfos(User $user): UserCache
     {
+        $userCache = $user->getUserCache();
+        if ($userCache instanceof UserCache && !$userCache->isNeedUpdate()) {
+            return $userCache;
+        }
+
+        return $this->computeUserCache($user, $userCache ?? new UserCache());
+    }
+
+    private function computeUserCache(User $user, UserCache $userCache): UserCache
+    {
         $is_admin = in_array('ROLE_ADMIN', $user->getRoles());
 
-        $userCache = $user->getUserCache();
+        $userCache->setCacheUpdateTime(time());
+        $userCache->setNeedUpdate(false);
+        $userCache->setNbAvailableTags(null);
+        $userCache->setNbAvailableComments(null);
 
-        if (is_null($userCache) || $userCache->isNeedUpdate()) {
-            $userCache = new UserCache();
-            $userCache->setCacheUpdateTime(time());
-            $userCache->setNeedUpdate(false);
+        $forbidden_albums = $this->calculatePermissions($user->getId(), $is_admin);
 
-            $forbidden_albums = $this->calculatePermissions($user->getId(), $is_admin);
+        /* now we build the list of forbidden images (this list does not contain
+         * images that are not in at least an authorized album)
+         */
 
-            /* now we build the list of forbidden images (this list does not contain
-             * images that are not in at least an authorized album)
-             */
-
-            $forbidden_image_ids = [];
-            foreach ($this->imageRepository->getForbiddenImages($forbidden_albums, $user->getUserInfos()->getLevel()) as $image) {
-                $forbidden_image_ids[] = $image->getId();
-            }
-
-            $userCache->setImageAccessType(UserCache::ACCESS_NOT_IN);
-            $userCache->setImageAccessList($forbidden_image_ids);
-            $userCache->setNbTotalImages($this->imageAlbumRepository->countTotalImages(UserCache::ACCESS_NOT_IN, $forbidden_albums, $forbidden_image_ids));
-
-            // now we update user cache albums
-            $user_cache_albums = $this->albumMapper->getComputedAlbums($user->getUserInfos()->getLevel(), $forbidden_albums);
-
-            if (!$is_admin) { // for non admins we forbid albums with no image (feature 1053)
-                $forbidden_ids = [];
-                foreach ($user_cache_albums as $album_infos) {
-                    if ($album_infos['count_images'] === 0) {
-                        $forbidden_ids[] = $album_infos['album_id'];
-                        $user_cache_albums = $this->albumMapper->removeComputedAlbum($user_cache_albums, $album_infos);
-                    }
-                }
-
-                if ($forbidden_ids !== []) {
-                    $forbidden_albums = array_merge($forbidden_albums, $forbidden_ids);
-                }
-            }
-
-            // delete user cache
-            $this->userCacheAlbumRepository->deleteForUser($user->getId());
-
-            foreach ($this->albumMapper->getRepository()->findBy(['id' => array_keys($user_cache_albums)]) as $album) {
-                $album_infos = $user_cache_albums[(int) $album->getId()];
-                $userCacheAlbum = new UserCacheAlbum();
-                $userCacheAlbum->setUser($user);
-                $userCacheAlbum->setAlbum($album);
-                if ($album_infos['date_last']) {
-                    $userCacheAlbum->setDateLast(new DateTime($album_infos['date_last']));
-                }
-
-                if ($album_infos['max_date_last']) {
-                    $userCacheAlbum->setMaxDateLast(new DateTime($album_infos['max_date_last']));
-                }
-
-                $userCacheAlbum->setNbImages($album_infos['nb_images']);
-                $userCacheAlbum->setCountImages($album_infos['count_images']);
-                $userCacheAlbum->setNbAlbums($album_infos['nb_categories']);
-                $userCacheAlbum->setCountAlbums($album_infos['count_categories']);
-                $this->userCacheAlbumRepository->addOrUpdateUserCacheAlbum($userCacheAlbum);
-            }
-
-            // update user cache
-            $userCache->setUser($user);
-            $userCache->setForbiddenAlbums($forbidden_albums);
-            $this->userCacheRepository->addOrUpdateUserCache($userCache);
+        $forbidden_image_ids = [];
+        foreach ($this->imageRepository->getForbiddenImages($forbidden_albums, $user->getUserInfos()->getLevel()) as $image) {
+            $forbidden_image_ids[] = $image->getId();
         }
+
+        $userCache->setImageAccessType(UserCache::ACCESS_NOT_IN);
+        $userCache->setImageAccessList($forbidden_image_ids);
+        $userCache->setNbTotalImages($this->imageAlbumRepository->countTotalImages(UserCache::ACCESS_NOT_IN, $forbidden_albums, $forbidden_image_ids));
+
+        // now we update user cache albums
+        $user_cache_albums = $this->albumMapper->getComputedAlbums($user->getUserInfos()->getLevel(), $forbidden_albums);
+
+        if (!$is_admin) { // for non admins we forbid albums with no image (feature 1053)
+            $forbidden_ids = [];
+            foreach ($user_cache_albums as $album_infos) {
+                if ($album_infos['count_images'] === 0) {
+                    $forbidden_ids[] = $album_infos['album_id'];
+                    $user_cache_albums = $this->albumMapper->removeComputedAlbum($user_cache_albums, $album_infos);
+                }
+            }
+
+            if ($forbidden_ids !== []) {
+                $forbidden_albums = array_merge($forbidden_albums, $forbidden_ids);
+            }
+        }
+
+        $this->userCacheAlbumRepository->replaceForUser((int) $user->getId(), $user_cache_albums);
+
+        $userCache->setUser($user);
+        $userCache->setForbiddenAlbums($forbidden_albums);
+        $this->userCacheRepository->addOrUpdateUserCache($userCache);
 
         return $userCache;
     }

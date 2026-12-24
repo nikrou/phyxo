@@ -138,6 +138,10 @@ class AlbumController extends AbstractController
                 $userCacheAlbum = $currentAlbum->getUserCacheAlbum();
                 $name = $albumMapper->getAlbumsDisplayNameCache($currentAlbum->getUppercats());
 
+                if (!isset($infos_of_images[$currentAlbum->getRepresentativePictureId()])) {
+                    continue;
+                }
+
                 $representative_infos = $infos_of_images[$currentAlbum->getRepresentativePictureId()];
 
                 $tpl_var = array_merge(
@@ -359,7 +363,7 @@ class AlbumController extends AbstractController
 
         $infos_of_images = [];
 
-        [$albums, $image_ids, $user_representative_updates_for] = $albumMapper->getAlbumThumbnails($appUserService->getUser(), $albumMapper->getRepository()->findRecentAlbums($recent_date));
+        [$albums, $image_ids, $user_representative_updates_for] = $albumMapper->getAlbumThumbnails($appUserService->getUser(), $albumMapper->getRepository()->findRecentAlbums((int) $appUserService->getUser()->getId(), $recent_date));
 
         if (count($albums) > 0) {
             $infos_of_images = $albumMapper->getInfosOfImages($appUserService->getUser(), $albums, $image_ids, $imageMapper);
@@ -376,6 +380,10 @@ class AlbumController extends AbstractController
             foreach ($albums as $album) {
                 $userCacheAlbum = $album->getUserCacheAlbum();
                 $name = $albumMapper->getAlbumsDisplayNameCache($album->getUppercats());
+
+                if (!isset($infos_of_images[$album->getRepresentativePictureId()])) {
+                    continue;
+                }
 
                 $representative_infos = $infos_of_images[$album->getRepresentativePictureId()];
 

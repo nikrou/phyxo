@@ -43,7 +43,8 @@ class UserCacheRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('uc');
         $qb->update();
-        $qb->set('uc.need_update', true);
+        $qb->set('uc.need_update', ':need_update');
+        $qb->setParameter('need_update', true);
 
         $qb->getQuery()->getResult();
     }

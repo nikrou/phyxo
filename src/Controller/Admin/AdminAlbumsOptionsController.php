@@ -12,6 +12,7 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\AlbumMapper;
+use App\DataMapper\UserMapper;
 use App\Entity\Album;
 use App\Repository\AlbumRepository;
 use Phyxo\Conf;
@@ -45,7 +46,7 @@ class AdminAlbumsOptionsController extends AbstractController
     }
 
     #[Route('/admin/albums/options/{section}', name: 'admin_albums_options', defaults: ['section' => 'status'], requirements: ['status' => 'status|lock|comments|representative'])]
-    public function index(Request $request, string $section, Conf $conf, AlbumMapper $albumMapper, AlbumRepository $albumRepository, TranslatorInterface $translator): Response
+    public function index(Request $request, string $section, Conf $conf, AlbumMapper $albumMapper, AlbumRepository $albumRepository, UserMapper $userMapper, TranslatorInterface $translator): Response
     {
         $tpl_params = [];
         $this->translator = $translator;
@@ -73,6 +74,8 @@ class AdminAlbumsOptionsController extends AbstractController
                     $albumMapper->setRandomRepresentant($request->request->all('cat_false'));
                 }
             }
+
+            $userMapper->invalidateUserCache();
 
             return $this->redirectToRoute('admin_albums_options', ['section' => $section]);
         }
