@@ -82,6 +82,17 @@ class TagImagesPageTest extends WebTestCase
         $this->assertSame([$this->beach->getId()], $ids);
     }
 
+    public function testTheNameOfATagIsEscapedInTheTitle(): void
+    {
+        $tag = $this->createTag('<script>alert(1)</script>', [$this->beach]);
+
+        $this->client->request('GET', '/tags/' . $tag->getId());
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorTextContains('.breadcrumb', '<script>alert(1)</script>');
+        $this->assertStringNotContainsString('<script>alert(1)</script>', (string) $this->client->getResponse()->getContent());
+    }
+
     public function testUnknownTag(): void
     {
         $this->client->request('GET', '/tags/not-a-tag');

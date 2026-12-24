@@ -276,13 +276,12 @@ class PhyxoInstaller
         $statement->bindValue('name', $this->defaultTheme);
         $statement->executeStatement();
 
-        $file_content = "\n";
         if (!empty($db_params['dsn'])) {
             // the URL given, as Doctrine reads it
-            $file_content .= sprintf('DATABASE_URL="%s"' . "\n", $db_params['dsn']);
+            $database_url = (string) $db_params['dsn'];
         } elseif ($db_params['db_layer'] !== 'sqlite') {
-            $file_content .= sprintf(
-                'DATABASE_URL=%s://%s:%s@%s/%s?serverVersion=%s' . "\n",
+            $database_url = sprintf(
+                '%s://%s:%s@%s/%s?serverVersion=%s',
                 $db_params['db_layer'],
                 $db_params['db_user'],
                 urlencode((string) $db_params['db_password']),
@@ -292,16 +291,26 @@ class PhyxoInstaller
                 urlencode($conn->getServerVersion())
             );
         } else {
-            $file_content .= sprintf('DATABASE_URL="sqlite:///%s/db/%s"' . "\n", $this->rootProjectDir, $db_params['db_name']);
+            $database_url = sprintf('sqlite:///%s/db/%s', $this->rootProjectDir, $db_params['db_name']);
         }
 
-        $file_content .= "DATABASE_PREFIX='" . $db_params['db_prefix'] . "'\n\n";
+        $file_content = "\n";
+        $file_content .= 'DATABASE_URL=' . $this->quoteEnvValue($database_url) . "\n";
+        $file_content .= 'DATABASE_PREFIX=' . $this->quoteEnvValue((string) $db_params['db_prefix']) . "\n\n";
 
         $temporayFile = $this->localEnvFile . '.tmp';
         file_put_contents($temporayFile, $file_content, FILE_APPEND);
         if (!is_readable($temporayFile)) {
             throw new Exception($this->translator->trans('Cannot create database configuration file "{filename}"', ['filename' => $temporayFile], 'install'));
         }
+    }
+
+    /**
+     * Dotenv runs the commands and replaces the variables of a value, except between single quotes, where a single quote cannot be escaped.
+     */
+    private function quoteEnvValue(string $value): string
+    {
+        return "'" . str_replace("'", "'\"'\"'", $value) . "'";
     }
 
     /**
