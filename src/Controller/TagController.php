@@ -238,7 +238,7 @@ class TagController extends AbstractController
             $title .= $i > 0 ? ' + ' : '';
             $title .= '<a href="' . $this->generateUrl('images_by_tags', ['tag_ids' => $tags[$i]->toUrl()]) . '"';
             $title .= ' title="' . $translator->trans('display photos linked to this tag') . '">';
-            $title .= $tags[$i]->getName();
+            $title .= htmlspecialchars((string) $tags[$i]->getName());
             $title .= '</a>';
 
             if (count($tags) > 2) {

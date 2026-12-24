@@ -54,6 +54,22 @@ class PictureTagsTest extends WebTestCase
         $this->assertStringContainsString('<img src="x" id="injected">', $crawler->filter('#Tags')->text());
     }
 
+    public function testTheNameOfATagIsNotHtmlInTheTitleOfItsPage(): void
+    {
+        $client = static::createClient();
+        $this->getEntityManager()->persist(new Theme()->setId('treflez')->setName('Treflez'));
+        $this->getEntityManager()->persist(new Language()->setId('en_GB')->setName('English'));
+        $this->insertInstallationConfiguration();
+        $this->createUser('guest', UserStatusType::GUEST);
+        $tag = $this->createTag('<img src="x" id="injected">', [$this->createImage('Lake', [$this->createAlbum('Travels')])]);
+
+        $client->request('GET', '/tags/' . $tag->getId() . '-tag');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorNotExists('#injected');
+        $this->assertSelectorTextContains('.breadcrumb', '<img src="x" id="injected">');
+    }
+
     /**
      * @return iterable<string, array{string}>
      */
