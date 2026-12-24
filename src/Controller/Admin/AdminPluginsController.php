@@ -21,6 +21,7 @@ use Phyxo\Plugin\Plugins;
 use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -28,6 +29,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminPluginsController extends AbstractController
 {
+    public const string INSTALL_CSRF_TOKEN_ID = 'install-plugin';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'installed'): TabSheet
@@ -119,9 +122,15 @@ class AdminPluginsController extends AbstractController
         return $this->render('plugins_installed.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/plugins/install/{revision}', name: 'admin_plugins_install', requirements: ['revision' => '\d+'])]
-    public function install(int $revision, PluginRepository $pluginRepository, ParameterBagInterface $params, UserMapper $userMapper, TranslatorInterface $translator): Response
+    #[Route('/admin/plugins/install/{revision}', name: 'admin_plugins_install', requirements: ['revision' => '\d+'], methods: ['POST'])]
+    public function install(Request $request, int $revision, PluginRepository $pluginRepository, ParameterBagInterface $params, UserMapper $userMapper, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::INSTALL_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_plugins_new');
+        }
+
         if (!$userMapper->isWebmaster()) {
             $this->addFlash('error', $translator->trans('Webmaster status is required.', [], 'admin'));
 

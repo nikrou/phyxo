@@ -29,19 +29,19 @@
 				<div>
 				    {% if language_state == 'active' %}
 					{% if language.deactivable %}
-					    <a class="btn btn-sm btn-info" href="{{language.action}}" title="{{'Forbid this language to users'|trans}}">{{'Deactivate'|trans}}</a>
+					    <button class="btn btn-sm btn-info" type="submit" form="language-action" formaction="{{language.action}}" title="{{'Forbid this language to users'|trans}}">{{'Deactivate'|trans}}</button>
 					{% else %}
 					    <span class="btn btn-sm btn-info disabled" title="{{language.deactivate_tooltip}}">{{'Deactivate'|trans}}</span>
 					{% endif %}
 
 					{% if not language.is_default %}
-					    <a class="btn btn-sm btn-success" href="{{language.set_default}}" title="{{'Set as default language for unregistered and new users'|trans}}">{{'Default'|trans}}</a>
+					    <button class="btn btn-sm btn-success" type="submit" form="language-action" formaction="{{language.set_default}}" title="{{'Set as default language for unregistered and new users'|trans}}">{{'Default'|trans}}</button>
 					{% endif %}
 				    {% endif %}
 
 				    {% if language_state == 'inactive' %}
-					<a class="btn btn-sm btn-submit" href="{{language.action}}" class="activate" title="{{'Make this language available to users'|trans}}">{{'Activate'|trans}}</a>
-					<a class="btn btn-sm btn-danger" href="{{language.delete}}" onclick="return confirm('{{'Are you sure?'|trans}}');" title="{{'Delete this language'|trans}}">{{'Delete'|trans}}</a>
+					<button class="btn btn-sm btn-submit" type="submit" form="language-action" formaction="{{language.action}}" class="activate" title="{{'Make this language available to users'|trans}}">{{'Activate'|trans}}</button>
+					<button class="btn btn-sm btn-danger" type="submit" form="language-action" formaction="{{language.delete}}" onclick="return confirm('{{'Are you sure?'|trans}}');" title="{{'Delete this language'|trans}}">{{'Delete'|trans}}</button>
 				    {% endif %}
 				</div>
 			    </div> <!-- languageActions -->
@@ -51,4 +51,8 @@
 	    </div> <!-- languageBoxes -->
 	</div>
     {% endfor %}
+
+    <form id="language-action" method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminLanguagesController::ACTION_CSRF_TOKEN_ID')) }}">
+    </form>
 {% endblock %}

@@ -55,6 +55,7 @@
 	    <p><a class="btn btn-success" href="{{U_SYNC}}"><i class="fa fa-exchange"></i> {{'Synchronize metadata'|trans}}</a></p>
 	    <p>
 		<form action="{{U_DELETE}}" method="post">
+		    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::DELETE_CSRF_TOKEN_ID')) }}">
 		    <button type="submit" class="btn btn-delete" onclick="return confirm('{{'Are you sure?'|trans}}');">
 			<i class="fa fa-trash"></i> {{'delete photo'|trans}}
 		    </button>

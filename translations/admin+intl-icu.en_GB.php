@@ -857,4 +857,5 @@ return [
     'A comment has been edited' => 'A comment has been edited',
     'Comment by %by%' => 'Comment by %by%',
     '[{title}] Visit album {album}' => '[{title}] Visit album {album}',
+    'Invalid security token, please try again' => 'Invalid security token, please try again',
 ];

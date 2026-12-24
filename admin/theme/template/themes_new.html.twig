@@ -15,7 +15,10 @@
 		    <a href="{{theme.screenshot}}" class="preview-box icon-zoom-in" title="{{theme.name}}">
 			<img src="{{theme.thumbnail}}" alt="">
 		    </a>
-		    <a class="btn btn-sm btn-submit" href="{{theme.install}}">{{'Install'|trans}}</a>
+		    <form action="{{theme.install}}" method="post" class="d-inline">
+		        <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminThemesController::INSTALL_CSRF_TOKEN_ID')) }}">
+		        <button type="submit" class="btn btn-sm btn-submit">{{'Install'|trans}}</button>
+		    </form>
 		</div>
 	    {% endfor %}
 	</div>

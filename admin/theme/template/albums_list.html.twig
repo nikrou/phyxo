@@ -118,10 +118,10 @@
                 {{'Synchronize'|trans}}</a>
             {% endif %}
             {% if category.U_DELETE is defined %}
-              <a class="btn btn-sm btn-danger" href="{{category.U_DELETE}}" onclick="return confirm('{{'Are you sure?'|trans}}');">
+              <button type="submit" form="delete-album" formaction="{{category.U_DELETE}}" class="btn btn-sm btn-danger" onclick="return confirm('{{'Are you sure?'|trans}}');">
                 <i class="fa fa-trash"></i>
                 {{'delete album'|trans}}
-              </a>
+              </button>
             {% endif %}
             <a class="btn btn-sm btn-warning" href="{{category.U_JUMPTO}}">
               <i class="fa fa-eye"></i>
@@ -131,4 +131,9 @@
       {% endfor %}
     </div>
   {% endif %}
-</form>{% endblock %}
+</form>
+
+<form id="delete-album" method="post">
+  <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::DELETE_CSRF_TOKEN_ID')) }}">
+</form>
+{% endblock %}

@@ -52,18 +52,18 @@
 				<div class="actions btn-group btn-group-sm">
 				    {% if theme.state == 'active' %}
 					{% if theme.DEACTIVABLE %}
-					    <a href="{{theme.deactivate}}" class="btn btn-sm btn-info" title="{{'Forbid this theme to users'|trans}}"
+					    <button type="submit" form="theme-action" formaction="{{theme.deactivate}}" class="btn btn-sm btn-info" title="{{'Forbid this theme to users'|trans}}"
 					       data-type="{{EXT_TYPE}}" data-ext-id="{{theme.ID}}">
 						{{'Deactivate'|trans}}
-					    </a>
+					    </button>
 					{% else %}
 					    <button type="button" class="btn btn-sm btn-info disabled" title="{{theme.DEACTIVATE_TOOLTIP}}">{{'Deactivate'|trans}}</button>
 					{% endif %}
 
 					{% if not theme.IS_DEFAULT %}
-					    <a href="{{theme.set_default}}" class="btn btn-sm btn-success" title="{{'Set as default theme for unregistered and new users'|trans}}">
+					    <button type="submit" form="theme-action" formaction="{{theme.set_default}}" class="btn btn-sm btn-success" title="{{'Set as default theme for unregistered and new users'|trans}}">
 						{{'Default'|trans}}
-					    </a>
+					    </button>
 					{% endif %}
 
 					{% if theme.ADMIN_URI %}
@@ -71,18 +71,18 @@
 					{% endif %}
 				    {% else %}
 					{% if theme.ACTIVABLE is defined %}
-					    <a href="{{theme.activate}}" class="btn btn-sm btn-submit" title="{{'Make this theme available to users'|trans}}">
+					    <button type="submit" form="theme-action" formaction="{{theme.activate}}" class="btn btn-sm btn-submit" title="{{'Make this theme available to users'|trans}}">
 						{{'Activate'|trans}}
-					    </a>
+					    </button>
 					{% else %}
 					    <button class="btn btn-sm btn-submit disabled" title="{{theme.ACTIVATE_TOOLTIP}}">{{'Activate'|trans}}</button>
 					{% endif %}
 
 					{% if theme.DELETABLE is defined %}
-					    <a href="{{theme.delete}}" onClick="return confirm('{{'Are you sure?'|trans}}');" class="btn btn-sm btn-danger"
+					    <button type="submit" form="theme-action" formaction="{{theme.delete}}" onClick="return confirm('{{'Are you sure?'|trans}}');" class="btn btn-sm btn-danger"
 					       title="{{'Delete this theme'|trans}}">
 						{{'Delete'|trans}}
-					    </a>
+					    </button>
 					{% else %}
 					    <button type="button" class="btn btn-sm btn-danger disabled" title="{{theme.DELETE_TOOLTIP}}">{{'Delete'|trans}}</button>
 					{% endif %}
@@ -94,4 +94,8 @@
 		</div>
 	</div>
     {% endfor %}
+
+    <form id="theme-action" method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminThemesController::ACTION_CSRF_TOKEN_ID')) }}">
+    </form>
 {% endblock %}

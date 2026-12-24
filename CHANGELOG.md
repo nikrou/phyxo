@@ -2,6 +2,8 @@
 
 - Fix privacy level of photos, tag moderation and legacy API
 - Fix expiry, reuse and forged host of password reset links
+- Escape tag names in page titles and values written by the installer
+- Require a form and a token to delete photos and albums and to manage extensions
 
 # Phyxo 5.0.3 - 2026-12-24
 

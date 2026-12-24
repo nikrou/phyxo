@@ -21,6 +21,7 @@ use Phyxo\Language\Languages;
 use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -28,6 +29,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminLanguagesController extends AbstractController
 {
+    public const string ACTION_CSRF_TOKEN_ID = 'language-action';
+
+    public const string INSTALL_CSRF_TOKEN_ID = 'install-language';
+
     private TranslatorInterface $translator;
 
     public function setTabsheet(string $section = 'installed'): TabSheet
@@ -117,15 +122,23 @@ class AdminLanguagesController extends AbstractController
         return $this->render('languages_installed.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/languages/{action}/{language}', name: 'admin_languages_action', requirements: ['action' => 'activate|deactivate|delete|set_default', 'language' => '[a-z]{2}_[A-Z]{2}'])]
+    #[Route('/admin/languages/{action}/{language}', name: 'admin_languages_action', requirements: ['action' => 'activate|deactivate|delete|set_default', 'language' => '[a-z]{2}_[A-Z]{2}'], methods: ['POST'])]
     public function action(
+        Request $request,
         string $language,
         string $action,
         UserMapper $userMapper,
         LanguageRepository $languageRepository,
         UserInfosRepository $userInfosRepository,
         ParameterBagInterface $params,
+        TranslatorInterface $translator,
     ): Response {
+        if (!$this->isCsrfTokenValid(self::ACTION_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_languages_installed');
+        }
+
         $languages = new Languages($languageRepository, $userMapper->getDefaultLanguage());
         $languages->setRootPath($this->getStringParameter($params, 'translator.default_path'));
 
@@ -173,14 +186,21 @@ class AdminLanguagesController extends AbstractController
         return $this->render('languages_new.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/languages/install/{revision}', name: 'admin_languages_install', requirements: ['revision' => '\d+'])]
+    #[Route('/admin/languages/install/{revision}', name: 'admin_languages_install', requirements: ['revision' => '\d+'], methods: ['POST'])]
     public function install(
+        Request $request,
         int $revision,
         ParameterBagInterface $params,
         UserMapper $userMapper,
         TranslatorInterface $translator,
         LanguageRepository $languageRepository,
     ): Response {
+        if (!$this->isCsrfTokenValid(self::INSTALL_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_languages_new');
+        }
+
         if (!$userMapper->isWebmaster()) {
             $this->addFlash('error', $translator->trans('Webmaster status is required.', [], 'admin'));
 

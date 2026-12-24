@@ -575,7 +575,7 @@ class WsController extends AbstractController
                 'plugin' => [],
             ],
             '',
-            ['admin_only' => true]
+            ['admin_only' => true, 'post_only' => true]
         );
 
         $this->service->addMethod(
@@ -586,7 +586,7 @@ class WsController extends AbstractController
                 'theme' => [],
             ],
             '',
-            ['admin_only' => true]
+            ['admin_only' => true, 'post_only' => true]
         );
 
         $this->service->addMethod(
@@ -598,7 +598,7 @@ class WsController extends AbstractController
                 'revision' => [],
             ],
             '<b>Webmaster only.</b>',
-            ['admin_only' => true]
+            ['admin_only' => true, 'post_only' => true]
         );
 
         $this->service->addMethod(
@@ -610,7 +610,7 @@ class WsController extends AbstractController
                 'reset' => ['default' => false, 'type' => Server::WS_TYPE_BOOL, 'info' => 'If true, all ignored extensions will be reinitilized.'],
             ],
             '<b>Webmaster only.</b> Ignores an extension if it needs update.',
-            ['admin_only' => true]
+            ['admin_only' => true, 'post_only' => true]
         );
 
         $this->service->addMethod(

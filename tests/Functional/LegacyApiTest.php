@@ -86,6 +86,10 @@ class LegacyApiTest extends WebTestCase
         yield 'no method' => [[], 501, 'Missing "method" name'];
         yield 'parameter missing' => [['method' => 'pwg.images.getInfo'], 1002, 'Missing parameters: image_id'];
         yield 'parameter of the wrong type' => [['method' => 'pwg.images.getInfo', 'image_id' => 'abc'], 1003, 'image_id must be an positive and not null integer'];
+        yield 'action on a plugin by a link' => [['method' => 'pwg.plugins.performAction'], 405, 'This method requires HTTP POST'];
+        yield 'action on a theme by a link' => [['method' => 'pwg.themes.performAction'], 405, 'This method requires HTTP POST'];
+        yield 'update of an extension by a link' => [['method' => 'pwg.extensions.update'], 405, 'This method requires HTTP POST'];
+        yield 'ignored update by a link' => [['method' => 'pwg.extensions.ignoreUpdate'], 405, 'This method requires HTTP POST'];
     }
 
     public function testInformationOfAPhotoWithTags(): void

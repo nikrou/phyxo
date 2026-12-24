@@ -27,7 +27,10 @@
 			    <td>{{language.DATE}}</td>
 			    <td>{{language.AUTHOR}}</td>
 			    <td>
-				<a class="btn btn-sm btn-submit" href="{{language.URL_INSTALL}}">{{'Install'|trans}}</a>
+				<form action="{{language.URL_INSTALL}}" method="post" class="d-inline">
+				    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminLanguagesController::INSTALL_CSRF_TOKEN_ID')) }}">
+				    <button type="submit" class="btn btn-sm btn-submit">{{'Install'|trans}}</button>
+				</form>
 				<a class="btn btn-sm btn-success" href="{{language.URL_DOWNLOAD}}">{{'Download'|trans}}</a>
 			    </td>
 			</tr>

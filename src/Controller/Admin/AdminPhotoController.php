@@ -42,6 +42,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminPhotoController extends AbstractController
 {
+    public const string DELETE_CSRF_TOKEN_ID = 'delete-photo';
+
     private TranslatorInterface $translator;
 
     /**
@@ -253,8 +255,9 @@ class AdminPhotoController extends AbstractController
         return $this->render('photo_properties.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/photo/{image_id}/delete/{category_id}', name: 'admin_photo_delete', defaults: ['category_id' => null], requirements: ['category_id' => '\d+', 'image_id' => '\d+'])]
+    #[Route('/admin/photo/{image_id}/delete/{category_id}', name: 'admin_photo_delete', defaults: ['category_id' => null], requirements: ['category_id' => '\d+', 'image_id' => '\d+'], methods: ['POST'])]
     public function delete(
+        Request $request,
         int $image_id,
         AppUserService $appUserService,
         TranslatorInterface $translator,
@@ -263,6 +266,12 @@ class AdminPhotoController extends AbstractController
         ImageAlbumRepository $imageAlbumRepository,
         ?int $category_id = null,
     ): Response {
+        if (!$this->isCsrfTokenValid(self::DELETE_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
+        }
+
         $imageMapper->deleteElements([$image_id], true);
         $userMapper->invalidateUserCache();
 

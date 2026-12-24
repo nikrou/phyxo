@@ -25,6 +25,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\MimeTypeGuesserInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -33,6 +34,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminThemesController extends AbstractController
 {
+    public const string ACTION_CSRF_TOKEN_ID = 'theme-action';
+
+    public const string INSTALL_CSRF_TOKEN_ID = 'install-theme';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'installed'): TabSheet
@@ -238,8 +243,9 @@ class AdminThemesController extends AbstractController
         return $this->render('themes_update.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/themes/{action}/{theme}', name: 'admin_themes_action', requirements: ['action' => 'activate|deactivate|delete|set_default', 'theme' => '.+'])]
+    #[Route('/admin/themes/{action}/{theme}', name: 'admin_themes_action', requirements: ['action' => 'activate|deactivate|delete|set_default', 'theme' => '.+'], methods: ['POST'])]
     public function action(
+        Request $request,
         string $theme,
         string $action,
         UserMapper $userMapper,
@@ -250,7 +256,14 @@ class AdminThemesController extends AbstractController
         string $themesDir,
         string $publicThemesDir,
         Filesystem $fs,
+        TranslatorInterface $translator,
     ): Response {
+        if (!$this->isCsrfTokenValid(self::ACTION_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_themes_installed');
+        }
+
         $themes = new Themes($themeRepository, $userMapper);
         $themes->setRootPath($this->getStringParameter($params, 'themes_dir'));
 
@@ -282,9 +295,15 @@ class AdminThemesController extends AbstractController
         return $this->redirectToRoute('admin_themes_installed');
     }
 
-    #[Route('/admin/themes/install/{revision}', name: 'admin_themes_install')]
-    public function install(int $revision, ParameterBagInterface $params, UserMapper $userMapper, ThemeRepository $themeRepository, TranslatorInterface $translator): Response
+    #[Route('/admin/themes/install/{revision}', name: 'admin_themes_install', requirements: ['revision' => '\d+'], methods: ['POST'])]
+    public function install(Request $request, int $revision, ParameterBagInterface $params, UserMapper $userMapper, ThemeRepository $themeRepository, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::INSTALL_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_themes_new');
+        }
+
         if (!$userMapper->isWebmaster()) {
             $this->addFlash('error', $translator->trans('Webmaster status is required.', [], 'admin'));
 

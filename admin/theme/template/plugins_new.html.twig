@@ -121,7 +121,10 @@
 				{% endif %}
 			    </td>
 			    <td>
-				<a class="btn btn-sm btn-submit" href="{{plugin.install}}">{{'Install'|trans}}</a>
+				<form action="{{plugin.install}}" method="post" class="d-inline">
+				    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPluginsController::INSTALL_CSRF_TOKEN_ID')) }}">
+				    <button type="submit" class="btn btn-sm btn-submit">{{'Install'|trans}}</button>
+				</form>
 				<a class="btn btn-sm btn-success" href="{{plugin.URL_DOWNLOAD}}">{{'Download'|trans}}</a>
 			    </td>
 			</tr>

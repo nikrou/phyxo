@@ -868,4 +868,5 @@ return [
     'Add write access to the "{directory}" directory' => 'Donner les droits d\'écriture au répertoire "{directory}"',
     'A comment has been edited' => 'Un commentaire a été modifié',
     'Comment by %by%' => 'Commentaire par %by%',
+    'Invalid security token, please try again' => 'Jeton de sécurité invalide, veuillez réessayer',
 ];
