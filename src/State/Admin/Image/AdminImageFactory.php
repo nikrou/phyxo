@@ -34,7 +34,7 @@ final readonly class AdminImageFactory
 
         $tagIds = [];
         foreach ($image->getImageTags() as $imageTag) {
-            if ($imageTag instanceof ImageTag && $imageTag->isValidated()) {
+            if ($imageTag instanceof ImageTag) {
                 $tagIds[] = (int) $imageTag->getTag()?->getId();
             }
         }

@@ -31,8 +31,8 @@ final readonly class ImageTagsProvider implements ProviderInterface
     #[Override]
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): ImageTags
     {
-        [$image] = $this->visibleImageFinder->find($uriVariables['imageId'] ?? null);
+        [$image, $user] = $this->visibleImageFinder->find($uriVariables['imageId'] ?? null);
 
-        return $this->imageTagsFactory->create($image);
+        return $this->imageTagsFactory->create($image, $user);
     }
 }

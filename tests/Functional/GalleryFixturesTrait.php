@@ -16,6 +16,7 @@ use App\Entity\Image;
 use App\Entity\ImageAlbum;
 use App\Entity\ImageTag;
 use App\Entity\Tag;
+use App\Entity\TagProposal;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
@@ -124,11 +125,14 @@ trait GalleryFixturesTrait
         $this->getEntityManager()->persist($tag);
 
         foreach ($images as $image) {
+            if (!$validated) {
+                $this->getEntityManager()->persist(TagProposal::addition($image, $tag, null));
+                continue;
+            }
+
             $imageTag = new ImageTag();
             $imageTag->setImage($image);
             $imageTag->setTag($tag);
-            $imageTag->setValidated($validated);
-            $imageTag->setStatus(ImageTag::STATUS_TO_ADD);
             $this->getEntityManager()->persist($imageTag);
         }
 

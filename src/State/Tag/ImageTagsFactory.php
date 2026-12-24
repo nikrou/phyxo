@@ -13,10 +13,12 @@ namespace App\State\Tag;
 
 use App\ApiResource\ImageTagItem;
 use App\ApiResource\ImageTags;
+use App\DataMapper\TagProposalMapper;
 use App\Entity\Image;
-use App\Entity\ImageTag;
 use App\Entity\Tag;
+use App\Entity\User;
 use App\Enum\TagPermissionEnum;
+use App\Enum\TagProposalAction;
 use App\Security\TagVoter;
 use Phyxo\Conf;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -26,24 +28,29 @@ final readonly class ImageTagsFactory
     public function __construct(
         private Security $security,
         private Conf $conf,
+        private TagProposalMapper $tagProposalMapper,
     ) {
     }
 
-    public function create(Image $image): ImageTags
+    public function create(Image $image, User $user): ImageTags
     {
+        $pendingDeletions = [];
         $tags = [];
+        foreach ($this->tagProposalMapper->findVisible($image, $user) as $proposal) {
+            $tagId = $proposal->getTag()?->getId();
+            if ($proposal->getAction() === TagProposalAction::DELETE) {
+                $pendingDeletions[(int) $tagId] = true;
+            } else {
+                $tags[] = new ImageTagItem($tagId, $proposal->getTagName(), 'add');
+            }
+        }
+
         foreach ($image->getImageTags() as $imageTag) {
             $tag = $imageTag->getTag();
-            if (!$tag instanceof Tag) {
-                continue;
+            if ($tag instanceof Tag) {
+                $tagId = (int) $tag->getId();
+                $tags[] = new ImageTagItem($tagId, (string) $tag->getName(), isset($pendingDeletions[$tagId]) ? 'delete' : null);
             }
-
-            $pending = null;
-            if ($imageTag->isValidated() === false) {
-                $pending = $imageTag->getStatus() === ImageTag::STATUS_TO_DELETE ? 'delete' : 'add';
-            }
-
-            $tags[] = new ImageTagItem((int) $tag->getId(), (string) $tag->getName(), $pending);
         }
 
         usort($tags, static fn (ImageTagItem $a, ImageTagItem $b): int => strnatcasecmp($a->name, $b->name));

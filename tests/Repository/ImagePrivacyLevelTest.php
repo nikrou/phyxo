@@ -23,7 +23,6 @@ use App\Repository\CommentRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageRepository;
-use App\Repository\ImageTagRepository;
 use App\Repository\TagRepository;
 use App\Tests\Functional\GalleryFixturesTrait;
 use DateTime;
@@ -456,29 +455,17 @@ class ImagePrivacyLevelTest extends KernelTestCase
         // "Family secret" belongs to two albums: it must be counted once, even when the user has forbidden albums
         $private = $this->createAlbum('Private');
         $withForbiddenAlbum = new VisibleImageCriteria([(int) $private->getId()], UserPrivacyLevelType::FAMILY);
-        $this->assertSame(['Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $this->family)));
-        $this->assertSame(['Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $withForbiddenAlbum)));
-        $this->assertSame(2, $tagRepository->countAvailable($johnId, $this->family));
+        $this->assertSame(['Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($this->family)));
+        $this->assertSame(['Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($withForbiddenAlbum)));
+        $this->assertSame(2, $tagRepository->countAvailable($this->family));
 
         // privacy level
-        $this->assertSame(['Sea' => 1, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $this->everybody)));
+        $this->assertSame(['Sea' => 1, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($this->everybody)));
 
         // forbidden albums: an image stays visible through another allowed album
         $noHolidays = new VisibleImageCriteria([(int) $this->holidays->getId()], UserPrivacyLevelType::FAMILY);
-        $this->assertSame(['Sea' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $noHolidays)));
-        $this->assertSame(1, $tagRepository->countAvailable($johnId, $noHolidays));
-
-        // a tag waiting for validation is available to the user who added it, when the configuration shows pending tags
-        $pending = $this->createTag('Mine', [$this->beach], false);
-        /** @var ImageTagRepository $imageTagRepository */
-        $imageTagRepository = static::getContainer()->get(ImageTagRepository::class);
-        $imageTagRepository->findOneBy(['tag' => $pending])?->setCreatedBy($this->john);
-        $this->getEntityManager()->flush();
-
-        $this->assertSame(['Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $this->family)));
-        $this->assertSame(['Mine' => 1, 'Sea' => 2, 'Sun' => 1], $counters($tagRepository->findAvailableWithImageCount($johnId, $this->family, show_pending_added_tags: true)));
-        $this->assertSame(3, $tagRepository->countAvailable($johnId, $this->family, show_pending_added_tags: true));
-        $this->assertSame(2, $tagRepository->countAvailable($this->createUser('jane')->getId() ?? 0, $this->family, show_pending_added_tags: true));
+        $this->assertSame(['Sea' => 1], $counters($tagRepository->findAvailableWithImageCount($noHolidays)));
+        $this->assertSame(1, $tagRepository->countAvailable($noHolidays));
     }
 
     public function testNewComments(): void
@@ -743,7 +730,7 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertSame(1, $commentRepository->countNewComments($this->everybody));
         $this->assertSame(1, $commentRepository->countAvailableComments($this->everybody));
         $this->assertSame(2, $commentRepository->countAvailableComments($this->family));
-        $this->assertSame([1], array_column($tagRepository->findAvailableWithImageCount((int) $this->john->getId(), $this->everybody), 'image_count'));
+        $this->assertSame([1], array_column($tagRepository->findAvailableWithImageCount($this->everybody), 'image_count'));
     }
 
     /**

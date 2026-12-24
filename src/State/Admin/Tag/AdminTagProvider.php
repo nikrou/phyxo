@@ -42,7 +42,7 @@ final readonly class AdminTagProvider implements ProviderInterface
     #[Override]
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): AdminTag|TraversablePaginator|null
     {
-        $counts = $this->imageTagRepository->countValidatedImagesByTag();
+        $counts = $this->imageTagRepository->countImagesByTag();
 
         if (!$operation instanceof CollectionOperationInterface) {
             $id = $uriVariables['id'] ?? null;

@@ -132,7 +132,6 @@ class MenuBar
         if (($block = $this->menu->getBlock('mbTags')) != null) {
             if ($this->getRoute() === 'images_by_tags') {
                 $tags = $this->tagMapper->getCommonTags(
-                    $this->appUserService->getUser(),
                     $this->items,
                     $this->conf['menubar_tag_cloud_items_number'],
                     array_map(fn ($tag): int => $tag->getId(), $this->tags)
@@ -170,7 +169,7 @@ class MenuBar
                 $block->setData($data);
             } else {
                 $tags = $this->tagMapper->addLevelToTags(
-                    $this->tagMapper->getCommonTags($this->appUserService->getUser(), $this->items, $this->conf['content_tag_cloud_items_number'])
+                    $this->tagMapper->getCommonTags($this->items, $this->conf['content_tag_cloud_items_number'])
                 );
                 $data = [];
                 foreach ($tags as $tag) {

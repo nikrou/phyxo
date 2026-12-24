@@ -25,10 +25,10 @@ use App\State\Tag\SetImageTagsProcessor;
     description: 'Tags of an image as visitors change them, when the gallery lets them add or delete tags. Depending on the configuration, a change applies at once or waits for an administrator.',
     operations: [
         new Get(
-            openapi: new OpenApiOperation(summary: 'Get the tags of an image', description: 'Returns the tags of a visible image, with the changes waiting for an administrator, and what the current user may change.'),
+            openapi: new OpenApiOperation(summary: 'Get the tags of an image', description: 'Returns the tags of a visible image, with the changes the current user asked for that wait for an administrator, and what the current user may change. The changes asked by other users are not returned.'),
         ),
         new Put(
-            openapi: new OpenApiOperation(summary: 'Replace the tags of an image', description: 'Replaces the tags of a visible image. Adding tags needs the permission to add tags, removing tags the permission to delete them.'),
+            openapi: new OpenApiOperation(summary: 'Replace the tags of an image', description: 'Replaces the tags of a visible image. Adding tags needs the permission to add tags, removing tags the permission to delete them. A change of the current user waiting for an administrator is part of the list: leaving out a tag to add withdraws the request, sending a tag to delete cancels its deletion.'),
             input: SetImageTagsInput::class,
             read: false,
             processor: SetImageTagsProcessor::class,

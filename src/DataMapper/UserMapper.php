@@ -18,6 +18,7 @@ use App\Repository\CommentRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageTagRepository;
+use App\Repository\TagProposalRepository;
 use App\Repository\ThemeRepository;
 use App\Repository\UserCacheAlbumRepository;
 use App\Repository\UserCacheRepository;
@@ -54,6 +55,7 @@ class UserMapper
         private readonly CaddieRepository $caddieRepository,
         private readonly FavoriteRepository $favoriteRepository,
         private readonly ImageTagRepository $imageTagRepository,
+        private readonly TagProposalRepository $tagProposalRepository,
         private readonly LockFactory $lockFactory,
     ) {
     }
@@ -234,6 +236,7 @@ class UserMapper
 
         // remove  created_by user in image_tag
         $this->imageTagRepository->removeCreatedByKey($user_id);
+        $this->tagProposalRepository->forgetUser($user_id);
 
         // destruction of data RSS notification for this user
         $this->userFeedRepository->deleteByUser($user_id);

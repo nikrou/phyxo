@@ -14,11 +14,11 @@ namespace App\Tests\Behat;
 use App\DataMapper\AlbumMapper;
 use App\DataMapper\ImageMapper;
 use App\DataMapper\TagMapper;
+use App\DataMapper\TagProposalMapper;
 use App\DataMapper\UserMapper;
 use App\Entity\Comment;
 use App\Entity\Group;
 use App\Entity\Image;
-use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\ConfEnum;
@@ -59,6 +59,7 @@ class DBContext implements Context
         private readonly CommentRepository $commentRepository,
         private readonly ImageMapper $imageMapper,
         private readonly TagMapper $tagMapper,
+        private readonly TagProposalMapper $tagProposalMapper,
         private readonly UserMapper $userMapper,
         private readonly string $prefix,
         private readonly Connection $connection,
@@ -248,7 +249,7 @@ class DBContext implements Context
             throw new Exception(sprintf('User with name "%s" do not exist', $username));
         }
 
-        $this->removeTagsFromImage([$tag_name], $image->getId(), $user->getId(), $validated = false);
+        $this->removeTagsFromImage([$tag_name], $image->getId(), $user->getId());
     }
 
     #[Given('a comment :comment on :photo_name by :username')]
@@ -416,13 +417,21 @@ class DBContext implements Context
         $image = $this->imageMapper->getRepository()->find($image_id);
         $user = is_null($user_id) ? $this->userMapper->getDefaultUser() : $this->userRepository->find($user_id);
 
-        $this->tagMapper->toBeValidatedTags($image, $tag_ids, $user, ImageTag::STATUS_TO_ADD, $validated);
+        if ($validated) {
+            $this->tagMapper->associateTags($tag_ids, $image_id, $user);
+
+            return;
+        }
+
+        foreach ($this->tagMapper->getRepository()->findBy(['id' => $tag_ids]) as $tag) {
+            $this->tagProposalMapper->proposeAddition($image, $tag, $user);
+        }
     }
 
     /**
      * @param array<string> $tags
      */
-    protected function removeTagsFromImage(array $tags, int $image_id, ?int $user_id = null, bool $validated = true): void
+    protected function removeTagsFromImage(array $tags, int $image_id, ?int $user_id = null): void
     {
         $tag_ids = [];
 
@@ -440,7 +449,9 @@ class DBContext implements Context
         $user = is_null($user_id) ? $this->userMapper->getDefaultUser() : $this->userRepository->find($user_id);
 
         if (!empty($conf[TagPermissionEnum::MODERATE_DELETED->value])) {
-            $this->tagMapper->toBeValidatedTags($image, $tag_ids, $user, ImageTag::STATUS_TO_DELETE, $validated);
+            foreach ($this->tagMapper->getRepository()->findBy(['id' => $tag_ids]) as $tag) {
+                $this->tagProposalMapper->proposeDeletion($image, $tag, $user);
+            }
         } else {
             $this->tagMapper->dissociateTags($tag_ids, $image_id);
         }

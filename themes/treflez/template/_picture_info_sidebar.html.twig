@@ -61,12 +61,17 @@
           <dd>{{INFO_FILESIZE}}</dd>
         </div>
       {% endif %}
-      {% if display_info.tags and related_tags is defined %}
+      {% if display_info.tags and related_tags is not empty %}
         <div id="Tags" class="imageInfo">
           <dt>{{'Tags'|trans}}</dt>
           <dd>
             {% for tag in related_tags %}
-              <a href="{{tag.URL}}">{{tag.name}}</a>{{ loop.last ? '' : ', ' }}
+              {%- if tag.pending == 'add' -%}
+                <span class="pending added">{{tag.name}}</span>
+              {%- else -%}
+                <a{% if tag.pending == 'delete' %} class="pending deleted"{% endif %} href="{{tag.URL}}">{{tag.name}}</a>
+              {%- endif -%}
+              {{- loop.last ? '' : ', ' -}}
             {% endfor %}
           </dd>
         </div>

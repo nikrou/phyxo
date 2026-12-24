@@ -44,9 +44,6 @@ class Tag
     private int $counter = 0;
     private int $level = 0;
 
-    /** @var array<string, mixed> */
-    private array $related_image_tag_infos = [];
-
     public function __construct()
     {
         $this->imageTags = new ArrayCollection();
@@ -112,25 +109,6 @@ class Tag
         return $this;
     }
 
-    public function setRelatedImageTagInfos(ImageTag $imageTag): self
-    {
-        $this->related_image_tag_infos = [
-            'status' => $imageTag->getStatus(),
-            'validated' => $imageTag->isValidated(),
-            'created_by' => $imageTag->getCreatedBy(),
-        ];
-
-        return $this;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function getRelatedImageTagInfos(): array
-    {
-        return $this->related_image_tag_infos;
-    }
-
     public function getLevel(): int
     {
         return $this->level;
@@ -179,7 +157,7 @@ class Tag
     }
 
     /**
-     * @return array{id: int, name: ?string, url_name: ?string, last_modified: ?DateTimeInterface, counter: ?int, level: ?int, related_image_tag_infos: mixed}
+     * @return array{id: int, name: ?string, url_name: ?string, last_modified: ?DateTimeInterface, counter: ?int, level: ?int}
      */
     public function toArray(): array
     {
@@ -190,7 +168,6 @@ class Tag
             'last_modified' => $this->getLastModified(),
             'counter' => $this->getCounter(),
             'level' => $this->getLevel(),
-            'related_image_tag_infos' => $this->getRelatedImageTagInfos(),
         ];
     }
 }

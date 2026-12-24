@@ -12,6 +12,7 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\TagMapper;
+use App\DataMapper\TagProposalMapper;
 use App\Entity\Tag;
 use App\Form\TagPermissionsType;
 use App\Repository\ImageTagRepository;
@@ -282,25 +283,25 @@ class AdminTagsController extends AbstractController
     }
 
     #[Route('/admin/tags/pending', name: 'admin_tags_pending')]
-    public function pending(Request $request, TagMapper $tagMapper, TranslatorInterface $translator, CsrfTokenManagerInterface $tokenManager): Response
+    public function pending(Request $request, TagProposalMapper $tagProposalMapper, TranslatorInterface $translator, CsrfTokenManagerInterface $tokenManager): Response
     {
         $tpl_params = [];
 
-        if ($request->isMethod('POST') && $request->request->has('tag_ids')) {
+        if ($request->isMethod('POST') && $request->request->has('proposal_ids')) {
             if (!$this->isCsrfTokenValid(self::PENDING_CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
                 $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
             } elseif ($request->request->get('validate')) {
-                $tagMapper->validateTags($request->request->all('tag_ids'));
+                $tagProposalMapper->validate(array_map(intval(...), $request->request->all('proposal_ids')));
                 $this->addFlash('success', $translator->trans('Tags have been validated', [], 'admin'));
             } elseif ($request->request->get('reject')) {
-                $tagMapper->rejectTags($request->request->all('tag_ids'));
+                $tagProposalMapper->reject(array_map(intval(...), $request->request->all('proposal_ids')));
                 $this->addFlash('success', $translator->trans('Tags have been rejected', [], 'admin'));
             }
 
             return $this->redirectToRoute('admin_tags_pending');
         }
 
-        $tpl_params['tags'] = $tagMapper->getPendingTags();
+        $tpl_params['proposals'] = $tagProposalMapper->getPending();
 
         $tpl_params['csrf_token'] = $tokenManager->getToken(self::PENDING_CSRF_TOKEN_ID);
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_tags_pending');

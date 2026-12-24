@@ -20,6 +20,7 @@ use App\Repository\GroupRepository;
 use App\Repository\ImageAlbumRepository;
 use App\Repository\ImageTagRepository;
 use App\Repository\RateRepository;
+use App\Repository\TagProposalRepository;
 use App\Repository\TagRepository;
 use App\Repository\UserRepository;
 use App\Update\CoreUpdater;
@@ -55,6 +56,7 @@ class AdminDashboardController extends AbstractController
         RateRepository $rateRepository,
         TagRepository $tagRepository,
         ImageTagRepository $imageTagRepository,
+        TagProposalRepository $tagProposalRepository,
         Connection $connection,
         bool $check_upgrade = false,
     ): Response {
@@ -89,7 +91,7 @@ class AdminDashboardController extends AbstractController
                 'DB_IMAGE_ALBUM' => $translator->trans('number_of_associations', ['count' => $imageAlbumRepository->count([])], 'admin'),
                 'DB_TAGS' => $translator->trans('number_of_tags', ['count' => $nb_tags], 'admin'),
                 'DB_IMAGE_TAG' => $translator->trans('number_of_associations', ['count' => $nb_image_tag], 'admin'),
-                'NB_PENDING_TAGS' => $imageTagRepository->getPendingTags($count_only = true),
+                'NB_PENDING_TAGS' => $tagProposalRepository->count([]),
                 'U_PENDING_TAGS' => $this->generateUrl('admin_tags_pending'),
                 'DB_USERS' => $translator->trans('number_of_users', ['count' => $nb_users], 'admin'),
                 'DB_GROUPS' => $translator->trans('number_of_groups', ['count' => $nb_groups], 'admin'),

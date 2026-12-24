@@ -16,9 +16,10 @@ use ApiPlatform\Metadata\ApiProperty;
 final readonly class ImageTagItem
 {
     public function __construct(
-        public int $id,
+        #[ApiProperty(description: 'Null for a tag that does not exist yet: it is created when an administrator validates it.')]
+        public ?int $id,
         public string $name,
-        #[ApiProperty(description: 'add or delete while the change waits for an administrator, null once validated.')]
+        #[ApiProperty(description: 'add or delete while the change the current user asked for waits for an administrator, null otherwise.')]
         public ?string $pending,
     ) {
     }

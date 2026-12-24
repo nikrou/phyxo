@@ -12,15 +12,11 @@
 namespace App\Entity;
 
 use App\Repository\ImageTagRepository;
-use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ImageTagRepository::class)]
 class ImageTag
 {
-    final public const int STATUS_TO_ADD = 1;
-    final public const int STATUS_TO_DELETE = 0;
-
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: Image::class, inversedBy: 'imageTags')]
     private Image $image;
@@ -29,15 +25,9 @@ class ImageTag
     #[ORM\ManyToOne(targetEntity: Tag::class, inversedBy: 'imageTags')]
     private Tag $tag;
 
-    #[ORM\Column(type: Types::BOOLEAN)]
-    private bool $validated = true;
-
     #[ORM\ManyToOne(targetEntity: User::class)]
     #[ORM\JoinColumn(name: 'created_by', nullable: true)]
     private ?User $created_by = null;
-
-    #[ORM\Column(type: Types::INTEGER, nullable: true)]
-    private ?int $status = self::STATUS_TO_ADD;
 
     public function getImage(): ?Image
     {
@@ -63,18 +53,6 @@ class ImageTag
         return $this;
     }
 
-    public function isValidated(): ?bool
-    {
-        return $this->validated;
-    }
-
-    public function setValidated(bool $validated): self
-    {
-        $this->validated = $validated;
-
-        return $this;
-    }
-
     public function getCreatedBy(): ?User
     {
         return $this->created_by;
@@ -83,18 +61,6 @@ class ImageTag
     public function setCreatedBy(?User $created_by): self
     {
         $this->created_by = $created_by;
-
-        return $this;
-    }
-
-    public function getStatus(): ?int
-    {
-        return $this->status;
-    }
-
-    public function setStatus(?int $status): self
-    {
-        $this->status = $status;
 
         return $this;
     }

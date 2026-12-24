@@ -67,29 +67,6 @@ class TagPermissionsType extends AbstractType
                 );
             },
         ]);
-
-        $builder->add('display_pending', FormGroupType::class, [
-            'title' => 'Display for pending tags',
-            'help' => 'By default, if you allow some users to add tags, theses tags are not shown to them (nor others users). And pending deleted tags are shown.',
-            'fields' => function (FormBuilderInterface $builder): void {
-                $builder->add(
-                    TagPermissionEnum::SHOW_PENDING_ADDED->value,
-                    CheckboxType::class,
-                    [
-                        'label' => 'Show added pending tags to the user who add them',
-                        'help' => 'A css class is added to tag to show added pending tags differently to the user who add them',
-                    ]
-                );
-                $builder->add(
-                    TagPermissionEnum::SHOW_PENDING_DELETED->value,
-                    CheckboxType::class,
-                    [
-                        'label' => 'Show deleted pending tags to the user who delete them',
-                        'help' => 'A css class is added to tag to show deleted pending tags differently to the user who delete them',
-                    ]
-                );
-            },
-        ]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

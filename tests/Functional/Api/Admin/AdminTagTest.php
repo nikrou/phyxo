@@ -13,6 +13,7 @@ namespace App\Tests\Functional\Api\Admin;
 
 use App\Entity\ImageTag;
 use App\Entity\Tag;
+use App\Entity\TagProposal;
 use App\Enum\UserStatusType;
 use App\Tests\Functional\Api\ApiTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -71,7 +72,8 @@ class AdminTagTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
         $this->request('GET', $url);
         $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
-        $this->assertCount(1, $this->getEntityManager()->getRepository(ImageTag::class)->findAll());
+        $this->assertCount(0, $this->getEntityManager()->getRepository(ImageTag::class)->findAll());
+        $this->assertCount(1, $this->getEntityManager()->getRepository(TagProposal::class)->findAll());
     }
 
     /**

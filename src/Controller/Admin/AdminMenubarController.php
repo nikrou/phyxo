@@ -14,7 +14,7 @@ namespace App\Controller\Admin;
 use App\Enum\ConfEnum;
 use App\Repository\CaddieRepository;
 use App\Repository\CommentRepository;
-use App\Repository\ImageTagRepository;
+use App\Repository\TagProposalRepository;
 use App\Security\AppUserService;
 use Phyxo\Block\BlockManager;
 use Phyxo\Block\RegisteredBlock;
@@ -119,7 +119,7 @@ class AdminMenubarController extends AbstractController
     }
 
     #[Route('/admin/menubar_navigation', name: 'admin_menubar_navigation')]
-    public function navigation(AppUserService $appUserService, Conf $conf, CaddieRepository $caddieRepository, CommentRepository $commentRepository, ImageTagRepository $imageTagRepository, ParameterBagInterface $params): Response
+    public function navigation(AppUserService $appUserService, Conf $conf, CaddieRepository $caddieRepository, CommentRepository $commentRepository, TagProposalRepository $tagProposalRepository, ParameterBagInterface $params): Response
     {
         $core_version = $params->get('core_version');
         assert(is_string($core_version));
@@ -139,7 +139,7 @@ class AdminMenubarController extends AbstractController
             'U_BATCH' => $this->generateUrl('admin_batch_manager_global'),
             'U_TAGS' => $this->generateUrl('admin_tags'),
             'U_PENDING_TAGS' => $this->generateUrl('admin_tags_pending'),
-            'NB_PENDING_TAGS' => $imageTagRepository->getPendingTags(count_only: true),
+            'NB_PENDING_TAGS' => $tagProposalRepository->count([]),
             'U_USERS' => $this->generateUrl('admin_users'),
             'U_GROUPS' => $this->generateUrl('admin_groups'),
             'U_NOTIFICATION_BY_MAIL' => $this->generateUrl('admin_notification'),

@@ -11,7 +11,6 @@
 
 namespace App\Tests\Functional\Admin;
 
-use App\Entity\ImageTag;
 use App\Entity\Language;
 use App\Entity\Theme;
 use App\Enum\UserStatusType;
@@ -47,8 +46,6 @@ class AdminMenubarNavigationTest extends WebTestCase
         $client = $this->createAdminClient();
         $this->insertInstallationConfiguration();
         $this->createTag('Sunset', [$this->createImage('Peak', [$this->createAlbum('Travels')])], validated: false);
-        $this->getEntityManager()->getRepository(ImageTag::class)->findOneBy([])?->setCreatedBy($this->createUser('john'));
-        $this->getEntityManager()->flush();
 
         $crawler = $client->request('GET', '/admin/menubar_navigation');
 

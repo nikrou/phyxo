@@ -15,8 +15,11 @@ use App\Entity\Album;
 use App\Entity\Image;
 use App\Entity\ImageTag;
 use App\Entity\Language;
+use App\Entity\Tag;
+use App\Entity\TagProposal;
 use App\Entity\Theme;
 use App\Entity\User;
+use App\Enum\TagProposalAction;
 use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -51,7 +54,8 @@ class AdminTagsTest extends WebTestCase
         $crawler = $client->followRedirect();
         $this->assertSelectorTextContains('.alert-success', 'Tags have been validated');
         $this->assertCount(0, $crawler->filter('#pending-tags tbody tr'));
-        $this->assertSame([true, true], array_map(fn (ImageTag $imageTag): bool => $imageTag->isValidated(), $this->findImageTags()));
+        $this->assertCount(2, $this->findImageTags());
+        $this->assertSame([], $this->findProposals());
     }
 
     public function testRejectsThePendingTagsOfEveryPhoto(): void
@@ -69,6 +73,7 @@ class AdminTagsTest extends WebTestCase
         $client->followRedirect();
         $this->assertSelectorTextContains('.alert-success', 'Tags have been rejected');
         $this->assertSame([], $this->findImageTags());
+        $this->assertSame([], $this->findProposals());
     }
 
     public function testRejectsSeveralPendingTagsOfTheSamePhoto(): void
@@ -89,7 +94,7 @@ class AdminTagsTest extends WebTestCase
     public function testRejectingARequestedDeletionKeepsTheTag(): void
     {
         $client = $this->createAdminClient();
-        $sunset = $this->createPendingTag('Sunset', 'Peak', status: ImageTag::STATUS_TO_DELETE);
+        $sunset = $this->createPendingTag('Sunset', 'Peak', action: TagProposalAction::DELETE);
 
         $form = $client->request('GET', '/admin/tags/pending')->selectButton('Reject')->form();
         $this->tick($form, $sunset);
@@ -98,14 +103,13 @@ class AdminTagsTest extends WebTestCase
         $this->assertResponseRedirects('/admin/tags/pending');
         $imageTags = $this->findImageTags();
         $this->assertCount(1, $imageTags);
-        $this->assertTrue($imageTags[0]->isValidated());
-        $this->assertSame(ImageTag::STATUS_TO_ADD, $imageTags[0]->getStatus());
+        $this->assertSame([], $this->findProposals());
     }
 
     public function testValidatingARequestedDeletionRemovesTheTag(): void
     {
         $client = $this->createAdminClient();
-        $sunset = $this->createPendingTag('Sunset', 'Peak', status: ImageTag::STATUS_TO_DELETE);
+        $sunset = $this->createPendingTag('Sunset', 'Peak', action: TagProposalAction::DELETE);
 
         $form = $client->request('GET', '/admin/tags/pending')->selectButton('Validate')->form();
         $this->tick($form, $sunset);
@@ -128,7 +132,8 @@ class AdminTagsTest extends WebTestCase
         $this->assertResponseRedirects('/admin/tags/pending');
         $client->followRedirect();
         $this->assertSelectorTextContains('.alert-error', 'Invalid security token, please try again');
-        $this->assertSame([false], array_map(fn (ImageTag $imageTag): bool => $imageTag->isValidated(), $this->findImageTags()));
+        $this->assertSame([], $this->findImageTags());
+        $this->assertCount(1, $this->findProposals());
     }
 
     public function testSavingThePermissionsRedirectsToThePermissions(): void
@@ -168,38 +173,76 @@ class AdminTagsTest extends WebTestCase
         );
         $this->assertResponseIsSuccessful();
 
-        $imageTags = $this->findImageTags();
-        $this->assertCount(1, $imageTags);
-        $this->assertFalse($imageTags[0]->isValidated());
-        $this->assertSame(ImageTag::STATUS_TO_ADD, $imageTags[0]->getStatus());
+        $this->assertSame([], $this->findImageTags());
+        $proposals = $this->findProposals();
+        $this->assertCount(1, $proposals);
+        $this->assertSame(TagProposalAction::ADD, $proposals[0]->getAction());
     }
 
-    private function createPendingTag(string $tagName, string $imageName = '', ?Image $image = null, int $status = ImageTag::STATUS_TO_ADD): ImageTag
+    public function testANewTagIsCreatedOnlyWhenItIsValidated(): void
+    {
+        $client = $this->createAdminClient();
+        $john = $this->createUser('john');
+        $travels = $this->createAlbum('Travels');
+        $peak = $this->createImage('Peak', [$travels]);
+        $shore = $this->createImage('Shore', [$travels]);
+        $snow = TagProposal::additionOfNewTag($peak, 'Snow', $john);
+        $snowAgain = TagProposal::additionOfNewTag($shore, 'Snow', $john);
+        $typo = TagProposal::additionOfNewTag($peak, 'Snwo', $john);
+        foreach ([$snow, $snowAgain, $typo] as $proposal) {
+            $this->getEntityManager()->persist($proposal);
+        }
+        $this->getEntityManager()->flush();
+
+        $form = $client->request('GET', '/admin/tags/pending')->selectButton('Reject')->form();
+        $this->tick($form, $typo);
+        $client->submit($form);
+        $this->assertSame([], $this->getEntityManager()->getRepository(Tag::class)->findAll());
+
+        $form = $client->request('GET', '/admin/tags/pending')->selectButton('Validate')->form();
+        $this->tick($form, $snow);
+        $this->tick($form, $snowAgain);
+        $client->submit($form);
+
+        $tags = $this->getEntityManager()->getRepository(Tag::class)->findAll();
+        $this->assertSame(['Snow'], array_map(static fn (Tag $tag): ?string => $tag->getName(), $tags));
+        $imageTags = $this->findImageTags();
+        $this->assertCount(2, $imageTags);
+        $this->assertSame('john', $imageTags[0]->getCreatedBy()?->getUsername());
+        $this->assertSame([], $this->findProposals());
+    }
+
+    private function createPendingTag(string $tagName, string $imageName = '', ?Image $image = null, TagProposalAction $action = TagProposalAction::ADD): TagProposal
     {
         $this->album ??= $this->createAlbum('Travels');
         $this->contributor ??= $this->createUser('john');
-        $tag = $this->createTag($tagName, [$image ?? $this->createImage($imageName, [$this->album])], validated: false);
-
-        $imageTag = $this->getEntityManager()->getRepository(ImageTag::class)->findOneBy(['tag' => $tag]);
-        $this->assertInstanceOf(ImageTag::class, $imageTag);
-        $imageTag->setCreatedBy($this->contributor);
-        $imageTag->setStatus($status);
+        $image ??= $this->createImage($imageName, [$this->album]);
+        $proposal = $action === TagProposalAction::DELETE
+            ? TagProposal::deletion($image, $this->createTag($tagName, [$image]), $this->contributor)
+            : TagProposal::addition($image, $this->createTag($tagName, []), $this->contributor);
+        $this->getEntityManager()->persist($proposal);
         $this->getEntityManager()->flush();
 
-        return $imageTag;
+        return $proposal;
     }
 
-    private function tick(Form $form, ImageTag $imageTag): void
+    private function tick(Form $form, TagProposal $proposal): void
     {
-        $image_id = $imageTag->getImage()?->getId();
-        foreach ($form->all() as $name => $checkbox) {
-            if (!str_starts_with($name, sprintf('tag_ids[%d][', $image_id)) || !$checkbox instanceof ChoiceFormField) {
-                continue;
-            }
-            if ($checkbox->availableOptionValues() === [(string) $imageTag->getTag()?->getId()]) {
+        foreach ($form->all() as $checkbox) {
+            if ($checkbox instanceof ChoiceFormField && $checkbox->availableOptionValues() === [(string) $proposal->getId()]) {
                 $checkbox->tick();
             }
         }
+    }
+
+    /**
+     * @return list<TagProposal>
+     */
+    private function findProposals(): array
+    {
+        $this->getEntityManager()->clear();
+
+        return $this->getEntityManager()->getRepository(TagProposal::class)->findBy([], ['id' => 'ASC']);
     }
 
     /**

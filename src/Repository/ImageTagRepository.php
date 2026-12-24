@@ -13,7 +13,6 @@ namespace App\Repository;
 
 use App\Entity\ImageTag;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -40,27 +39,6 @@ class ImageTagRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('it');
         $qb->select('IDENTITY(it.tag) AS tag_id, COUNT(it.image) AS counter');
         $qb->groupBy('it.tag');
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @return ($count_only is true ? int : ImageTag[])
-     */
-    public function getPendingTags(bool $count_only = false): array|int
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->leftJoin('it.tag', 't');
-
-        $qb->where('it.validated = :validated');
-        $qb->setParameter('validated', false);
-        $qb->andWhere($qb->expr()->isNotNull('it.created_by'));
-
-        if ($count_only) {
-            $qb->select('COUNT(1)');
-
-            return (int) $qb->getQuery()->getSingleScalarResult();
-        }
 
         return $qb->getQuery()->getResult();
     }
@@ -102,62 +80,6 @@ class ImageTagRepository extends ServiceEntityRepository
     }
 
     /**
-     * @param array<int, array<int>> $tagIdsByImageId
-     */
-    public function deleteRequestedAdditions(array $tagIdsByImageId): void
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->delete();
-        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_ADD, $tagIdsByImageId);
-
-        $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @param array<int, array<int>> $tagIdsByImageId
-     */
-    public function cancelRequestedDeletions(array $tagIdsByImageId): void
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->update();
-        $qb->set('it.validated', ':now_validated');
-        $qb->setParameter('now_validated', true);
-        $qb->set('it.status', ':now_status');
-        $qb->setParameter('now_status', ImageTag::STATUS_TO_ADD);
-        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_DELETE, $tagIdsByImageId);
-
-        $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @param array<int, array<int>> $tagIdsByImageId
-     */
-    private function wherePendingRequest(QueryBuilder $qb, int $status, array $tagIdsByImageId): void
-    {
-        $qb->where('it.validated = :validated');
-        $qb->setParameter('validated', false);
-        $qb->andWhere('it.status = :status');
-        $qb->setParameter('status', $status);
-
-        $images = $qb->expr()->orX();
-
-        $bind_param_index = 0;
-        foreach ($tagIdsByImageId as $image_id => $tag_ids) {
-            $bind_param_index++;
-            $images->add(
-                $qb->expr()->andX(
-                    $qb->expr()->eq('it.image', ':image_id' . $bind_param_index),
-                    $qb->expr()->in('it.tag', ':tag_ids' . $bind_param_index)
-                )
-            );
-            $qb->setParameter('image_id' . $bind_param_index, (int) $image_id);
-            $qb->setParameter('tag_ids' . $bind_param_index, array_map(intval(...), $tag_ids));
-        }
-
-        $qb->andWhere($images);
-    }
-
-    /**
      * @param int[] $tags
      */
     public function deleteByImageAndTags(int $image_id, array $tags): void
@@ -167,20 +89,6 @@ class ImageTagRepository extends ServiceEntityRepository
         $qb->where('it.image = :image_id');
         $qb->setParameter('image_id', $image_id);
         $qb->andWhere($qb->expr()->in('it.tag', $tags));
-
-        $qb->getQuery()->getResult();
-    }
-
-    public function validatedImageTag(int $image_id, int $tag_id): void
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->update();
-        $qb->set('it.validated', ':validated');
-        $qb->setParameter('validated', true);
-        $qb->where('it.image = :image_id');
-        $qb->andWhere('it.tag = :tag_id');
-        $qb->setParameter('image_id', $image_id);
-        $qb->setParameter('tag_id', $tag_id);
 
         $qb->getQuery()->getResult();
     }
@@ -221,18 +129,6 @@ class ImageTagRepository extends ServiceEntityRepository
         $qb->getQuery()->getResult();
     }
 
-    public function deleteMarkDeletedAndValidated(): void
-    {
-        $qb = $this->createQueryBuilder('it');
-        $qb->delete();
-        $qb->where('it.status = :status');
-        $qb->setParameter('status', ImageTag::STATUS_TO_DELETE);
-        $qb->andWhere('it.validated = :validated');
-        $qb->setParameter('validated', true);
-
-        $qb->getQuery()->getResult();
-    }
-
     public function removeCreatedByKey(int $user_id): void
     {
         $qb = $this->createQueryBuilder('it');
@@ -249,12 +145,10 @@ class ImageTagRepository extends ServiceEntityRepository
     /**
      * @return array<int, int>
      */
-    public function countValidatedImagesByTag(): array
+    public function countImagesByTag(): array
     {
         $qb = $this->createQueryBuilder('it');
         $qb->select('IDENTITY(it.tag) AS tag, COUNT(it.image) AS counter');
-        $qb->where('it.validated = :validated');
-        $qb->setParameter('validated', true);
         $qb->groupBy('it.tag');
 
         $counts = [];

@@ -15,6 +15,7 @@ use App\Entity\Album;
 use App\Entity\Config;
 use App\Entity\Image;
 use App\Entity\Language;
+use App\Entity\TagProposal;
 use App\Entity\Theme;
 use App\Entity\User;
 use App\Enum\ConfEnum;
@@ -60,6 +61,8 @@ class PictureTagsTest extends WebTestCase
     public static function pictureInfoLayouts(): iterable
     {
         yield 'sidebar' => ['sidebar'];
+        yield 'cards' => ['cards'];
+        yield 'tabs' => ['tabs'];
     }
 
     #[DataProvider('pictureInfoLayouts')]
@@ -72,6 +75,26 @@ class PictureTagsTest extends WebTestCase
 
         $this->assertSelectorNotExists('#injected');
         $this->assertStringContainsString('<img src="x" id="injected">', $crawler->filter('#Tags')->text());
+    }
+
+    #[DataProvider('pictureInfoLayouts')]
+    public function testOnlyTheirAuthorSeesTheChangesWaitingForValidation(string $layout): void
+    {
+        $this->useLayout($layout);
+        $beach = $this->createTag('Beach', [$this->image]);
+        $this->getEntityManager()->persist(TagProposal::deletion($this->image, $beach, $this->john));
+        $this->getEntityManager()->persist(TagProposal::additionOfNewTag($this->image, 'Dusk', $this->john));
+        $this->getEntityManager()->flush();
+
+        $crawler = $this->requestPicture();
+        $this->assertStringContainsString('Beach', $crawler->filter('#Tags')->text());
+        $this->assertStringNotContainsString('Dusk', $crawler->filter('#Tags')->text());
+        $this->assertSelectorNotExists('#Tags .pending');
+
+        $this->client->loginUser($this->john);
+        $this->requestPicture();
+        $this->assertSelectorTextSame('#Tags .pending.deleted', 'Beach');
+        $this->assertSelectorTextSame('#Tags .pending.added', 'Dusk');
     }
 
     private function useLayout(string $layout): void

@@ -124,7 +124,7 @@ class AdminPhotoController extends AbstractController
 
         // tags
         $tags = [];
-        foreach ($tagMapper->getRepository()->getTagsByImage($image_id, $validated = true) as $tag) {
+        foreach ($tagMapper->getRepository()->getTagsByImage($image_id) as $tag) {
             $tags[] = $tag;
         }
 

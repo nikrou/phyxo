@@ -11,37 +11,29 @@
 
 namespace App\DataMapper;
 
-use App\Entity\Image;
 use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Entity\User;
-use App\Enum\ImageSizeType;
-use App\Enum\TagPermissionEnum;
 use App\Metadata;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageRepository;
 use App\Repository\ImageTagRepository;
+use App\Repository\TagProposalRepository;
 use App\Repository\TagRepository;
 use App\Repository\UserCacheRepository;
 use DateTime;
-use Phyxo\Conf;
 use Phyxo\Functions\Language;
 use Phyxo\Functions\Utils;
-use Phyxo\Image\DerivativeImage;
-use Phyxo\Image\ImageStandardParams;
-use Symfony\Component\Routing\RouterInterface;
 
 class TagMapper
 {
     public function __construct(
-        private readonly Conf $conf,
-        private readonly ImageStandardParams $image_std_params,
-        private readonly RouterInterface $router,
         private readonly Metadata $metadata,
         private readonly ImageTagRepository $imageTagRepository,
         private readonly UserCacheRepository $userCacheRepository,
         private readonly ImageRepository $imageRepository,
         private readonly TagRepository $tagRepository,
+        private readonly TagProposalRepository $tagProposalRepository,
     ) {
     }
 
@@ -65,36 +57,6 @@ class TagMapper
     }
 
     /**
-     * @return array<array<string, mixed>>
-     */
-    public function getPendingTags(): array
-    {
-        $tags = [];
-        $params = $this->image_std_params->getByType(ImageSizeType::THUMB);
-        foreach ($this->imageTagRepository->getPendingTags() as $image_tag) {
-            $image = $image_tag->getImage();
-            $derivative = new DerivativeImage($image, $params);
-            $tags[] = array_merge(
-                $image_tag->getTag()->toArray(),
-                [
-                    'image_id' => $image->getId(),
-                    'created_by' => $image_tag->getCreatedBy(),
-                    'status' => $image_tag->getStatus(),
-                    'thumb_src' => $this->router->generate(
-                        'admin_media',
-                        ['path' => $image->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $image->getExtension()]
-                    ),
-                    'picture_url' => $this->router->generate('admin_photo', ['image_id' => $image->getId()]),
-                ]
-            );
-        }
-
-        usort($tags, Utils::tagAlphaCompare(...));
-
-        return $tags;
-    }
-
-    /**
      * Returns all available tags for the connected user (not sorted).
      * The returned list can be a subset of all existing tags due to permissions,
      * also tags with no images are not returned.
@@ -104,7 +66,7 @@ class TagMapper
     public function getAvailableTags(User $user): array
     {
         $tags = [];
-        foreach ($this->tagRepository->findAvailableWithImageCount((int) $user->getId(), VisibleImageCriteria::forUser($user), $this->showPendingAddedTags()) as $row) {
+        foreach ($this->tagRepository->findAvailableWithImageCount(VisibleImageCriteria::forUser($user)) as $row) {
             $tags[] = $row['tag']->setCounter($row['image_count']);
         }
 
@@ -113,38 +75,15 @@ class TagMapper
 
     public function countAvailableTags(User $user): int
     {
-        return $this->tagRepository->countAvailable((int) $user->getId(), VisibleImageCriteria::forUser($user), $this->showPendingAddedTags());
-    }
-
-    private function showPendingAddedTags(): bool
-    {
-        return (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false);
+        return $this->tagRepository->countAvailable(VisibleImageCriteria::forUser($user));
     }
 
     /**
-     * @param int[] $excluded_tag_ids
-     *
      * @return Tag[]
      */
-    public function getRelatedTags(User $user, int $image_id, int $max_tags, array $excluded_tag_ids = []): array
+    public function getRelatedTags(int $image_id): array
     {
-        $tags = [];
-        $related_tags = $this->getRepository()->getRelatedTags(
-            $user->getId(),
-            $image_id,
-            $max_tags,
-            (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false),
-            (bool) ($this->conf[TagPermissionEnum::SHOW_PENDING_DELETED->value] ?? false)
-        );
-        foreach ($related_tags as $tag) {
-            $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
-            if ($image_tag !== false) {
-                $tag->setRelatedImageTagInfos($image_tag);
-            }
-
-            $tags[] = $tag;
-        }
-
+        $tags = $this->getRepository()->getTagsByImage($image_id);
         usort($tags, $this->alphaCompare(...));
 
         return $tags;
@@ -156,14 +95,14 @@ class TagMapper
      *
      * @return Tag[]
      */
-    public function getCommonTags(User $user, array $items, int $max_tags, array $excluded_tag_ids = []): array
+    public function getCommonTags(array $items, int $max_tags, array $excluded_tag_ids = []): array
     {
         if ($items === []) {
             return [];
         }
 
         $tags = [];
-        foreach ($this->getRepository()->getCommonTags($user->getId(), $items, $max_tags, $excluded_tag_ids) as $row) {
+        foreach ($this->getRepository()->getCommonTags($items, $max_tags, $excluded_tag_ids) as $row) {
             $tag = $row[0];
             $counter = $row['counter'];
             if (!$tag instanceof Tag || $counter instanceof Tag) {
@@ -171,12 +110,6 @@ class TagMapper
             }
 
             $tag->setCounter((int) $counter);
-
-            $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
-            if ($image_tag !== false) {
-                $tag->setRelatedImageTagInfos($image_tag);
-            }
-
             $tags[] = $tag;
         }
 
@@ -256,6 +189,11 @@ class TagMapper
         return $tag_ids;
     }
 
+    public function findTagByName(string $tag_name): ?Tag
+    {
+        return $this->getRepository()->findOneBy(['name' => $tag_name]) ?? $this->getRepository()->findOneBy(['url_name' => $tag_name]);
+    }
+
     /**
      * Returns a tag id from its name. If nothing found, create a new tag.
      */
@@ -263,20 +201,15 @@ class TagMapper
     {
         $tag_name = trim($tag_name);
 
-        $tag = $this->getRepository()->findOneBy(['name' => $tag_name]);
+        $tag = $this->findTagByName($tag_name);
         if (is_null($tag)) {
-            // search existing by url name
-            $tag = $this->getRepository()->findOneBy(['url_name' => $tag_name]);
+            $tag = new Tag();
+            $tag->setName($tag_name);
+            $tag->setUrlName($tag_name);
+            $tag->setLastModified(new DateTime());
+            $this->getRepository()->addOrUpdateTag($tag);
 
-            if (is_null($tag)) { // finally create the tag
-                $tag = new Tag();
-                $tag->setName($tag_name);
-                $tag->setUrlName($tag_name);
-                $tag->setLastModified(new DateTime());
-                $this->getRepository()->addOrUpdateTag($tag);
-
-                $this->invalidateUserCacheNbTags();
-            }
+            $this->invalidateUserCacheNbTags();
         }
 
         return $tag->getId();
@@ -311,6 +244,22 @@ class TagMapper
             $this->imageRepository->addOrUpdateImage($image);
         }
 
+        $this->tagProposalRepository->deleteObsolete();
+        $this->invalidateUserCacheNbTags();
+    }
+
+    /**
+     * @param int[] $tag_ids
+     * @param int[] $image_ids
+     */
+    public function removeTags(array $tag_ids, array $image_ids): void
+    {
+        if ($tag_ids === [] || $image_ids === []) {
+            return;
+        }
+
+        $this->imageTagRepository->deleteByImagesAndTags($image_ids, $tag_ids);
+        $this->tagProposalRepository->deleteObsolete();
         $this->invalidateUserCacheNbTags();
     }
 
@@ -333,6 +282,7 @@ class TagMapper
     public function deleteTags(array $tag_ids): void
     {
         $this->imageTagRepository->deleteByTagIds($tag_ids);
+        $this->tagProposalRepository->deleteByTagIds($tag_ids);
         $this->getRepository()->deleteTags($tag_ids);
 
         $this->invalidateUserCacheNbTags();
@@ -351,17 +301,15 @@ class TagMapper
                 $tag_ids = array_merge($tag_ids, $ids);
             }
 
-            $tag_ids = array_unique($tag_ids);
-
             $tags = [];
             foreach ($this->getRepository()->findBy(['id' => array_unique($tag_ids)]) as $tag) {
-                $tags[] = $tag;
+                $tags[(int) $tag->getId()] = $tag;
             }
 
             foreach ($this->imageRepository->findBy(['id' => array_keys($tags_of)]) as $image) {
                 $image->getImageTags()->clear();
                 $this->imageRepository->addOrUpdateImage($image);
-                foreach ($tags as $tag) {
+                foreach (array_intersect_key($tags, array_flip($tags_of[(int) $image->getId()])) as $tag) {
                     $image_tag = new ImageTag();
                     $image_tag->setImage($image);
                     $image_tag->setTag($tag);
@@ -372,6 +320,7 @@ class TagMapper
                 $this->imageRepository->addOrUpdateImage($image);
             }
 
+            $this->tagProposalRepository->deleteObsolete();
             $this->invalidateUserCacheNbTags();
         }
     }
@@ -394,7 +343,7 @@ class TagMapper
     /**
      * @param int[] $tag_ids
      */
-    public function associateTags(array $tag_ids, int $image_id, User $user): void
+    public function associateTags(array $tag_ids, int $image_id, ?User $user): void
     {
         if ($tag_ids === []) {
             return;
@@ -410,39 +359,7 @@ class TagMapper
         }
 
         $this->imageRepository->addOrUpdateImage($image);
-        $this->invalidateUserCacheNbTags();
-    }
-
-    /**
-     * @param array<int, array<int>> $tagIdsByImageId
-     */
-    public function rejectTags(array $tagIdsByImageId): void
-    {
-        if ($tagIdsByImageId === []) {
-            return;
-        }
-
-        $this->imageTagRepository->deleteRequestedAdditions($tagIdsByImageId);
-        $this->imageTagRepository->cancelRequestedDeletions($tagIdsByImageId);
-        $this->invalidateUserCacheNbTags();
-    }
-
-    /**
-     * @param array<int, array<int>> $tagIdsByImageId
-     */
-    public function validateTags(array $tagIdsByImageId): void
-    {
-        if ($tagIdsByImageId === []) {
-            return;
-        }
-
-        foreach ($tagIdsByImageId as $image_id => $tag_ids) {
-            foreach ($tag_ids as $tag_id) {
-                $this->imageTagRepository->validatedImageTag((int) $image_id, (int) $tag_id);
-            }
-        }
-
-        $this->imageTagRepository->deleteMarkDeletedAndValidated();
+        $this->tagProposalRepository->deleteObsolete();
         $this->invalidateUserCacheNbTags();
     }
 
@@ -456,40 +373,7 @@ class TagMapper
         }
 
         $this->imageTagRepository->deleteByImageAndTags($image_id, $tag_ids);
-    }
-
-    /**
-     * Mark tags as to be validated for addition or deletion.
-     *
-     * @param int[] $tags_ids
-     */
-    public function toBeValidatedTags(Image $image, array $tags_ids, User $user, int $status, bool $validated = false): void
-    {
-        $existing_ids = [];
-        if (!$image->getImageTags()->isEmpty()) {
-            foreach ($image->getImageTags() as $image_tag) {
-                if (in_array($image_tag->getTag()->getId(), $tags_ids)) {
-                    $existing_ids[] = $image_tag->getTag()->getId();
-                    $image_tag->setCreatedBy($user);
-                    $image_tag->setStatus($status);
-                    $image_tag->setValidated($validated);
-                }
-            }
-        }
-
-        $image_tag_to_add = array_diff($tags_ids, $existing_ids);
-        foreach ($this->getRepository()->findBy(['id' => $image_tag_to_add]) as $tag) {
-            $image_tag = new ImageTag();
-            $image_tag->setTag($tag);
-            $image_tag->setImage($image);
-            $image_tag->setCreatedBy($user);
-            $image_tag->setStatus($status);
-            $image_tag->setValidated($validated);
-            $image->addImageTag($image_tag);
-        }
-
-        $this->imageRepository->addOrUpdateImage($image);
-
+        $this->tagProposalRepository->deleteObsolete();
         $this->invalidateUserCacheNbTags();
     }
 

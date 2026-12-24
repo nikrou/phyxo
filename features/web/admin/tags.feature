@@ -51,9 +51,7 @@ Feature: Tags
     Then the checkbox "<label>" should not be checked
 
     Examples:
-      | label                                                 |
-      | Only add existing tags                                |
-      | Moderate added tags                                   |
-      | Moderate deleted tags                                 |
-      | Show added pending tags to the user who add them      |
-      | Show deleted pending tags to the user who delete them |
+      | label                  |
+      | Only add existing tags |
+      | Moderate added tags    |
+      | Moderate deleted tags  |

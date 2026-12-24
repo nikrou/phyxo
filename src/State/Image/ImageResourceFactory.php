@@ -46,7 +46,7 @@ final readonly class ImageResourceFactory
     {
         $imageIds = array_map(static fn (ImageEntity $image): int => (int) $image->getId(), $images);
         $albumIdsByImage = $this->imageAlbumRepository->findAllowedAlbumIdsByImages($imageIds, $forbiddenAlbums);
-        $tagsByImage = $this->tagRepository->findValidatedByImages($imageIds);
+        $tagsByImage = $this->tagRepository->findByImages($imageIds);
 
         $resources = [];
         foreach ($images as $image) {

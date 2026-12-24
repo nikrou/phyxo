@@ -20,8 +20,6 @@ class TagPermissionsModel
     private bool $tags_add_existing_only = false;
     private bool $tags_moderate_added = false;
     private bool $tags_moderate_deleted = false;
-    private bool $tags_show_pending_added = false;
-    private bool $tags_show_pending_deleted = false;
 
     public function getTagsWhoCanAdd(): ?UserStatusType
     {
@@ -79,30 +77,6 @@ class TagPermissionsModel
     public function setTagsModerateDeleted(bool $tags_moderate_deleted): self
     {
         $this->tags_moderate_deleted = $tags_moderate_deleted;
-
-        return $this;
-    }
-
-    public function getTagsShowPendingAdded(): bool
-    {
-        return $this->tags_show_pending_added;
-    }
-
-    public function setTagsShowPendingAdded(bool $tags_show_pending_added): self
-    {
-        $this->tags_show_pending_added = $tags_show_pending_added;
-
-        return $this;
-    }
-
-    public function getTagsShowPendingDeleted(): bool
-    {
-        return $this->tags_show_pending_deleted;
-    }
-
-    public function setTagsShowPendingDeleted(bool $tags_show_pending_deleted): self
-    {
-        $this->tags_show_pending_deleted = $tags_show_pending_deleted;
 
         return $this;
     }

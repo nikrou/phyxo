@@ -21,6 +21,4 @@ enum TagPermissionEnum: string
     case ADD_EXISTING_ONLY = 'tags_add_existing_only';
     case MODERATE_ADDED = 'tags_moderate_added';
     case MODERATE_DELETED = 'tags_moderate_deleted';
-    case SHOW_PENDING_ADDED = 'tags_show_pending_added';
-    case SHOW_PENDING_DELETED = 'tags_show_pending_deleted';
 }

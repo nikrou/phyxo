@@ -21,6 +21,7 @@ use App\Repository\ImageAlbumRepository;
 use App\Repository\ImageRepository;
 use App\Repository\ImageTagRepository;
 use App\Repository\RateRepository;
+use App\Repository\TagProposalRepository;
 use App\Services\DerivativeService;
 use DateTimeInterface;
 use Exception;
@@ -50,6 +51,7 @@ class ImageMapper
         private readonly FavoriteRepository $favoriteRepository,
         private readonly RateRepository $rateRepository,
         private readonly ImageTagRepository $imageTagRepository,
+        private readonly TagProposalRepository $tagProposalRepository,
         private readonly DerivativeService $derivativeService,
         private readonly string $rootProjectDir,
     ) {
@@ -214,6 +216,7 @@ class ImageMapper
 
         // destruction of the links between images and tags
         $this->imageTagRepository->deleteByImageIds($ids);
+        $this->tagProposalRepository->deleteByImageIds($ids);
 
         // destruction of the favorites associated with the picture
         $this->favoriteRepository->deleteImagesFromFavorite($ids);

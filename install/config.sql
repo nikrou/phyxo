@@ -60,5 +60,3 @@ INSERT INTO phyxo_config (param,value,type) VALUES ('tags_who_can_delete','','st
 INSERT INTO phyxo_config (param,value,type) VALUES ('tags_add_existing_only','false','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('tags_moderate_added','false','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('tags_moderate_deleted','false','boolean');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_show_pending_added','false','boolean');
-INSERT INTO phyxo_config (param,value,type) VALUES ('tags_show_pending_deleted','false','boolean');

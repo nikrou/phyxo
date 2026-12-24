@@ -26,7 +26,7 @@ final class SetImageTagsInput
     /**
      * @var list<string>
      */
-    #[ApiProperty(description: 'Names of tags to add; a tag is created when none has that name.')]
+    #[ApiProperty(description: 'Names of tags the image gets or keeps waiting for; a tag is created when none has that name.')]
     #[Assert\All([new Assert\Type('string'), new Assert\NotBlank(), new Assert\Length(max: 255)])]
     public array $newTags = [];
 }

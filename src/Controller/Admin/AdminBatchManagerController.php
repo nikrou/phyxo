@@ -26,7 +26,6 @@ use App\Repository\CaddieRepository;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\FavoriteRepository;
 use App\Repository\ImageAlbumRepository;
-use App\Repository\ImageTagRepository;
 use App\Repository\TagRepository;
 use App\Security\AppUserService;
 use App\Services\DerivativeService;
@@ -141,7 +140,6 @@ class AdminBatchManagerController extends AbstractController
         UserMapper $userMapper,
         TranslatorInterface $translator,
         AlbumRepository $albumRepository,
-        ImageTagRepository $imageTagRepository,
         ImageAlbumRepository $imageAlbumRepository,
         FavoriteRepository $favoriteRepository,
         TagRepository $tagRepository,
@@ -346,7 +344,7 @@ class AdminBatchManagerController extends AbstractController
             }
 
             // remove tags
-            $tpl_params['associated_tags'] = $tagMapper->getCommonTags($this->user, $current_set, -1);
+            $tpl_params['associated_tags'] = $tagMapper->getCommonTags($current_set, -1);
         }
 
         // creation date
@@ -457,7 +455,6 @@ class AdminBatchManagerController extends AbstractController
                 $imageAlbumRepository,
                 $albumMapper,
                 $caddieRepository,
-                $imageTagRepository,
                 $rootProjectDir,
                 $imageLibraryGuesser,
                 $collection,
@@ -508,7 +505,6 @@ class AdminBatchManagerController extends AbstractController
         ImageAlbumRepository $imageAlbumRepository,
         AlbumMapper $albumMapper,
         CaddieRepository $caddieRepository,
-        ImageTagRepository $imageTagRepository,
         string $rootProjectDir,
         ImageLibraryGuesser $imageLibraryGuesser,
         array $collection = [],
@@ -540,7 +536,7 @@ class AdminBatchManagerController extends AbstractController
             }
         } elseif ($action === 'del_tags') {
             if ($request->request->has('del_tags')) {
-                $imageTagRepository->deleteByImagesAndTags($collection, $request->request->all('del_tags'));
+                $tagMapper->removeTags($request->request->all('del_tags'), $collection);
 
                 if (!empty($this->getFilter($request->getSession())['tags']) && array_intersect($this->getFilter($request->getSession())['tags'], $request->request->all('del_tags')) !== []) {
                     $redirect = true;
@@ -1136,7 +1132,7 @@ class AdminBatchManagerController extends AbstractController
             }
 
             // remove tags
-            $tpl_params['associated_tags'] = $tagMapper->getCommonTags($this->user, $current_set, -1);
+            $tpl_params['associated_tags'] = $tagMapper->getCommonTags($current_set, -1);
         }
 
         // creation date

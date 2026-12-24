@@ -31,7 +31,7 @@ final readonly class VisibleImageCriteria
     /**
      * @param list<int> $forbiddenAlbums albums the user cannot see
      * @param list<int> $albumIds        only images belonging to one of these (non forbidden) albums; empty: no restriction
-     * @param list<int> $tagIds          only images carrying these validated tags; empty: no restriction
+     * @param list<int> $tagIds          only images carrying these tags; empty: no restriction
      * @param bool      $allTags         true: images must carry every tag, false: at least one
      * @param ?string   $search          words searched in name, description, author and file name
      */
@@ -170,15 +170,10 @@ final readonly class VisibleImageCriteria
                     ->select(sprintf('it%d', $index))
                     ->from(ImageTag::class, sprintf('it%d', $index))
                     ->where(sprintf('it%1$d.image = %2$s', $index, $alias))
-                    ->andWhere(sprintf('it%1$d.tag IN (:tags%1$d)', $index))
-                    ->andWhere(sprintf('it%d.validated = :tag_validated', $index))
-                    ->andWhere(sprintf('it%d.status = :tag_status', $index));
+                    ->andWhere(sprintf('it%1$d.tag IN (:tags%1$d)', $index));
                 $qb->andWhere($qb->expr()->exists($tags->getDQL()));
                 $qb->setParameter(sprintf('tags%d', $index), $tagIds);
             }
-
-            $qb->setParameter('tag_validated', true);
-            $qb->setParameter('tag_status', ImageTag::STATUS_TO_ADD);
         }
 
         $search = trim((string) $this->search);

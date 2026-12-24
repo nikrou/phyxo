@@ -20,6 +20,7 @@ use App\Migrations\Version20261219100000;
 use App\Migrations\Version20261220000000;
 use App\Migrations\Version20261221132536;
 use App\Migrations\Version20261221164554;
+use App\Migrations\Version20261223170000;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -30,6 +31,7 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\MigratorConfiguration;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\Version;
@@ -58,6 +60,7 @@ class DatabaseMigratorTest extends KernelTestCase
     private const string API_TOKENS = Version20261220000000::class;
     private const string FORGET_MENU_COUNTERS = Version20261221132536::class;
     private const string RENAME_TAG_PERMISSION_KEYS = Version20261221164554::class;
+    private const string TAG_PROPOSALS = Version20261223170000::class;
 
     private Connection $connection;
     private string $rootProjectDir;
@@ -87,7 +90,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
 
-        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS], $applied);
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $applied);
         $tables = $this->getTableNames(self::NEW_INSTALL);
         $this->assertContains('config', $tables);
         $this->assertContains('images', $tables);
@@ -145,7 +148,7 @@ class DatabaseMigratorTest extends KernelTestCase
         $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
 
         // the baseline is recognized, not run again: its tables already exist
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS], $applied);
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $applied);
         $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
         $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
         $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
@@ -275,12 +278,49 @@ class DatabaseMigratorTest extends KernelTestCase
                 'tags_add_existing_only' => 'true',
                 'tags_moderate_added' => 'true',
                 'tags_moderate_deleted' => 'false',
-                'tags_show_pending_added' => 'true',
                 'tags_who_can_add' => 'normal',
                 'tags_who_can_delete' => '',
             ],
             $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE 'tags!_%%' ESCAPE '!' ORDER BY param", self::OLD_INSTALL))
         );
+    }
+
+    public function testTheTagChangesWaitingForValidationAreMoved(): void
+    {
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        $this->connection->insert(self::OLD_INSTALL . 'users', ['id' => 1, 'username' => 'john']);
+        $this->connection->insert(self::OLD_INSTALL . 'images', ['id' => 1, 'file' => 'peak.jpg', 'path' => './upload/peak.jpg', 'date_available' => '2026-01-01 10:00:00', 'added_by' => 1]);
+        $rows = [
+            1 => ['validated' => true, 'status' => 1],
+            2 => ['validated' => false, 'status' => 1],
+            3 => ['validated' => false, 'status' => 0],
+            4 => ['validated' => true, 'status' => 0],
+        ];
+        foreach ($rows as $tagId => $row) {
+            $this->connection->insert(self::OLD_INSTALL . 'tags', ['id' => $tagId, 'name' => 'tag ' . $tagId, 'url_name' => 'tag_' . $tagId]);
+            $this->connection->insert(self::OLD_INSTALL . 'image_tag', ['image_id' => 1, 'tag_id' => $tagId, 'created_by' => 1, ...$row], ['validated' => Types::BOOLEAN]);
+        }
+
+        $migrator = $this->createMigrator(self::OLD_INSTALL);
+        $migrator->migrate();
+
+        $this->assertEquals([1 => 1, 3 => null], $this->connection->fetchAllKeyValue(sprintf('SELECT tag_id, created_by FROM %simage_tag ORDER BY tag_id', self::OLD_INSTALL)));
+        $this->assertEquals(
+            [2 => ['action' => 'add', 'proposed_by' => 1], 3 => ['action' => 'delete', 'proposed_by' => 1]],
+            $this->connection->fetchAllAssociativeIndexed(sprintf('SELECT tag_id, action, proposed_by FROM %stag_proposals ORDER BY tag_id', self::OLD_INSTALL))
+        );
+
+        $dependencyFactory = $migrator->createDependencyFactory();
+        $plan = $dependencyFactory->getMigrationPlanCalculator()->getPlanForVersions([new Version(self::TAG_PROPOSALS)], Direction::DOWN);
+        $dependencyFactory->getMigrator()->migrate($plan, new MigratorConfiguration());
+
+        $restored = $this->connection->fetchAllAssociativeIndexed(sprintf('SELECT tag_id, validated, status, created_by FROM %simage_tag ORDER BY tag_id', self::OLD_INSTALL));
+        $this->assertSame([1, 2, 3], array_keys($restored));
+        $this->assertSame([true, false, false], array_map(static fn (array $row): bool => (bool) $row['validated'], array_values($restored)));
+        $this->assertEquals([1, 1, 0], array_column($restored, 'status'));
+        $this->assertEquals([1, 1, 1], array_column($restored, 'created_by'));
+        $this->assertNotContains('tag_proposals', $this->getTableNames(self::OLD_INSTALL));
     }
 
     public function testLegacyForeignKeysArePrefixed(): void
@@ -303,10 +343,13 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertNotEmpty($expected);
 
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS], $this->createMigrator(self::OLD_INSTALL)->migrate());
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $this->createMigrator(self::OLD_INSTALL)->migrate());
 
         // and the tables created after 5.0 get prefixed names from their migrations
         $expected[] = self::OLD_INSTALL . 'fk_api_tokens_user_id';
+        $expected[] = self::OLD_INSTALL . 'fk_tag_proposals_image_id';
+        $expected[] = self::OLD_INSTALL . 'fk_tag_proposals_tag_id';
+        $expected[] = self::OLD_INSTALL . 'fk_tag_proposals_proposed_by';
 
         $foreignKeys = $this->getForeignKeys(self::OLD_INSTALL);
         $names = array_keys($foreignKeys);

@@ -34,8 +34,6 @@ class ConfToTagPermissionsTransformer implements DataTransformerInterface
         $model->setTagsAddExistingOnly($conf[TagPermissionEnum::ADD_EXISTING_ONLY->value] ?? false);
         $model->setTagsModerateAdded($conf[TagPermissionEnum::MODERATE_ADDED->value] ?? false);
         $model->setTagsModerateDeleted($conf[TagPermissionEnum::MODERATE_DELETED->value] ?? false);
-        $model->setTagsShowPendingAdded($conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false);
-        $model->setTagsShowPendingDeleted($conf[TagPermissionEnum::SHOW_PENDING_DELETED->value] ?? false);
 
         return $model;
     }
@@ -51,8 +49,6 @@ class ConfToTagPermissionsTransformer implements DataTransformerInterface
             TagPermissionEnum::ADD_EXISTING_ONLY->value => ['value' => $model->getTagsAddExistingOnly(), 'type' => ConfEnum::BOOLEAN],
             TagPermissionEnum::MODERATE_ADDED->value => ['value' => $model->getTagsModerateAdded(), 'type' => ConfEnum::BOOLEAN],
             TagPermissionEnum::MODERATE_DELETED->value => ['value' => $model->getTagsModerateDeleted(), 'type' => ConfEnum::BOOLEAN],
-            TagPermissionEnum::SHOW_PENDING_ADDED->value => ['value' => $model->getTagsShowPendingAdded(), 'type' => ConfEnum::BOOLEAN],
-            TagPermissionEnum::SHOW_PENDING_DELETED->value => ['value' => $model->getTagsShowPendingDeleted(), 'type' => ConfEnum::BOOLEAN],
         ];
     }
 }

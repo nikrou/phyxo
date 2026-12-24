@@ -11,7 +11,6 @@
 
 namespace App\Repository;
 
-use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Repository\Criteria\VisibleImageCriteria;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -25,7 +24,6 @@ use SortDirection;
 class TagRepository extends ServiceEntityRepository
 {
     use MaxLastModifiedTrait;
-    use ValidatedConditionTrait;
 
     public function __construct(ManagerRegistry $registry)
     {
@@ -83,7 +81,7 @@ class TagRepository extends ServiceEntityRepository
      *
      * @return array<array<string|int, Tag|int|string>>
      */
-    public function getCommonTags(int $user_id, array $items, int $max_tags, array $excluded_tag_ids = [])
+    public function getCommonTags(array $items, int $max_tags, array $excluded_tag_ids = [])
     {
         $qb = $this->createQueryBuilder('t');
         $qb->leftJoin('t.imageTags', 'it');
@@ -93,36 +91,14 @@ class TagRepository extends ServiceEntityRepository
             $qb->where($qb->expr()->in('it.image', $items));
         }
 
-        $this->addValidatedCondition($qb, $user_id);
-
         if ($excluded_tag_ids !== []) {
             $qb->andWhere($qb->expr()->notIn('t.id', $excluded_tag_ids));
         }
 
-        $qb->groupBy('it.validated, it.created_by, it.status, t.id');
+        $qb->groupBy('t.id');
 
         if ($max_tags > 0) {
             $qb->orderBy('counter', SortDirection::Descending);
-            $qb->setMaxResults($max_tags);
-        }
-
-        return $qb->getQuery()->getResult();
-    }
-
-    /**
-     * @return Tag[]
-     */
-    public function getRelatedTags(int $user_id, int $image_id, int $max_tags, bool $show_pending_added_tags, bool $show_pending_deleted_tags = false)
-    {
-        $qb = $this->createQueryBuilder('t');
-        $qb->leftJoin('t.imageTags', 'it');
-        $qb->addSelect('it');
-        $qb->where('it.image = :image_id');
-        $qb->setParameter('image_id', $image_id);
-
-        $this->addValidatedCondition($qb, $user_id, $show_pending_added_tags, $show_pending_deleted_tags);
-
-        if ($max_tags > 0) {
             $qb->setMaxResults($max_tags);
         }
 
@@ -175,24 +151,17 @@ class TagRepository extends ServiceEntityRepository
     /**
      * @return Tag[]
      */
-    public function getTagsByImage(int $image_id, ?bool $validated = null)
+    public function getTagsByImage(int $image_id)
     {
         $qb = $this->createQueryBuilder('t');
         $qb->leftJoin('t.imageTags', 'it');
         $qb->where('it.image = :image_id');
         $qb->setParameter('image_id', $image_id);
 
-        if (!is_null($validated)) {
-            $qb->andWhere('it.validated = :validated');
-            $qb->setParameter('validated', $validated);
-        }
-
         return $qb->getQuery()->getResult();
     }
 
     /**
-     * Only the validated tags of the images visible with the criteria count.
-     *
      * @return list<array{tag: Tag, image_count: int}>
      */
     public function findVisibleWithImageCount(VisibleImageCriteria $criteria, ?int $tag_id = null, ?string $name = null, int $offset = 0, ?int $limit = null): array
@@ -225,13 +194,11 @@ class TagRepository extends ServiceEntityRepository
     }
 
     /**
-     * Unlike findVisibleWithImageCount(), the tags waiting for validation that the user added or removed count when the configuration shows them.
-     *
      * @return list<array{tag: Tag, image_count: int}>
      */
-    public function findAvailableWithImageCount(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false): array
+    public function findAvailableWithImageCount(VisibleImageCriteria $criteria): array
     {
-        $qb = $this->createAvailableQueryBuilder($user_id, $criteria, $show_pending_added_tags, $show_pending_deleted_tags);
+        $qb = $this->createAvailableQueryBuilder($criteria);
         // an image_tag row is unique for an image and a tag, and the criteria filter the images without joining their albums
         $qb->addSelect('COUNT(it.image) AS image_count');
         $qb->groupBy('t.id');
@@ -246,20 +213,19 @@ class TagRepository extends ServiceEntityRepository
         return $tags;
     }
 
-    public function countAvailable(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false): int
+    public function countAvailable(VisibleImageCriteria $criteria): int
     {
-        $qb = $this->createAvailableQueryBuilder($user_id, $criteria, $show_pending_added_tags, $show_pending_deleted_tags);
+        $qb = $this->createAvailableQueryBuilder($criteria);
         $qb->select('COUNT(DISTINCT t.id)');
 
         return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
-    private function createAvailableQueryBuilder(int $user_id, VisibleImageCriteria $criteria, bool $show_pending_added_tags, bool $show_pending_deleted_tags): QueryBuilder
+    private function createAvailableQueryBuilder(VisibleImageCriteria $criteria): QueryBuilder
     {
         $qb = $this->createQueryBuilder('t');
         $qb->innerJoin('t.imageTags', 'it');
         $qb->innerJoin('it.image', 'i');
-        $this->addValidatedCondition($qb, $user_id, $show_pending_added_tags, $show_pending_deleted_tags);
         $criteria->apply($qb, 'i');
 
         return $qb;
@@ -270,7 +236,7 @@ class TagRepository extends ServiceEntityRepository
      *
      * @return array<int, list<Tag>>
      */
-    public function findValidatedByImages(array $image_ids): array
+    public function findByImages(array $image_ids): array
     {
         if ($image_ids === []) {
             return [];
@@ -278,9 +244,7 @@ class TagRepository extends ServiceEntityRepository
 
         $qb = $this->createQueryBuilder('t');
         $qb->addSelect('IDENTITY(it.image) AS image_id');
-        $qb->innerJoin('t.imageTags', 'it', 'WITH', 'it.validated = :validated AND it.status = :status');
-        $qb->setParameter('validated', true);
-        $qb->setParameter('status', ImageTag::STATUS_TO_ADD);
+        $qb->innerJoin('t.imageTags', 'it');
         $qb->where($qb->expr()->in('it.image', ':image_ids'));
         $qb->setParameter('image_ids', $image_ids);
         $qb->orderBy('t.name', SortDirection::Ascending);
@@ -302,9 +266,7 @@ class TagRepository extends ServiceEntityRepository
     private function createVisibleQueryBuilder(VisibleImageCriteria $criteria, ?int $tag_id, ?string $name): QueryBuilder
     {
         $qb = $this->createQueryBuilder('t');
-        $qb->innerJoin('t.imageTags', 'visible_it', 'WITH', 'visible_it.validated = :visible_tag_validated AND visible_it.status = :visible_tag_status');
-        $qb->setParameter('visible_tag_validated', true);
-        $qb->setParameter('visible_tag_status', ImageTag::STATUS_TO_ADD);
+        $qb->innerJoin('t.imageTags', 'visible_it');
         $qb->innerJoin('visible_it.image', 'visible_image');
         $criteria->apply($qb, 'visible_image');
 

@@ -16,12 +16,16 @@ use App\DataMapper\CommentMapper;
 use App\DataMapper\ImageMapper;
 use App\DataMapper\RateMapper;
 use App\DataMapper\TagMapper;
+use App\DataMapper\TagProposalMapper;
 use App\DataMapper\UserMapper;
 use App\Entity\Image;
+use App\Entity\Tag;
+use App\Entity\TagProposal;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
 use App\Enum\PictureSectionType;
 use App\Enum\TagPermissionEnum;
+use App\Enum\TagProposalAction;
 use App\Events\HistoryEvent;
 use App\Exception\CommentRejectedException;
 use App\Form\DeleteCommentType;
@@ -78,6 +82,7 @@ class PictureController extends AbstractController
         AlbumMapper $albumMapper,
         ImageStandardParams $image_std_params,
         TagMapper $tagMapper,
+        TagProposalMapper $tagProposalMapper,
         UserMapper $userMapper,
         CommentMapper $commentMapper,
         ImageMapper $imageMapper,
@@ -338,21 +343,12 @@ class PictureController extends AbstractController
             ];
         }
 
-        // related tags
-        $tags = $tagMapper->getRelatedTags($appUserService->getUser(), $image_id, -1);
-        foreach ($tags as $tag) {
-            $tpl_params['related_tags'][] = array_merge(
-                $tag->toArray(),
-                [
-                    'URL' => $this->generateUrl('images_by_tags', ['tag_ids' => $tag->toUrl()]),
-                    'U_TAG_IMAGE' => $this->generateUrl('images_by_tags', ['tag_ids' => $tag->toUrl()]),
-                ]
-            );
-        }
-
         $image = $imageMapper->getRepository()->find($image_id);
         $image->setHit($image->getHit() + 1);
         $imageMapper->getRepository()->addOrUpdateImage($image);
+
+        $tags = $tagMapper->getRelatedTags($image_id);
+        $tpl_params['related_tags'] = $this->getRelatedTags($tags, $tagProposalMapper->findVisible($image, $appUserService->getUser()));
 
         $tpl_params['TAGS_PERMISSION_ADD'] = (int) $this->isGranted(TagVoter::ADD, $image);
         $tpl_params['TAGS_PERMISSION_DELETE'] = (int) $this->isGranted(TagVoter::DELETE, $image);
@@ -746,5 +742,37 @@ class PictureController extends AbstractController
         }
 
         return $tpl_params;
+    }
+
+    /**
+     * @param Tag[]             $tags
+     * @param list<TagProposal> $proposals
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getRelatedTags(array $tags, array $proposals): array
+    {
+        $pendingDeletions = [];
+        $pendingAdditions = [];
+        foreach ($proposals as $proposal) {
+            if ($proposal->getAction() === TagProposalAction::DELETE) {
+                $pendingDeletions[] = $proposal->getTag()?->getId();
+            } else {
+                $pendingAdditions[] = ['id' => $proposal->getTag()?->getId(), 'name' => $proposal->getTagName(), 'URL' => null, 'U_TAG_IMAGE' => null, 'pending' => 'add'];
+            }
+        }
+
+        $relatedTags = [];
+        foreach ($tags as $tag) {
+            $url = $this->generateUrl('images_by_tags', ['tag_ids' => $tag->toUrl()]);
+            $relatedTags[] = [
+                ...$tag->toArray(),
+                'URL' => $url,
+                'U_TAG_IMAGE' => $url,
+                'pending' => in_array($tag->getId(), $pendingDeletions, true) ? 'delete' : null,
+            ];
+        }
+
+        return [...$relatedTags, ...$pendingAdditions];
     }
 }

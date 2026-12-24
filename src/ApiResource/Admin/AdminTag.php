@@ -55,7 +55,7 @@ final class AdminTag
         public int $id,
         public string $name,
         public string $urlName,
-        #[ApiProperty(description: 'Number of images the tag is validated on.')]
+        #[ApiProperty(description: 'Number of images with the tag.')]
         public int $imageCount,
         public ?DateTimeInterface $lastModified,
     ) {

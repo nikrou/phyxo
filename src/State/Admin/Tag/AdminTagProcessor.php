@@ -75,6 +75,6 @@ final readonly class AdminTagProcessor implements ProcessorInterface
         $this->tagMapper->getRepository()->addOrUpdateTag($tag);
         $this->tagMapper->invalidateUserCacheNbTags();
 
-        return AdminTagProvider::create($tag, $this->imageTagRepository->countValidatedImagesByTag());
+        return AdminTagProvider::create($tag, $this->imageTagRepository->countImagesByTag());
     }
 }
