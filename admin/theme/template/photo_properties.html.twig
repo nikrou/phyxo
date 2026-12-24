@@ -52,7 +52,12 @@
 		<p><a href="{{U_JUMPTO}}"><i class="fa fa-eye"></i> {{'jump to photo'|trans}}</a></p>
 	    {% endif %}
 	    {#  % if not remote PATH % #}
-	    <p><a class="btn btn-success" href="{{U_SYNC}}"><i class="fa fa-exchange"></i> {{'Synchronize metadata'|trans}}</a></p>
+	    <p>
+		<form action="{{U_SYNC}}" method="post">
+		    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::CSRF_TOKEN_ID')) }}">
+		    <button type="submit" class="btn btn-success"><i class="fa fa-exchange"></i> {{'Synchronize metadata'|trans}}</button>
+		</form>
+	    </p>
 	    <p>
 		<form action="{{U_DELETE}}" method="post">
 		    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::DELETE_CSRF_TOKEN_ID')) }}">
@@ -66,6 +71,7 @@
     </div>
 
     <form action="{{F_ACTION}}" method="post" id="catModify">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Properties'|trans}}</h3>
 	    <p>

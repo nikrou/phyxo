@@ -35,6 +35,7 @@
 </ul>
 
 <form method="post" class="properties">
+  <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminExtensionController::THEME_CSRF_TOKEN_ID')) }}">
   <div id="appearance" class="tab-content active">
     <div class="fieldset">
       <h3>{{'Full width layout'|trans}}</h3>

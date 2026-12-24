@@ -2,6 +2,7 @@
 
 {% block content %}
   {{ include('_category_nav.html.twig') }}
+  {{ include('_infos_errors.html.twig') }}
     
     <div id="content" class="{% if album_view == 'list' %}content-list{% else %}content-grid{% endif %}">
 	{% if album_thumbnails is defined %} {# display sub-albums #}

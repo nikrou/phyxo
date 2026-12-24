@@ -8,6 +8,7 @@
 
 {% block content %}
     <form method="post" name="notification_by_mail" id="notification_by_mail" action="{{F_ACTION}}">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminNotificationController::CSRF_TOKEN_ID')) }}">
 	{% if REPOST_SUBMIT_NAME is defined %}
 	    <div class="fieldset">
 		<input class="btn btn-submit" type="submit" value="{{'Continue processing treatment'|trans}}" name="{{REPOST_SUBMIT_NAME}}">

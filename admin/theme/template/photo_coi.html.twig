@@ -18,6 +18,7 @@
 
 {% block content %}
     <form method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Photo sizes with crop'|trans}}</h3>
 	    {% for derivative in cropped_derivatives %}

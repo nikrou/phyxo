@@ -24,7 +24,7 @@ Feature: My favorites pictures
     When I am on homepage
     When I follow "album 1"
     And I follow "photo 1"
-    And I follow "Add this photo to your favorites"
+    And I press "Add this photo to your favorites"
     Then I go to the homepage
     When I follow "Your favorites"
     Then I should see photo "photo 1"
@@ -34,16 +34,16 @@ Feature: My favorites pictures
     When I am on homepage
     When I follow "album 1"
     And I follow "photo 1"
-    And I follow "Add this photo to your favorites"
+    And I press "Add this photo to your favorites"
     Then I follow "album 1"
     And I follow "photo 2"
-    And I follow "Add this photo to your favorites"
+    And I press "Add this photo to your favorites"
     When I follow "Your favorites"
     Then I should see photo "photo 1"
     Then I should see photo "photo 2"
 
     And I follow "photo 2"
-    And I follow "Delete this photo from your favorites"
+    And I press "Delete this photo from your favorites"
     When I follow "Your favorites"
     Then I should not see photo "photo 2"
 
@@ -52,12 +52,12 @@ Feature: My favorites pictures
     When I am on homepage
     When I follow "album 1"
     And I follow "photo 1"
-    And I follow "Add this photo to your favorites"
+    And I press "Add this photo to your favorites"
     Then I follow "album 1"
     And I follow "photo 2"
-    And I follow "Add this photo to your favorites"
+    And I press "Add this photo to your favorites"
     When I follow "Your favorites"
-    And I follow "Delete all photos from your favorites"
+    And I press "Delete all photos from your favorites"
     Then I should not see photo "photo 1"
     Then I should not see photo "photo 2"
 
@@ -65,10 +65,10 @@ Feature: My favorites pictures
   #   Given I am logged in as "user1" with password "pass1"
   #   When I follow "album 1"
   #   And I follow "photo 1"
-  #   And I follow "Add this photo to your favorites"
+  #   And I press "Add this photo to your favorites"
   #   Then I follow "album 2"
   #   And I follow "photo 3"
-  #   And I follow "Add this photo to your favorites"
+  #   And I press "Add this photo to your favorites"
   #   Then I should see photo "photo 1"
   #   Then I should see photo "photo 3"
 

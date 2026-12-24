@@ -55,6 +55,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class PictureController extends AbstractController
 {
+    public const string RATE_CSRF_TOKEN_ID = 'rate-picture';
+
     private UserMapper $userMapper;
     private TranslatorInterface $translator;
 
@@ -650,7 +652,7 @@ class PictureController extends AbstractController
     }
 
     #[Route('/rate', name: 'picture_rate', methods: ['POST'])]
-    public function rate(Request $request, ImageMapper $imageMapper, Conf $conf, RateMapper $rateMapper, AppUserService $appUserService): Response
+    public function rate(Request $request, ImageMapper $imageMapper, Conf $conf, RateMapper $rateMapper, AppUserService $appUserService, TranslatorInterface $translator): Response
     {
         $result = [];
         $result['score'] = null;
@@ -658,6 +660,12 @@ class PictureController extends AbstractController
         if ($request->isMethod('POST')) {
             if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel())) {
                 throw new AccessDeniedHttpException('Cannot rate that image');
+            }
+
+            if (!$this->isCsrfTokenValid(self::RATE_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('picture', ['image_id' => $request->request->get('image_id'), 'section' => $request->request->get('section'), 'element_id' => $request->request->get('element_id')]);
             }
 
             if (!$appUserService->isGuest() || $conf['rate_anonymous']) {

@@ -21,7 +21,7 @@ Feature: Metatadas
     And I want to edit "photo 1"
     Then the "date_creation" field date should contain "now"
     Then linked albums "associate[]" should be album "album 1"
-    Then I follow "Synchronize metadata"
+    Then I press "Synchronize metadata"
 
     # @TODO: following tests failed on github ; perhaps php extension missing
     #

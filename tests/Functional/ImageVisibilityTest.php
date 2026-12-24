@@ -174,28 +174,28 @@ class ImageVisibilityTest extends WebTestCase
     }
 
     #[DataProvider('accessesToOnePhoto')]
-    public function testAPhotoThatIsNotVisibleIsRefused(string $url): void
+    public function testAPhotoThatIsNotVisibleIsRefused(string $url, string $method = 'GET'): void
     {
         foreach (['secret', 'hidden'] as $name) {
-            $this->request($this->john, str_replace('{photo}', '{' . $name . '}', $url));
+            $this->request($this->john, str_replace('{photo}', '{' . $name . '}', $url), $method);
             $this->assertResponseStatusCodeSame(403, $name);
         }
 
-        $this->request($this->john, str_replace('{photo}', '{beach}', $url));
+        $this->request($this->john, str_replace('{photo}', '{beach}', $url), $method);
         $this->assertNotSame(403, $this->client->getResponse()->getStatusCode());
-        $this->request($this->mary, str_replace('{photo}', '{secret}', $url));
+        $this->request($this->mary, str_replace('{photo}', '{secret}', $url), $method);
         $this->assertNotSame(403, $this->client->getResponse()->getStatusCode());
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{0: string, 1?: string}>
      */
     public static function accessesToOnePhoto(): iterable
     {
         yield 'page of the photo in an album' => ['/picture/{photo}/album/{album}'];
         yield 'page of the photo in a list' => ['/picture/{photo}/list/{beach}'];
         yield 'page of the photo in the calendar' => ['/picture/{photo}/calendar/posted/{day-path}'];
-        yield 'add to favorites' => ['/add-to-favorites/{photo}'];
+        yield 'add to favorites' => ['/add-to-favorites/{photo}', 'POST'];
     }
 
     public function testDownload(): void
@@ -298,7 +298,7 @@ class ImageVisibilityTest extends WebTestCase
         return $file;
     }
 
-    private function request(User $user, string $url): void
+    private function request(User $user, string $url, string $method = 'GET'): void
     {
         $parameters = [
             '{album}' => $this->holidays->getId(),
@@ -322,7 +322,7 @@ class ImageVisibilityTest extends WebTestCase
         }
 
         $this->client->loginUser($user);
-        $this->client->request('GET', strtr($url, array_map(strval(...), $parameters)));
+        $this->client->request($method, strtr($url, array_map(strval(...), $parameters)));
         if ($url === '/random') {
             $this->client->followRedirect();
         }

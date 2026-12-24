@@ -29,6 +29,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminExtensionController extends AbstractController
 {
+    public const string THEME_CSRF_TOKEN_ID = 'theme-settings';
+
     protected ParameterBagInterface $params;
     protected Conf $conf;
 
@@ -64,6 +66,12 @@ class AdminExtensionController extends AbstractController
         $themeConfig = new $className($this->conf);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::THEME_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_theme', ['theme' => $theme]);
+            }
+
             $themeConfig->handleFormRequest($request);
             $this->addFlash('success', $translator->trans('Configuration has been updated'));
         }
