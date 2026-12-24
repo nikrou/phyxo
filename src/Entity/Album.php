@@ -25,6 +25,8 @@ class Album
     final public const string STATUS_PUBLIC = 'public';
     final public const string STATUS_PRIVATE = 'private';
 
+    private const array IMAGE_ORDER_FIELDS = ['file', 'name', 'date_creation', 'date_available', 'rating_score', 'hit', 'id', 'rank'];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: Types::INTEGER)]
@@ -236,6 +238,22 @@ class Album
     public function getImageOrder(): ?string
     {
         return $this->image_order;
+    }
+
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
+    public function getImageOrders(): array
+    {
+        $orders = [];
+        foreach (explode(',', (string) $this->image_order) as $order) {
+            // galleries coming from Piwigo have quoted names
+            if (preg_match('/^\s*`?(\w+)`?(?:\s+(ASC|DESC))?\s*$/i', $order, $matches) && in_array($matches[1], self::IMAGE_ORDER_FIELDS, true)) {
+                $orders[] = [$matches[1], strtoupper($matches[2] ?? 'ASC')];
+            }
+        }
+
+        return $orders;
     }
 
     public function setImageOrder(string $image_order): self

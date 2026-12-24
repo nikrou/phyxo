@@ -95,7 +95,7 @@ class AlbumController extends AbstractController
             $request->getSession()->set('image_order_index', $order_index);
         }
 
-        $order_by = $conf['order_by'];
+        $order_by = array_merge($album->getImageOrders(), $conf['order_by']);
         $tpl_params['image_orders'] = [];
         foreach ($preferred_image_orders as $order_id => $order) {
             if ($order[2] === true) {

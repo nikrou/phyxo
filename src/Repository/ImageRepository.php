@@ -502,7 +502,7 @@ class ImageRepository extends ServiceEntityRepository
         self::addLevelCondition($qb, $level);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy(($order_by_element[0] === 'rank' ? 'ia.' : 'i.') . $order_by_element[0], $order_by_element[1]);
         }
 
         if (!is_null($limit)) {
@@ -879,7 +879,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->setFirstResult($offset);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
+            $qb->addOrderBy(($order_by_element[0] === 'rank' ? 'ia.' : 'i.') . $order_by_element[0], $order_by_element[1]);
         }
 
         return $qb->getQuery()->getResult();

@@ -22,6 +22,7 @@
 - Require a form and a token to create, change, move and sort albums
 - Fix the options pages of albums (lock, comments, representative) changing the public or private status instead
 - Fix the automatic order of albums and the photo order chosen for an album
+- Fix the links of albums and tags to the batch manager
 
 # Phyxo 5.0.3 - 2026-12-24
 

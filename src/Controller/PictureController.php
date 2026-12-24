@@ -127,6 +127,7 @@ class PictureController extends AbstractController
                 throw new AccessDeniedHttpException('Access denied to that album');
             }
 
+            $order_by = array_merge($album?->getImageOrders() ?? [], $order_by);
             foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel(), $order_by) as $image) {
                 $items[] = $image->getId();
             }
