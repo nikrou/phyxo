@@ -146,10 +146,10 @@ class AlbumAccessChangesTest extends WebTestCase
         $url = sprintf('/admin/groups/%d/permissions', $this->family->getId());
         $this->assertForbidden($this->john, $this->private);
 
-        $this->submit($url, ['trueify' => '1', 'cat_false' => [$this->private->getId()]]);
+        $this->submit($url, ['trueify' => '1', 'cat_false' => [$this->private->getId()]], $url);
         $this->assertAllowed($this->john, $this->private);
 
-        $this->submit($url, ['falsify' => '1', 'cat_true' => [$this->private->getId()]]);
+        $this->submit($url, ['falsify' => '1', 'cat_true' => [$this->private->getId()]], $url);
         $this->assertForbidden($this->john, $this->private);
     }
 
@@ -160,7 +160,7 @@ class AlbumAccessChangesTest extends WebTestCase
         $this->getEntityManager()->flush();
         $this->assertAllowed($this->john, $this->private);
 
-        $this->submit('/admin/groups/delete', ['group_selection' => [$this->family->getId()], 'confirm_deletion' => '1']);
+        $this->submit('/admin/groups/delete', ['group_selection' => [$this->family->getId()], 'confirm_deletion' => '1'], '/admin/groups');
         $this->assertForbidden($this->john, $this->private);
     }
 
@@ -221,10 +221,14 @@ class AlbumAccessChangesTest extends WebTestCase
     /**
      * @param array<string, mixed> $data
      */
-    private function submit(string $url, array $data): void
+    private function submit(string $url, array $data, ?string $pageWithToken = null): void
     {
         $this->getEntityManager()->clear();
         $this->client->loginUser($this->admin);
+        if ($pageWithToken !== null) {
+            $data['_csrf_token'] = $this->client->request('GET', $pageWithToken)->filter('input[name="_csrf_token"]')->attr('value');
+        }
+
         $this->client->request('POST', $url, $data);
         $this->assertLessThan(Response::HTTP_BAD_REQUEST, $this->client->getResponse()->getStatusCode());
     }

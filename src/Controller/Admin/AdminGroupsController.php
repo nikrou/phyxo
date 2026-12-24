@@ -25,6 +25,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminGroupsController extends AbstractController
 {
+    private const string CSRF_TOKEN_ID = 'admin_groups';
+
     private TranslatorInterface $translator;
 
     public function setTabsheet(string $section = 'list', int $group_id = 0): TabSheet
@@ -44,6 +46,12 @@ class AdminGroupsController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_groups');
+            }
+
             if ($groupname = $request->request->getString('groupname')) {
                 if ($groupRepository->isGroupNameExists($groupname)) {
                     $this->addFlash('error', $translator->trans('This name is already used by another group.', [], 'admin'));
@@ -74,7 +82,7 @@ class AdminGroupsController extends AbstractController
 
         $tpl_params['groups'] = $groups;
 
-        $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
+        $tpl_params['csrf_token'] = $tokenManager->getToken(self::CSRF_TOKEN_ID);
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_groups');
         $tpl_params['F_ACTION_MERGE'] = $this->generateUrl('admin_groups_action', ['action' => 'merge']);
         $tpl_params['F_ACTION_DUPLICATE'] = $this->generateUrl('admin_groups_action', ['action' => 'duplicate']);
@@ -103,6 +111,12 @@ class AdminGroupsController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_groups_permissions', ['group_id' => $group_id]);
+            }
+
             $group = $groupRepository->find($group_id);
 
             if ($group instanceof Group && $request->request->has('falsify') && $request->request->has('cat_true')) {
@@ -124,7 +138,7 @@ class AdminGroupsController extends AbstractController
             $groupname = $group->getName();
         }
 
-        $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
+        $tpl_params['csrf_token'] = $tokenManager->getToken(self::CSRF_TOKEN_ID);
         $tpl_params['TITLE'] = $translator->trans('Manage permissions for group "{group}"', ['group' => $groupname], 'admin');
         $tpl_params['L_CAT_OPTIONS_TRUE'] = $translator->trans('Authorized', [], 'admin');
         $tpl_params['L_CAT_OPTIONS_FALSE'] = $translator->trans('Forbidden', [], 'admin');
@@ -156,9 +170,15 @@ class AdminGroupsController extends AbstractController
         return $this->render('groups_perm.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/groups/{action}', name: 'admin_groups_action', defaults: ['action' => null], requirements: ['action' => 'rename|duplicate|merge|delete|toggle_default'])]
+    #[Route('/admin/groups/{action}', name: 'admin_groups_action', defaults: ['action' => null], requirements: ['action' => 'rename|duplicate|merge|delete|toggle_default'], methods: ['POST'])]
     public function action(Request $request, GroupRepository $groupRepository, UserMapper $userMapper, TranslatorInterface $translator, ?string $action = null): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_groups');
+        }
+
         $group_selection = $request->request->all('group_selection');
         if ($group_selection === []) {
             $this->addFlash('error', $translator->trans('Select at least one group', [], 'admin'));

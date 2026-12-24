@@ -814,7 +814,6 @@ return [
     'The name of a group must not be empty.' => 'The name of a group must not be empty.',
     'Select at least one group' => 'Select at least one group',
     'group(s) deleted' => 'group(s) deleted',
-    'You have %d orphan tags: %s.' => 'You have %d orphan tags: %s.',
     'No destination tag selected' => 'No destination tag selected',
     'Tags "{tags_deleted}" merged into tag "{destination_tag}"' => 'Tags "{tags_deleted}" merged into tag "{destination_tag}"',
     'The tags were deleted' => 'The tags were deleted',

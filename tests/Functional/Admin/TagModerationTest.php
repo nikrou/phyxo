@@ -225,7 +225,8 @@ class TagModerationTest extends WebTestCase
     private function decide(string $decision, array $tagIds): void
     {
         $this->client->loginUser($this->webmaster);
-        $this->client->request('POST', '/admin/tags/pending', [$decision => 'Submit', 'tag_ids' => $tagIds]);
+        $token = $this->client->request('GET', '/admin/tags/pending')->filter('input[name="_csrf_token"]')->attr('value');
+        $this->client->request('POST', '/admin/tags/pending', [$decision => 'Submit', 'tag_ids' => $tagIds, '_csrf_token' => $token]);
         $this->assertTrue($this->client->getResponse()->isSuccessful(), (string) $this->client->getResponse()->headers->get('X-Debug-Exception'));
     }
 

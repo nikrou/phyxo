@@ -833,7 +833,6 @@ return [
     'The name of a group must not be empty.' => 'Le nom du groupe est obligatoire.',
     'Select at least one group' => 'Sélectionner au moins un groupe',
     'group(s) deleted' => 'groupe(s) supprimé(s)',
-    'You have %d orphan tags: %s.' => 'Il y a %d mots-clés orphelins : %s.',
     'No destination tag selected' => 'Pas de mot-clé cible',
     'Tags "{tags_deleted}" merged into tag "{destination_tag}"' => 'Les tags "{tags_deleted}" ont été fusionnés dans le tag "{destination_tag}"',
     'The tags were deleted' => 'Les mots-clés ont été supprimés',

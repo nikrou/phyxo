@@ -25,6 +25,7 @@
 
     <div id="add-tag" class="collapse">
 	<form action="{{F_ACTION_ADD}}" method="post">
+	    <input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	    <div class="fieldset">
 		<h3>{{'Add a tag'|trans}}</h3>
 
@@ -42,6 +43,7 @@
     </div>
 
     <form action="{{F_ACTION}}" method="post">
+	<input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	<div class="fieldset" id="tags">
 	    <h3>{{'Tag selection'|trans}}</h3>
 
