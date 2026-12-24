@@ -12,6 +12,8 @@
 - Fix the link to a major update when a minor update is also available
 - Require a token to change the album permissions of a user
 - Fix administrators able to become webmasters or to change the account of a webmaster
+- Fix visitors able to change, validate or delete the comments of other users
+- Require a form and a token to manage comments and in the batch manager
 
 # Phyxo 5.0.3 - 2026-12-24
 

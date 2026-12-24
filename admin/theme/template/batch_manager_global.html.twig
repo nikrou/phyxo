@@ -83,6 +83,7 @@
   {{ include('include/_add_album.inc.html.twig') }}
   <div id="batchManagerGlobal">
     <form action="{{F_ACTION}}" method="post">
+      <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminBatchManagerController::CSRF_TOKEN_ID')) }}">
       <input type="hidden" name="start" value="{{START}}">
 
       <div class="fieldset">
@@ -101,8 +102,8 @@
               {% endfor %}
             </select>
             {% if thumbnails is defined %}
-              <a id="empty_caddie" href="{{U_EMPTY_CADDIE}}" class="btn btn-success {% if not filter.prefilter or not filter.prefilter == 'caddie' %}visually-hidden{% endif %}">{{'Empty caddie'|trans}}
-              </a>
+              <button type="submit" form="empty-caddie-form" id="empty_caddie" class="btn btn-success {% if not filter.prefilter or not filter.prefilter == 'caddie' %}visually-hidden{% endif %}">{{'Empty caddie'|trans}}
+              </button>
             {% endif %}
 
             <span id="duplicates_options" class="{% if not filter.prefilter or not filter.prefilter == 'duplicates' %}visually-hidden{% endif %}">
@@ -590,6 +591,9 @@
         </div>
         <!-- #permitAction -->
       </div>
+    </form>
+    <form id="empty-caddie-form" action="{{U_EMPTY_CADDIE}}" method="post">
+      <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminBatchManagerController::CSRF_TOKEN_ID')) }}">
     </form>
   </div>
   <!-- #batchManagerGlobal -->

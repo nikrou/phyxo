@@ -9,6 +9,7 @@
 {% block content %}
     {% if comments is defined %}
 	<form method="post" action="{{F_ACTION}}">
+	    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminCommentsController::CSRF_TOKEN_ID')) }}">
 	    <table class="table table-striped">
 		<tbody>
 		    {% for comment in comments %}

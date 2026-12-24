@@ -202,8 +202,10 @@ class CommentController extends AbstractController
     }
 
     #[Route('/comments/update/{comment_id}', name: 'comment_update', requirements: ['comment_id' => '\d+'])]
-    public function updateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository): Response
+    public function updateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository, AppUserService $appUserService): Response
     {
+        $this->denyUnlessCanManage('edit', $comment_id, $commentRepository, $appUserService);
+
         $editForm = $this->createForm(EditCommentType::class, $commentRepository->find($comment_id));
         $editForm->handleRequest($request);
 
@@ -218,13 +220,16 @@ class CommentController extends AbstractController
     }
 
     #[Route('/comments/validate/{comment_id}', name: 'comment_validate', requirements: ['comment_id' => '\d+'])]
-    public function validateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository): Response
+    public function validateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository, AppUserService $appUserService): Response
     {
+        $this->denyUnlessCanManage('validate', $comment_id, $commentRepository, $appUserService);
+
         $validateForm = $this->createForm(ValidateCommentType::class, null, ['id' => $comment_id]);
         $validateForm->handleRequest($request);
 
         if ($validateForm->isSubmitted() && $validateForm->isValid()) {
-            $commentRepository->validateUserComment([$validateForm['id']->getData()]);
+            // the id sent with the form must be the one that was checked
+            $commentRepository->validateUserComment([$comment_id]);
 
             $this->addFlash('success', $translator->trans('The comment has been validated'));
         }
@@ -233,16 +238,33 @@ class CommentController extends AbstractController
     }
 
     #[Route('/comments/delete/{comment_id}', name: 'comment_delete', requirements: ['comment_id' => '\d+'])]
-    public function deleteComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository): Response
+    public function deleteComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository, AppUserService $appUserService): Response
     {
+        $this->denyUnlessCanManage('delete', $comment_id, $commentRepository, $appUserService);
+
         $deleteForm = $this->createForm(DeleteCommentType::class, null, ['id' => $comment_id]);
         $deleteForm->handleRequest($request);
 
         if ($deleteForm->isSubmitted() && $deleteForm->isValid()) {
-            $commentRepository->deleteByIds([$deleteForm['id']->getData()]);
+            $commentRepository->deleteByIds([$comment_id]);
             $this->addFlash('success', $translator->trans('The comment has been deleted'));
         }
 
         return $this->redirect($deleteForm['redirect']->getData());
+    }
+
+    /**
+     * Only administrators, and authors when the gallery allows it, can change a comment.
+     */
+    private function denyUnlessCanManage(string $action, int $comment_id, CommentRepository $commentRepository, AppUserService $appUserService): void
+    {
+        $comment = $commentRepository->find($comment_id);
+        if (is_null($comment)) {
+            throw $this->createNotFoundException('Comment not found.');
+        }
+
+        if (!$appUserService->canManageComment($action, (int) $comment->getUser()?->getId())) {
+            throw $this->createAccessDeniedException('You are not allowed to ' . $action . ' this comment.');
+        }
     }
 }
