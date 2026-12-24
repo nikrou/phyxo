@@ -437,8 +437,8 @@ class FeatureContext extends BaseContext
     /**
      * Example: When I click "delete album" for album "album 1".
      */
-    #[When('I click :link_label for album :album_name')]
-    public function iFollowLinkForAlbum(string $link_label, string $album_name): void
+    #[When('I click :label for album :album_name')]
+    public function iClickLinkOrButtonForAlbum(string $label, string $album_name): void
     {
         $album = $this->storage->get('album_' . $album_name);
         $divAlbum = $this->getSession()->getPage()->find('css', sprintf('#album-%d', $album->getId()));
@@ -446,7 +446,12 @@ class FeatureContext extends BaseContext
             throw new Exception(sprintf('Cannot find an album "%s" on the page', $album_name));
         }
 
-        $divAlbum->clickLink($link_label);
+        $element = $divAlbum->findLink($label) ?? $divAlbum->findButton($label);
+        if (is_null($element)) {
+            throw new Exception(sprintf('Cannot find "%s" for album "%s"', $label, $album_name));
+        }
+
+        $element->click();
     }
 
     #[Then('I should see :nb_thumbnails calendar thumbnail')]

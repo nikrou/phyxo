@@ -61,7 +61,7 @@
 		<li><a href="{{U_CHILDREN}}"><i class="fa fa-sitemap"></i> {{'manage sub-albums'|trans}}</a></li>
 
 	       {% if U_DELETE is defined %}
-		   <li><a class="text-danger" href="{{U_DELETE}}" onclick="return confirm('{{'Are you sure?'|trans}}');"><i class="fa fa-trash"></i> {{'delete album'|trans}}</a></li>
+		   <li><button type="submit" form="delete-album" class="btn btn-link p-0 align-baseline text-danger" onclick="return confirm('{{'Are you sure?'|trans}}');"><i class="fa fa-trash"></i> {{'delete album'|trans}}</button></li>
 	       {% endif %}
 	   </ul>
        </div>
@@ -116,4 +116,10 @@
 	   </p>
        </div>
    </form>
+
+   {% if U_DELETE is defined %}
+       <form id="delete-album" action="{{U_DELETE}}" method="post">
+	   <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::DELETE_CSRF_TOKEN_ID')) }}">
+       </form>
+   {% endif %}
 {% endblock %}

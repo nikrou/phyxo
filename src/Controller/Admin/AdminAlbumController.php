@@ -42,6 +42,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminAlbumController extends AbstractController
 {
+    public const string DELETE_CSRF_TOKEN_ID = 'delete-album';
+
     #[Route('/admin/album/{album_id}/edit/{parent_id}', name: 'admin_album', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+', 'album_id' => '\d+'])]
     public function properties(
         Request $request,
@@ -596,9 +598,15 @@ class AdminAlbumController extends AbstractController
         return $this->redirectToRoute('admin_albums', ['parent_id' => $parent_id]);
     }
 
-    #[Route('/admin/album/{album_id}/delete/{parent_id}', name: 'admin_album_delete', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+', 'album_id' => '\d+'])]
-    public function delete(int $album_id, AlbumMapper $albumMapper, ImageMapper $imageMapper, UserMapper $userMapper, TranslatorInterface $translator, ?int $parent_id = null): Response
+    #[Route('/admin/album/{album_id}/delete/{parent_id}', name: 'admin_album_delete', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+', 'album_id' => '\d+'], methods: ['POST'])]
+    public function delete(Request $request, int $album_id, AlbumMapper $albumMapper, ImageMapper $imageMapper, UserMapper $userMapper, TranslatorInterface $translator, ?int $parent_id = null): Response
     {
+        if (!$this->isCsrfTokenValid(self::DELETE_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_album', ['album_id' => $album_id, 'parent_id' => $parent_id]);
+        }
+
         $albumMapper->deleteAlbums([$album_id]);
 
         // destruction of all photos physically linked to the category

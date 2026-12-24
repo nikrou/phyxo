@@ -178,7 +178,8 @@ class PluginControllerTest extends WebTestCase
         $albumIds = [$travels->getId(), $italy->getId()];
         $this->client->loginUser($this->createUser('admin', UserStatusType::WEBMASTER));
 
-        $this->client->request('GET', sprintf('/admin/album/%d/delete', $travels->getId()));
+        $crawler = $this->client->request('GET', sprintf('/admin/album/%d/edit', $travels->getId()));
+        $this->client->submit($crawler->selectButton('delete album')->form());
 
         $this->assertResponseRedirects();
         /** @var RoutedPlugin $plugin */
