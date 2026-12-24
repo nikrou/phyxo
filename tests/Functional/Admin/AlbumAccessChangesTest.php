@@ -225,8 +225,12 @@ class AlbumAccessChangesTest extends WebTestCase
     {
         $this->getEntityManager()->clear();
         $this->client->loginUser($this->admin);
-        if ($pageWithToken !== null) {
-            $data['_csrf_token'] = $this->client->request('GET', $pageWithToken)->filter('input[name="_csrf_token"]')->attr('value');
+        $crawler = $this->client->request('GET', $pageWithToken ?? $url);
+        foreach (['_csrf_token', '_token'] as $name) {
+            $field = $crawler->filter(sprintf('input[name="%s"]', $name));
+            if ($field->count() > 0) {
+                $data[$name] = $field->attr('value');
+            }
         }
 
         $this->client->request('POST', $url, $data);

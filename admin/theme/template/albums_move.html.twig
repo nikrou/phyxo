@@ -10,6 +10,7 @@
 
 {% block content %}
   <form method="post" action="{{ path('admin_albums_move') }}" class="filter" id="catMove">
+    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumsController::CSRF_TOKEN_ID')) }}">
     <div class="fieldset">
       <h3>{{'Move albums'|trans}}</h3>
 

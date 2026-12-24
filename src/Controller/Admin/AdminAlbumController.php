@@ -36,12 +36,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminAlbumController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_album';
     public const string DELETE_CSRF_TOKEN_ID = 'delete-album';
 
     #[Route('/admin/album/{album_id}/edit/{parent_id}', name: 'admin_album', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+', 'album_id' => '\d+'])]
@@ -70,6 +70,12 @@ class AdminAlbumController extends AbstractController
         ];
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_album', ['album_id' => $album_id, 'parent_id' => $parent_id]);
+            }
+
             if ($request->request->get('submit')) {
                 $need_update = false;
 
@@ -234,6 +240,12 @@ class AdminAlbumController extends AbstractController
         $image_order_choice = 'default';
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_album_sort_order', ['album_id' => $album_id, 'parent_id' => $parent_id]);
+            }
+
             if ($request->request->has('rank_of_image')) {
                 $rank_of_image = $request->request->all('rank_of_image');
                 asort($rank_of_image, SORT_NUMERIC);
@@ -255,16 +267,8 @@ class AdminAlbumController extends AbstractController
 
             $image_order = '';
             if ($image_order_choice === 'user_define') {
-                for ($i = 0; $i < 3; $i++) {
-                    /* @phpstan-ignore-next-line */
-                    if ($request->request->get('image_order')[$i] !== '' && $request->request->get('image_order')[$i] !== '0') {
-                        if ($image_order !== '') {
-                            $image_order .= ',';
-                        }
-
-                        $image_order .= $request->request->get('image_order')[$i];
-                    }
-                }
+                $chosen_orders = array_filter($request->request->all('image_order'), fn ($order): bool => is_string($order) && $order !== '' && $order !== '0');
+                $image_order = implode(',', array_slice($chosen_orders, 0, 3));
             } elseif ($image_order_choice === 'rank') {
                 $image_order = 'rank ASC';
             }
@@ -358,7 +362,6 @@ class AdminAlbumController extends AbstractController
         Conf $conf,
         UserMapper $userMapper,
         AlbumPermissionManager $albumPermissionManager,
-        CsrfTokenManagerInterface $tokenManager,
         AlbumMapper $albumMapper,
         TranslatorInterface $translator,
         UserRepository $userRepository,
@@ -372,6 +375,12 @@ class AdminAlbumController extends AbstractController
         $album = $albumMapper->getRepository()->find($album_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_album_permissions', ['album_id' => $album_id, 'parent_id' => $parent_id]);
+            }
+
             $status = $request->request->getString('status');
             if ($album->getStatus() !== $status) {
                 $albumMapper->setAlbumsStatus([$album_id], $status);
@@ -454,7 +463,6 @@ class AdminAlbumController extends AbstractController
             }
         }
 
-        $tpl_params['csrf_token'] = $tokenManager->getToken('authenticate');
         $tpl_params['CATEGORIES_NAV'] = $albumMapper->getAlbumsDisplayName($album->getUppercats(), 'admin_album', ['parent_id' => $parent_id]);
         $tpl_params['U_GROUPS'] = $this->generateUrl('admin_groups');
         $tpl_params['CACHE_KEYS'] = Utils::getAdminClientCacheKeys($managerRegistry, ['groups', 'users'], $this->generateUrl('homepage'));
@@ -489,6 +497,12 @@ class AdminAlbumController extends AbstractController
         $album = $albumMapper->getRepository()->find($album_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_album_notification', ['album_id' => $album_id, 'parent_id' => $parent_id]);
+            }
+
             // @TODO: if $category['representative_picture_id'] is empty find child representative_picture_id
             if ($album->getRepresentativePictureId()) {
                 $element = $imageMapper->getRepository()->find($album->getRepresentativePictureId());
@@ -567,6 +581,12 @@ class AdminAlbumController extends AbstractController
         ?int $parent_id = null,
     ): Response {
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_albums', ['parent_id' => $parent_id]);
+            }
+
             $album_name = $request->request->getString('album_name');
 
             // is the given category name only containing blank spaces ?

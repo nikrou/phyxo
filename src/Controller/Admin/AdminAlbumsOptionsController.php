@@ -25,6 +25,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminAlbumsOptionsController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_albums_options';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(Conf $conf, string $section = 'status'): TabSheet
@@ -52,6 +54,12 @@ class AdminAlbumsOptionsController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_albums_options', ['section' => $section]);
+            }
+
             if ($request->request->get('falsify') && $request->request->has('cat_true')) {
                 if ($section === 'comments') {
                     $albumRepository->updateAlbums(['commentable' => false], $request->request->all('cat_true'));

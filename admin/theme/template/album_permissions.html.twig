@@ -32,6 +32,7 @@
 
 {% block content %}
     <form action="{{F_ACTION}}" method="post" id="categoryPermissions">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Access type'|trans}}</h3>
 
@@ -88,7 +89,6 @@
 		<input type="checkbox" name="apply_on_sub" {% if INHERIT %}checked="checked"{% endif %}>
 		{{'Apply to sub-albums'|trans}}
 	    </label>
-	    <input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	</p>
     </form>
 {% endblock %}

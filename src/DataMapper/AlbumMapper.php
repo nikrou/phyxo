@@ -1050,7 +1050,7 @@ class AlbumMapper
         foreach ($albums as $album) {
             if (is_array($album)) {
                 $id = $album['id'];
-                $id_uppercat = $album['id_uppercat'];
+                $id_uppercat = $album['id_uppercat'] ?? 0;
 
                 if (!isset($current_rank_for_id_uppercat[$id_uppercat])) {
                     $current_rank_for_id_uppercat[$id_uppercat] = 0;
