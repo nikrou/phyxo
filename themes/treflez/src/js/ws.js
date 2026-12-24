@@ -58,28 +58,30 @@ $(function () {
     }
   })
 
-  $('[data-action="addOrRemoveFavorite"]').on('click', function (e) {
+  $('[data-action="addOrRemoveFavorite"]').on('submit', async function (e) {
     e.preventDefault()
 
-    const tag_a = this
-    const fetch_params = {
-      method: 'GET',
-      mode: 'same-origin',
-      headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      credentials: 'same-origin',
-    }
+    const form = this
+    const button = form.querySelector('button')
 
-    fetch(tag_a.href, fetch_params)
-      .then((response) => response.json())
-      .then((response) => {
-        tag_a.href = response.href
-        tag_a.title = response.title
-        const icon = $(tag_a).find('i.fa')
-        if (icon.hasClass('fa-heart')) {
-          icon.removeClass('fa-heart').addClass('fa-heart-o')
-        } else {
-          icon.removeClass('fa-heart-o').addClass('fa-heart')
-        }
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        mode: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin',
+        body: new FormData(form),
       })
+      const json = await response.json()
+      if (!response.ok) {
+        throw new Error(json.message)
+      }
+
+      form.action = json.href
+      button.title = json.title
+      $(button).find('i.fa').toggleClass('fa-heart fa-heart-o')
+    } catch (error) {
+      $('.alert').addClass('alert-error').flashMessage(error.message)
+    }
   })
 })

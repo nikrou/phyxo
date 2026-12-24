@@ -8,6 +8,7 @@
 
 {% block content %}
     <form method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotoController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	  <h3>{{'Photo orientation'|trans}}</h3>
 	  <p>

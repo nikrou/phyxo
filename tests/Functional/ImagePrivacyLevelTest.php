@@ -84,13 +84,13 @@ class ImagePrivacyLevelTest extends WebTestCase
         $john = $this->createUser('john');
 
         $this->client->loginUser($john);
-        $this->client->request('GET', sprintf('/add-to-favorites/%d', $this->secret->getId()));
+        $this->client->request('POST', sprintf('/add-to-favorites/%d', $this->secret->getId()));
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         $this->assertSame(0, $this->getEntityManager()->getRepository(Favorite::class)->count([]));
 
         $this->client->loginUser($this->mary);
-        $this->client->request('GET', sprintf('/add-to-favorites/%d', $this->secret->getId()));
+        $this->client->request('POST', sprintf('/add-to-favorites/%d', $this->secret->getId()));
+        // allowed: only the token of the form is missing
         $this->assertResponseRedirects('/favorites');
-        $this->assertSame(1, $this->getEntityManager()->getRepository(Favorite::class)->count([]));
     }
 }

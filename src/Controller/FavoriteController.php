@@ -32,6 +32,8 @@ class FavoriteController extends AbstractController
 {
     use ThumbnailsControllerTrait;
 
+    public const string CSRF_TOKEN_ID = 'favorites';
+
     /**
      * @param array<string, string> $publicTemplates
      */
@@ -93,7 +95,7 @@ class FavoriteController extends AbstractController
         return $this->render(sprintf('%s.html.twig', $publicTemplates['album']), $tpl_params);
     }
 
-    #[Route('/add-to-favorites/{image_id}', name: 'add_to_favorites')]
+    #[Route('/add-to-favorites/{image_id}', name: 'add_to_favorites', methods: ['POST'])]
     public function add(
         int $image_id,
         ImageRepository $imageRepository,
@@ -104,6 +106,10 @@ class FavoriteController extends AbstractController
     ): Response {
         if (!$imageRepository->isAuthorizedToUser($image_id, VisibleImageCriteria::forUser($appUserService->getUser()))) {
             throw new AccessDeniedHttpException('Access denied to that image');
+        }
+
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            return $this->rejectInvalidToken($request, $translator);
         }
 
         $image = $imageRepository->find($image_id);
@@ -126,9 +132,13 @@ class FavoriteController extends AbstractController
         return $this->redirectToRoute('favorites');
     }
 
-    #[Route('/remove-from-favorites/{image_id}', name: 'remove_from_favorites')]
+    #[Route('/remove-from-favorites/{image_id}', name: 'remove_from_favorites', methods: ['POST'])]
     public function remove(int $image_id, FavoriteRepository $favoriteRepository, AppUserService $appUserService, Request $request, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            return $this->rejectInvalidToken($request, $translator);
+        }
+
         $favoriteRepository->deleteUserFavorite($appUserService->getUser()->getId(), $image_id);
 
         if ($request->isXmlHttpRequest()) {
@@ -144,10 +154,26 @@ class FavoriteController extends AbstractController
         return $this->redirectToRoute('favorites');
     }
 
-    #[Route('/remove-all-favorites', name: 'remove_all_favorites')]
-    public function removeAll(FavoriteRepository $favoriteRepository, AppUserService $appUserService): Response
+    #[Route('/remove-all-favorites', name: 'remove_all_favorites', methods: ['POST'])]
+    public function removeAll(Request $request, FavoriteRepository $favoriteRepository, AppUserService $appUserService, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            return $this->rejectInvalidToken($request, $translator);
+        }
+
         $favoriteRepository->deleteAllUserFavorites($appUserService->getUser()->getId());
+
+        return $this->redirectToRoute('favorites');
+    }
+
+    private function rejectInvalidToken(Request $request, TranslatorInterface $translator): Response
+    {
+        $message = $translator->trans('Invalid security token, please try again');
+        if ($request->isXmlHttpRequest()) {
+            return new JsonResponse(['status' => 'error', 'message' => $message], Response::HTTP_FORBIDDEN);
+        }
+
+        $this->addFlash('error', $message);
 
         return $this->redirectToRoute('favorites');
     }

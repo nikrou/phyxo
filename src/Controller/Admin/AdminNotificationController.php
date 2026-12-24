@@ -24,6 +24,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminNotificationController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_notification';
+
     private TranslatorInterface $translator;
 
     public function __construct(private readonly AuthorizationCheckerInterface $authorizationChecker)
@@ -81,6 +83,12 @@ class AdminNotificationController extends AbstractController
         $this->translator = $translator;
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_notification_subscribe');
+            }
+
             if ($request->request->get('falsify') && $request->request->has('cat_true')) {
                 $check_key_treated = $notification->unsubscribe_notification_by_mail(true, $request->request->all('cat_true'));
                 $notification->do_timeout_treatment('cat_true', $check_key_treated);
@@ -140,6 +148,12 @@ class AdminNotificationController extends AbstractController
         $tpl_var['CUSTOMIZE_MAIL_CONTENT'] = $conf['nbm_complementary_mail_content'];
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_notification_send');
+            }
+
             $check_key_treated = $notification->do_action_send_mail_notification(
                 'send',
                 $request->request->all('send_selection'),

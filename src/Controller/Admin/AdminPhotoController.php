@@ -42,6 +42,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminPhotoController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_photo';
     public const string DELETE_CSRF_TOKEN_ID = 'delete-photo';
 
     private TranslatorInterface $translator;
@@ -76,6 +77,12 @@ class AdminPhotoController extends AbstractController
         $image = $imageMapper->getRepository()->find($image_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
+            }
+
             $image->setName($request->request->getString('name'));
             $image->setAuthor($request->request->getString('author'));
             $image->setLevel(UserPrivacyLevelType::from($request->request->getInt('level')));
@@ -286,9 +293,15 @@ class AdminPhotoController extends AbstractController
         return $this->redirectToRoute('admin_home');
     }
 
-    #[Route('/admin/photo/{image_id}/sync/{category_id}', name: 'admin_photo_sync_metadata', defaults: ['category_id' => null], requirements: ['category_id' => '\d+', 'image_id' => '\d+'])]
-    public function syncMetadata(int $image_id, AppUserService $appUserService, TagMapper $tagMapper, TranslatorInterface $translator, ?int $category_id = null): Response
+    #[Route('/admin/photo/{image_id}/sync/{category_id}', name: 'admin_photo_sync_metadata', defaults: ['category_id' => null], requirements: ['category_id' => '\d+', 'image_id' => '\d+'], methods: ['POST'])]
+    public function syncMetadata(Request $request, int $image_id, AppUserService $appUserService, TagMapper $tagMapper, TranslatorInterface $translator, ?int $category_id = null): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_photo', ['image_id' => $image_id, 'category_id' => $category_id]);
+        }
+
         $tagMapper->sync_metadata([$image_id], $appUserService->getUser());
         $this->addFlash('success', $translator->trans('Metadata synchronized from file', [], 'admin'));
 
@@ -312,6 +325,12 @@ class AdminPhotoController extends AbstractController
         $image = $imageMapper->getRepository()->find($image_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_photo_coi', ['image_id' => $image_id, 'category_id' => $category_id]);
+            }
+
             if ((string) $request->request->get('l') === '') {
                 $image->setCoi('');
             } else {
@@ -393,6 +412,12 @@ class AdminPhotoController extends AbstractController
         $image_src = sprintf('%s/%s', $rootProjectDir, $image->getPath());
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_photo_rotate', ['image_id' => $image_id, 'category_id' => $category_id]);
+            }
+
             $rotation_code = $request->request->getInt('rotation');
             $imageOptimizer = new ImageOptimizer($image_src, $imageLibraryGuesser->getLibrary());
             $image->setRotation($rotation_code);

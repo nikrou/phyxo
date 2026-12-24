@@ -52,9 +52,12 @@
           {% endif %}
           {% if favorite is defined %}
             <li class="nav-item">
-              <a class="nav-link" href="{{favorite.U_FAVORITE}}" data-action="addOrRemoveFavorite" title="{% if favorite.IS_FAVORITE %}{{'Delete this photo from your favorites'|trans}}{% else %}{{'Add this photo to your favorites'|trans}}{% endif %}" rel="nofollow">
-                <i class="fa {% if not favorite.IS_FAVORITE is empty %}fa-heart-o{% else %}fa-heart{% endif %}"></i>
-              </a>
+              <form action="{{favorite.U_FAVORITE}}" method="post" data-action="addOrRemoveFavorite">
+                <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\FavoriteController::CSRF_TOKEN_ID')) }}">
+                <button type="submit" class="btn btn-link nav-link" title="{% if favorite.IS_FAVORITE %}{{'Delete this photo from your favorites'|trans}}{% else %}{{'Add this photo to your favorites'|trans}}{% endif %}">
+                  <i class="fa {% if not favorite.IS_FAVORITE is empty %}fa-heart-o{% else %}fa-heart{% endif %}"></i>
+                </button>
+              </form>
             </li>
           {% endif %}
           {% if U_SET_AS_REPRESENTATIVE is defined %}

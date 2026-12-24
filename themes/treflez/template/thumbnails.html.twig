@@ -2,6 +2,7 @@
 
 {% block content %}
   {{ include('_category_nav.html.twig') }}
+  {{ include('_infos_errors.html.twig') }}
     
     {{ include('_template_zone_rows.html.twig', {contents: template_zone('thumbnails_before', {album: album|default(null), items: items|default([])})}) }}
 

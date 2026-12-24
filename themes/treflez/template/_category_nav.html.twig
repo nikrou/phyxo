@@ -38,9 +38,12 @@
 		{% endif %}
 		{% if favorite is defined %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{{favorite.U_FAVORITE}}" title="{{'Delete all photos from your favorites'|trans}}">
-                            <i class="fa fa-heartbeat fa-fw" aria-hidden="true"></i><span class="d-lg-none ml-2">{{'Delete all photos from your favorites'|trans}}</span>
-                        </a>
+                        <form action="{{favorite.U_FAVORITE}}" method="post">
+                            <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\FavoriteController::CSRF_TOKEN_ID')) }}">
+                            <button type="submit" class="btn btn-link nav-link" title="{{'Delete all photos from your favorites'|trans}}">
+                                <i class="fa fa-heartbeat fa-fw" aria-hidden="true"></i><span class="d-lg-none ml-2">{{'Delete all photos from your favorites'|trans}}</span>
+                            </button>
+                        </form>
                     </li>
 		{% endif %}
 		{% if U_EDIT is defined %}

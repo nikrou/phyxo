@@ -94,6 +94,7 @@
                             <input type="radio" id="rating-{{mark}}" name="rating" value="{{mark}}" {% if rating.USER_RATE is defined and mark==rating.USER_RATE %} checked="checked" {% endif %}/>
                             <label for="rating-{{mark}}" title="{{mark}}"></label>
                           {% endfor %}
+                          <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\PictureController::RATE_CSRF_TOKEN_ID')) }}">
                           <input type="hidden" name="image_id" value="{{rating.image_id}}"/>
                           <input type="hidden" name="section" value="{{section}}"/>
                           <input type="hidden" name="element_id" value="{{element_id}}"/>

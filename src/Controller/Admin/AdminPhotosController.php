@@ -31,6 +31,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminPhotosController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_photos_add';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'direct'): TabSheet
@@ -159,9 +161,15 @@ class AdminPhotosController extends AbstractController
         return $this->render('photos_add_direct.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/photos/batch/{album_id}', name: 'admin_photos_add_batch', defaults: ['album_id' => null], requirements: ['album_id' => '\d+'])]
-    public function batch(Request $request, AppUserService $appUserService, ImageRepository $imageRepository, CaddieRepository $caddieRepository): Response
+    #[Route('/admin/photos/batch/{album_id}', name: 'admin_photos_add_batch', defaults: ['album_id' => null], requirements: ['album_id' => '\d+'], methods: ['POST'])]
+    public function batch(Request $request, AppUserService $appUserService, ImageRepository $imageRepository, CaddieRepository $caddieRepository, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_photos_add');
+        }
+
         $caddieRepository->emptyCaddies($appUserService->getUser()->getId());
         // an empty id would make PostgreSQL reject the query: it does not cast '' to an integer as MySQL and SQLite do
         $image_ids = array_filter(array_map(intval(...), explode(',', $request->request->getString('batch'))));
