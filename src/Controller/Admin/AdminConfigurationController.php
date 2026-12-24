@@ -504,10 +504,10 @@ class AdminConfigurationController extends AbstractController
                 }
 
                 if ($request->request->get('comments_order')) {
-                    $comments_order = $request->request->get('comments_order');
-                    if (isset($comments_order[$comments_order]) && $conf['$comments_order'] !== $comments_order) {
+                    $comments_order = $request->request->getString('comments_order');
+                    if (isset($this->comments_order[$comments_order]) && $conf['comments_order'] !== $comments_order) {
                         $conf_updated = true;
-                        $conf->addOrUpdateParam('comments_order', $request->request->get('comments_order'), ConfEnum::STRING);
+                        $conf->addOrUpdateParam('comments_order', $comments_order, ConfEnum::STRING);
                     }
                 }
 
@@ -681,7 +681,7 @@ class AdminConfigurationController extends AbstractController
 
                 $errors = [];
                 foreach (self::saveUploadFormConfig($updates, $errors, $errors) as $update) {
-                    $conf->addOrUpdateParam($update['param'], $update['value'], ConfEnum::STRING);
+                    $conf->addOrUpdateParam($update['param'], $update['value'], is_bool($update['value']) ? ConfEnum::BOOLEAN : ConfEnum::STRING);
                 }
 
                 if ($request->request->get('resize_quality') < 50 || $request->request->get('resize_quality') > 98) {
@@ -902,10 +902,9 @@ class AdminConfigurationController extends AbstractController
             }
 
             if (is_bool($upload_form_config[$field]['default'])) {
-                $value = isset($value);
                 $updates[] = [
                     'param' => $field,
-                    'value' => true,
+                    'value' => isset($value),
                 ];
             } elseif ($upload_form_config[$field]['can_be_null'] && empty($value)) {
                 $updates[] = [

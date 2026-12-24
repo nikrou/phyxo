@@ -17,6 +17,8 @@
 - Fix deleting multiple size images in the batch manager
 - Require a form and a token to change the configuration and the menus
 - Fix saving the configuration of photo sizes
+- Fix resizing of original photos always enabled when the photo sizes are saved
+- Fix the default comments order, never saved nor used
 
 # Phyxo 5.0.3 - 2026-12-24
 
