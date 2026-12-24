@@ -43,15 +43,18 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminMaintenanceController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'maintenance';
+
     public function __construct(private readonly ImageRepository $imageRepository, private readonly Filesystem $fs, private readonly string $uploadDir, private readonly string $rootProjectDir)
     {
     }
 
+    #[Route('/admin/maintenace', name: 'admin_maintenance', defaults: ['action' => null], methods: ['GET'])]
     #[Route(
         '/admin/maintenace/{action}',
-        name: 'admin_maintenance',
-        defaults: ['action' => null],
-        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_summary|feeds|database|search|obsolete']
+        name: 'admin_maintenance_action',
+        requirements: ['action' => 'configuration|lock_gallery|unlock_gallery|albums|albums_virtualize|images|delete_orphan_tags|app_cache|user_cache|history_detail|history_summary|feeds|database|search|obsolete'],
+        methods: ['POST']
     )]
     public function index(
         Request $request,
@@ -71,6 +74,12 @@ class AdminMaintenanceController extends AbstractController
         UpgradeRepository $upgradeRepository,
         ?string $action,
     ): Response {
+        if ($action !== null && !$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_maintenance');
+        }
+
         $purge_urls = [];
         $tpl_params = [];
 
@@ -233,20 +242,19 @@ class AdminMaintenanceController extends AbstractController
         $tpl_params['PAGE_TITLE'] = $translator->trans('Maintenance', [], 'admin');
 
         $tpl_params = array_merge($tpl_params, [
-            'U_MAINT_ALBUMS' => $this->generateUrl('admin_maintenance', ['action' => 'albums']),
-            'U_MAINT_ALBUMS_VIRTUALIZE' => $this->generateUrl('admin_maintenance', ['action' => 'albums_virtualize']),
-            'U_MAINT_IMAGES' => $this->generateUrl('admin_maintenance', ['action' => 'images']),
-            'U_MAINT_ORPHAN_TAGS' => $this->generateUrl('admin_maintenance', ['action' => 'delete_orphan_tags']),
-            'U_MAINT_APP_CACHE' => $this->generateUrl('admin_maintenance', ['action' => 'app_cache']),
-            'U_MAINT_USER_CACHE' => $this->generateUrl('admin_maintenance', ['action' => 'user_cache']),
-            'U_MAINT_HISTORY_DETAIL' => $this->generateUrl('admin_maintenance', ['action' => 'history_detail']),
-            'U_MAINT_HISTORY_SUMMARY' => $this->generateUrl('admin_maintenance', ['action' => 'history_summary']),
-            'U_MAINT_FEEDS' => $this->generateUrl('admin_maintenance', ['action' => 'feeds']),
-            'U_MAINT_DATABASE' => $this->generateUrl('admin_maintenance', ['action' => 'database']),
-            'U_MAINT_CONFIGURATION' => $this->generateUrl('admin_maintenance', ['action' => 'configuration']),
-            'U_MAINT_SEARCH' => $this->generateUrl('admin_maintenance', ['action' => 'search']),
-            'U_MAINT_DERIVATIVES' => $this->generateUrl('admin_maintenance', ['action' => 'derivatives']),
-            'U_MAINT_OBSOLETE' => $this->generateUrl('admin_maintenance', ['action' => 'obsolete']),
+            'U_MAINT_ALBUMS' => $this->generateUrl('admin_maintenance_action', ['action' => 'albums']),
+            'U_MAINT_ALBUMS_VIRTUALIZE' => $this->generateUrl('admin_maintenance_action', ['action' => 'albums_virtualize']),
+            'U_MAINT_IMAGES' => $this->generateUrl('admin_maintenance_action', ['action' => 'images']),
+            'U_MAINT_ORPHAN_TAGS' => $this->generateUrl('admin_maintenance_action', ['action' => 'delete_orphan_tags']),
+            'U_MAINT_APP_CACHE' => $this->generateUrl('admin_maintenance_action', ['action' => 'app_cache']),
+            'U_MAINT_USER_CACHE' => $this->generateUrl('admin_maintenance_action', ['action' => 'user_cache']),
+            'U_MAINT_HISTORY_DETAIL' => $this->generateUrl('admin_maintenance_action', ['action' => 'history_detail']),
+            'U_MAINT_HISTORY_SUMMARY' => $this->generateUrl('admin_maintenance_action', ['action' => 'history_summary']),
+            'U_MAINT_FEEDS' => $this->generateUrl('admin_maintenance_action', ['action' => 'feeds']),
+            'U_MAINT_DATABASE' => $this->generateUrl('admin_maintenance_action', ['action' => 'database']),
+            'U_MAINT_CONFIGURATION' => $this->generateUrl('admin_maintenance_action', ['action' => 'configuration']),
+            'U_MAINT_SEARCH' => $this->generateUrl('admin_maintenance_action', ['action' => 'search']),
+            'U_MAINT_OBSOLETE' => $this->generateUrl('admin_maintenance_action', ['action' => 'obsolete']),
         ]);
 
         foreach ($image_std_params->getDefinedTypeMap() as $std_params) {
@@ -258,9 +266,9 @@ class AdminMaintenanceController extends AbstractController
         $tpl_params['purge_derivatives'] = $purge_urls;
 
         if ($conf['gallery_locked']) {
-            $tpl_params['U_MAINT_UNLOCK_GALLERY'] = $this->generateUrl('admin_maintenance', ['action' => 'unlock_gallery']);
+            $tpl_params['U_MAINT_UNLOCK_GALLERY'] = $this->generateUrl('admin_maintenance_action', ['action' => 'unlock_gallery']);
         } else {
-            $tpl_params['U_MAINT_LOCK_GALLERY'] = $this->generateUrl('admin_maintenance', ['action' => 'lock_gallery']);
+            $tpl_params['U_MAINT_LOCK_GALLERY'] = $this->generateUrl('admin_maintenance_action', ['action' => 'lock_gallery']);
         }
 
         return $this->render('maintenance.html.twig', $tpl_params);
@@ -304,9 +312,15 @@ class AdminMaintenanceController extends AbstractController
         }
     }
 
-    #[Route('/admin/maintenance/derivatives/{type}', name: 'admin_maintenance_derivatives', requirements: ['type' => new EnumRequirement(ImageSizeType::class)])]
-    public function derivatives(string $type, DerivativeService $derivativeService, TranslatorInterface $translator): Response
+    #[Route('/admin/maintenance/derivatives/{type}', name: 'admin_maintenance_derivatives', requirements: ['type' => new EnumRequirement(ImageSizeType::class)], methods: ['POST'])]
+    public function derivatives(Request $request, string $type, DerivativeService $derivativeService, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_maintenance');
+        }
+
         $derivativeService->clearCache([ImageSizeType::from($type)], ImageSizeType::getAllTypes());
 
         $this->addFlash('success', $translator->trans('Image cache for size "%type%" has been clear.', ['%type%' => $type], 'admin'));

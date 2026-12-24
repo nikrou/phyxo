@@ -9,11 +9,11 @@
 	<ul>
 		{% if U_MAINT_LOCK_GALLERY is defined %}
 			<li>
-				<a href="{{U_MAINT_LOCK_GALLERY}}" onclick="return confirm('{{'A locked gallery is only visible to administrators'|trans}}');">{{'Lock gallery'|trans}}</a>
+				<button type="submit" form="maintenance-action" formaction="{{U_MAINT_LOCK_GALLERY}}" class="btn btn-link p-0 align-baseline" onclick="return confirm('{{'A locked gallery is only visible to administrators'|trans}}');">{{'Lock gallery'|trans}}</button>
 			</li>
 		{% else %}
 			<li>
-				<a href="{{U_MAINT_UNLOCK_GALLERY}}">{{'Unlock gallery'|trans}}</a>
+				<button type="submit" form="maintenance-action" formaction="{{U_MAINT_UNLOCK_GALLERY}}" class="btn btn-link p-0 align-baseline">{{'Unlock gallery'|trans}}</button>
 			</li>
 		{% endif %}
 	</ul>
@@ -30,56 +30,60 @@
 
 	<ul>
 		<li>
-		    <a href="{{U_MAINT_ALBUMS}}">{{'Update albums informations'|trans}}</a>
+		    <button type="submit" form="maintenance-action" formaction="{{U_MAINT_ALBUMS}}" class="btn btn-link p-0 align-baseline">{{'Update albums informations'|trans}}</button>
 		</li>
 		<li>
-		    <a href="{{U_MAINT_ALBUMS_VIRTUALIZE}}">{{'Virtualize all albums'|trans}}</a>
+		    <button type="submit" form="maintenance-action" formaction="{{U_MAINT_ALBUMS_VIRTUALIZE}}" class="btn btn-link p-0 align-baseline">{{'Virtualize all albums'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_IMAGES}}">{{'Update photos information'|trans}}</a>
-		</li>
-	</ul>
-
-	<ul>
-		<li>
-			<a href="{{U_MAINT_CONFIGURATION}}">{{'Fix database configuration'|trans}}</a>
-		</li>
-		<li>
-			<a href="{{U_MAINT_DATABASE}}">{{'Repair and optimize database'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_IMAGES}}" class="btn btn-link p-0 align-baseline">{{'Update photos information'|trans}}</button>
 		</li>
 	</ul>
 
 	<ul>
 		<li>
-			<a href="{{U_MAINT_OBSOLETE}}">{{'Remove obsolete files from old releases'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_CONFIGURATION}}" class="btn btn-link p-0 align-baseline">{{'Fix database configuration'|trans}}</button>
 		</li>
 		<li>
-			<a data-action="appCache" href="{{U_MAINT_APP_CACHE}}">{{'Purge application cache'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_DATABASE}}" class="btn btn-link p-0 align-baseline">{{'Repair and optimize database'|trans}}</button>
+		</li>
+	</ul>
+
+	<ul>
+		<li>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_OBSOLETE}}" class="btn btn-link p-0 align-baseline">{{'Remove obsolete files from old releases'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_USER_CACHE}}">{{'Purge user cache'|trans}}</a>
+			<button data-action="appCache" type="submit" form="maintenance-action" formaction="{{U_MAINT_APP_CACHE}}" class="btn btn-link p-0 align-baseline">{{'Purge application cache'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_ORPHAN_TAGS}}">{{'Delete orphan tags'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_USER_CACHE}}" class="btn btn-link p-0 align-baseline">{{'Purge user cache'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_HISTORY_DETAIL}}" onclick="return confirm('{{'Purge history detail'|trans}}');">{{'Purge history detail'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_ORPHAN_TAGS}}" class="btn btn-link p-0 align-baseline">{{'Delete orphan tags'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_HISTORY_SUMMARY}}" onclick="return confirm('{{'Purge history summary'|trans}}');">{{'Purge history summary'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_HISTORY_DETAIL}}" class="btn btn-link p-0 align-baseline" onclick="return confirm('{{'Purge history detail'|trans}}');">{{'Purge history detail'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_FEEDS}}">{{'Purge never used notification feeds'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_HISTORY_SUMMARY}}" class="btn btn-link p-0 align-baseline" onclick="return confirm('{{'Purge history summary'|trans}}');">{{'Purge history summary'|trans}}</button>
 		</li>
 		<li>
-			<a href="{{U_MAINT_SEARCH}}" onclick="return confirm('{{'Purge search history'|trans}}');">{{'Purge search history'|trans}}</a>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_FEEDS}}" class="btn btn-link p-0 align-baseline">{{'Purge never used notification feeds'|trans}}</button>
+		</li>
+		<li>
+			<button type="submit" form="maintenance-action" formaction="{{U_MAINT_SEARCH}}" class="btn btn-link p-0 align-baseline" onclick="return confirm('{{'Purge search history'|trans}}');">{{'Purge search history'|trans}}</button>
 		</li>
 		<li>{{'Delete multiple size images'|trans}}:
 			{% for name, url in purge_derivatives %}
 				{% if not loop.first %},
 				{% endif %}
-				<a href="{{url}}" {% if loop.first %} onclick="return confirm('{{'Are you sure?'|trans}}');" {% endif %}>{{name}}</a>
+				<button type="submit" form="maintenance-action" formaction="{{url}}" class="btn btn-link p-0 align-baseline" {% if loop.first %} onclick="return confirm('{{'Are you sure?'|trans}}');" {% endif %}>{{name}}</button>
 			{% endfor %}
 		</li>
 	</ul>
+
+	<form id="maintenance-action" method="post">
+		<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminMaintenanceController::CSRF_TOKEN_ID')) }}">
+	</form>
 {% endblock %}

@@ -1,15 +1,16 @@
 $('[data-action="appCache"]').on('click', function(e) {
   e.preventDefault();
 
-  const tag_a = this;
+  const button = this;
   const fetch_params = {
-    method: 'GET',
+    method: 'POST',
+    body: new FormData(button.form),
     mode: 'same-origin',
     headers: { 'X-Requested-With': 'XMLHttpRequest' },
     credentials: 'same-origin'
   };
 
-  fetch(tag_a.href, fetch_params)
+  fetch(button.formAction, fetch_params)
     .then(response => {
       // Cache clear
     	document.location.reload();
