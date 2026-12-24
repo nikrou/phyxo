@@ -149,6 +149,7 @@ class AdminBatchManagerController extends AbstractController
         string $rootProjectDir,
         ImageLibraryGuesser $imageLibraryGuesser,
         ?string $filter = null,
+        ?string $value = null,
         int $start = 0,
     ): Response {
         $tpl_params = [];
@@ -252,11 +253,11 @@ class AdminBatchManagerController extends AbstractController
             } elseif ($filter === 'last_import') {
                 $this->appendFilter($request->getSession(), ['prefilter' => 'last_import']);
                 $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global', ['filter' => 'last_import']);
-            } elseif ($filter === 'album' && $request->query->get('value') !== null) {
-                $this->appendFilter($request->getSession(), ['category' => (int) $request->query->get('value')]);
+            } elseif ($filter === 'album' && $value !== null) {
+                $this->appendFilter($request->getSession(), ['category' => (int) $value]);
                 $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global');
-            } elseif ($filter === 'tag' && $request->query->get('value') !== null) {
-                $this->appendFilter($request->getSession(), ['tags' => [(int) $request->query->get('value')]]);
+            } elseif ($filter === 'tag' && $value !== null) {
+                $this->appendFilter($request->getSession(), ['tags' => [(int) $value]]);
                 $this->appendFilter($request->getSession(), ['tag_mode' => 'AND']);
                 $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global');
             }
@@ -395,17 +396,14 @@ class AdminBatchManagerController extends AbstractController
                 $is_category = true;
             }
 
+            $order_by = $conf['order_by'] ?? [];
             if (isset($this->getFilter($request->getSession())['prefilter']) && $this->getFilter($request->getSession())['prefilter'] === 'duplicates') {
-                $conf['order_by'] = ' ORDER BY file, id';
+                $order_by = [['file', 'ASC'], ['id', 'ASC']];
             }
 
             if ($is_category) {
                 $album = $albumMapper->getRepository()->find($this->getFilter($request->getSession())['category']);
-
-                $conf['order_by'] = $conf['order_by_inside_category'];
-                if ($album->getImageOrder()) {
-                    $conf['order_by'] = ' ORDER BY ' . $album->getImageOrder();
-                }
+                $order_by = array_merge($album?->getImageOrders() ?? [], $conf['order_by_inside_category']);
             }
 
             $thumb_params = $image_std_params->getByType(ImageSizeType::THUMB);
@@ -413,7 +411,7 @@ class AdminBatchManagerController extends AbstractController
             // template thumbnail initialization
             foreach ($imageMapper->getRepository()->findByImageIdsAndAlbumId(
                 $current_set,
-                $conf['order_by'] ?? [],
+                $order_by,
                 $nb_images,
                 $is_category && isset($this->getFilter($request->getSession())['category']) ? (int) $this->getFilter($request->getSession())['category'] : null,
                 $start
@@ -785,12 +783,11 @@ class AdminBatchManagerController extends AbstractController
 
         if (!empty($bulk_manager_filter['category'])) {
             $image_ids = [];
-            $albums = null;
 
             if (isset($bulk_manager_filter['category_recursive'])) {
                 $albums = $albumRepository->getSubAlbums([(int) $bulk_manager_filter['category']]);
             } else {
-                $albums[] = $albumRepository->find($bulk_manager_filter['category']);
+                $albums = $albumRepository->findBy(['id' => $bulk_manager_filter['category']]);
             }
 
             if (count($albums) > 0) {
@@ -1191,23 +1188,20 @@ class AdminBatchManagerController extends AbstractController
                 $is_category = true;
             }
 
+            $order_by = $conf['order_by'] ?? [];
             if (isset($this->getFilter($request->getSession())['prefilter']) && $this->getFilter($request->getSession())['prefilter'] === 'duplicates') {
-                $conf['order_by'] = ' ORDER BY file, id';
+                $order_by = [['file', 'ASC'], ['id', 'ASC']];
             }
 
             if ($is_category) {
                 $album = $albumMapper->getRepository()->find($this->getFilter($request->getSession())['category']);
-
-                $conf['order_by'] = $conf['order_by_inside_category'];
-                if ($album->getImageOrder()) {
-                    $conf['order_by'] = ' ORDER BY ' . $album->getImageOrder();
-                }
+                $order_by = array_merge($album?->getImageOrders() ?? [], $conf['order_by_inside_category']);
             }
 
             // template thumbnail initialization
             foreach ($imageMapper->getRepository()->findByImageIdsAndAlbumId(
                 $current_set,
-                $conf['order_by'] ?? [],
+                $order_by,
                 $nb_images,
                 isset($this->getFilter($request->getSession())['category']) ? (int) $this->getFilter($request->getSession())['category'] : null,
                 $start

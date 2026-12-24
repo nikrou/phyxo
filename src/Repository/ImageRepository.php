@@ -22,6 +22,7 @@ use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\Query\ResultSetMappingBuilder;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -430,9 +431,11 @@ class ImageRepository extends ServiceEntityRepository
     public function searchDistinctIdInAlbum(int $album_id, VisibleImageCriteria $access, array $order_by = [], ?int $limit = null)
     {
         $qb = $access->with(albumIds: [$album_id])->apply($this->createQueryBuilder('i'), 'i');
+        $qb->leftJoin('i.imageAlbums', 'ranked', Join::WITH, 'ranked.album = :ranked_album');
+        $qb->setParameter('ranked_album', $album_id);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
+            $qb->addOrderBy(($order_by_element[0] === 'rank' ? 'ranked.' : 'i.') . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         if (!is_null($limit)) {
@@ -709,7 +712,7 @@ class ImageRepository extends ServiceEntityRepository
         $qb->setFirstResult($offset);
 
         foreach ($order_by as $order_by_element) {
-            $qb->addOrderBy('i.' . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
+            $qb->addOrderBy(($order_by_element[0] === 'rank' ? 'ia.' : 'i.') . $order_by_element[0], SortOrder::toDirection($order_by_element[1] ?? null));
         }
 
         return $qb->getQuery()->getResult();
