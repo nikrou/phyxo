@@ -192,11 +192,11 @@ class Main
     public static function stdGetUrls(Image $image, Server $service)
     {
         $ret = [];
-        $ret['page_url'] = $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'type' => 'file', 'element_id' => $image->getFile()]);
+        $ret['page_url'] = $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'section' => 'file', 'element_id' => $image->getFile()]);
 
         if (in_array($image->getExtension(), $service->getConf()['picture_ext'])) { // we have a photo
             if ($service->getUserMapper()->getUser()->getUserInfos()->hasEnabledHigh()) {
-                $ret['element_url'] = $service->getRouter()->generate('admin_media', ['path' => $image->getPath(), 'derivative' => '', 'image_extension' => $image->getExtension()]);
+                $ret['element_url'] = $service->getRouter()->generate('download_picture', ['image_id' => $image->getId()]);
             }
         } else {
             $ret['element_url'] = $image->getPath();
@@ -210,7 +210,7 @@ class Main
                 $size = [null, null];
             }
             $derivatives_arr[$type] = [
-                'url' => $service->getRouter()->generate('admin_media', ['path' => $image->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $image->getExtension()]),
+                'url' => $service->getRouter()->generate('media', ['path' => $image->getPathBasename(), 'derivative' => $derivative->getUrlType(), 'image_extension' => $image->getExtension()]),
                 'width' => $size[0],
                 'height' => $size[1],
             ];

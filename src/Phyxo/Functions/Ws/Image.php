@@ -17,6 +17,7 @@ use App\Entity\ImageAlbum;
 use App\Entity\ImageTag;
 use App\Entity\Rate;
 use App\Enum\ImageSizeType;
+use App\Enum\TagPermissionEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Security\TagVoter;
 use DateTime;
@@ -44,7 +45,7 @@ class Image
      */
     public static function addComment($params, Server $service)
     {
-        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(), $service->getUserMapper()->getUser()->getUserInfos()->getLevel())) {
             return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
         }
 
@@ -94,6 +95,10 @@ class Image
             return new Error(404, 'image_id not found');
         }
 
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser((int) $params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(), $service->getUserMapper()->getUser()->getUserInfos()->getLevel())) {
+            return new Error(401, 'Access denied');
+        }
+
         // -------------------------------------------------------- related categories
         $is_commentable = false;
         $related_categories = [];
@@ -102,8 +107,8 @@ class Image
             $album_infos = array_merge(
                 $album->toArray(),
                 [
-                    'url' => $service->getRouter()->generate('album', ['category_id' => $album->getId()]),
-                    'page_url' => $service->getRouter()->generate('picture', ['image_id' => $params['image_id'], 'type' => 'category', 'element_id' => $album->getId()]),
+                    'url' => $service->getRouter()->generate('album', ['album_id' => $album->getId()]),
+                    'page_url' => $service->getRouter()->generate('picture', ['image_id' => $params['image_id'], 'section' => 'album', 'element_id' => $album->getId()]),
                 ]
             );
 
@@ -118,12 +123,14 @@ class Image
         // -------------------------------------------------------------- related tags
         $related_tags = $service->getTagMapper()->getCommonTags($service->getUserMapper()->getUser(), [$image->getId()], -1);
         foreach ($related_tags as $i => $tag) {
-            $tag['url'] = $service->getRouter()->generate('images_by_tags', ['tag_ids' => Utils::tagToUrl($tag)]);
-            $tag['page_url'] = $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'type' => 'tags', 'element_id' => Utils::tagToUrl($tag)]);
-
-            unset($tag['counter']);
-            $tag['id'] = (int) $tag['id'];
-            $related_tags[$i] = $tag;
+            $related_tags[$i] = [
+                'id' => $tag->getId(),
+                'name' => $tag->getName(),
+                'url_name' => $tag->getUrlName(),
+                'last_modified' => $tag->getLastModified(),
+                'url' => $service->getRouter()->generate('images_by_tags', ['tag_ids' => $tag->toUrl()]),
+                'page_url' => $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'section' => 'tags', 'element_id' => $tag->toUrl()]),
+            ];
         }
 
         // ------------------------------------------------------------- related rates
@@ -205,13 +212,17 @@ class Image
      */
     public static function rate($params, Server $service)
     {
-        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums())) {
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser($params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(), $service->getUserMapper()->getUser()->getUserInfos()->getLevel())) {
             return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid image_id or access denied');
+        }
+
+        if ($service->getAppUserService()->isGuest() && !$service->getConf()['rate_anonymous']) {
+            return new Error(403, 'Forbidden');
         }
 
         $result = $service->getRateMapper()->ratePicture($params['image_id'], (int) $params['rate'], $service->getRequest()->getClientIp());
 
-        if (is_null($result['score'])) {
+        if (!isset($result['score'])) {
             return new Error(403, 'Forbidden or rate not in ' . implode(',', $service->getConf()['rate_items']));
         }
 
@@ -242,11 +253,11 @@ class Image
         );
 
         if ($image_ids !== []) {
-            $image_ids = array_flip($image_ids);
+            $rank_of = array_flip($image_ids);
             foreach ($service->getImageMapper()->getRepository()->findBy(['id' => $image_ids]) as $image) {
                 $image_infos = $image->toArray();
                 $image_infos = array_merge($image_infos, Main::stdGetUrls($image, $service));
-                $images[$image_ids[$image['id']]] = $image_infos;
+                $images[$rank_of[$image->getId()]] = $image_infos;
             }
             ksort($images, SORT_NUMERIC);
             $images = array_values($images);
@@ -872,6 +883,10 @@ class Image
         }
 
         $image = $service->getImageMapper()->getRepository()->find($params['image_id']);
+        if (!$service->getImageMapper()->getRepository()->isAuthorizedToUser((int) $params['image_id'], $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(), $service->getUserMapper()->getUser()->getUserInfos()->getLevel())) {
+            return new Error(401, 'Access denied');
+        }
+
         if (!$service->getSecurity()->isGranted(TagVoter::ADD, $image) || !$service->getSecurity()->isGranted(TagVoter::DELETE, $image)) {
             return new Error(403, 'You are not allowed to add nor delete tags');
         }
@@ -881,7 +896,8 @@ class Image
         }
 
         $current_tags_ids = $removed_tags_ids = $new_tags_ids = [];
-        foreach ($service->getTagMapper()->getRepository()->getTagsByImage($params['image_id']) as $tag) {
+        // only the tags shown to the user: the others are not in the form, so they are not removed by the user
+        foreach ($service->getTagMapper()->getRelatedTags($service->getUserMapper()->getUser(), $params['image_id'], -1) as $tag) {
             $current_tags_ids[] = $tag->getId();
         }
         $current_tags = array_map(fn ($id) => '~~' . $id . '~~', $current_tags_ids);
@@ -897,16 +913,15 @@ class Image
 
         try {
             if (empty($params['tags'])) { // remove all tags for an image
-                if (isset($service->getConf()['delete_tags_immediately']) && $service->getConf()['delete_tags_immediately'] == 0) {
+                if (TagPermissionEnum::DELETE_IMMEDIATELY->isEnabled($service->getConf())) {
                     $service->getTagMapper()->toBeValidatedTags($image, $current_tags_ids, $service->getUserMapper()->getUser(), ImageTag::STATUS_TO_DELETE);
                 } else {
-                    $service->getManagerRegistry()->getRepository(ImageTag::class)->deleteForImage($params['image_id']);
+                    $service->getTagMapper()->dissociateTags($current_tags_ids, $params['image_id']);
                 }
             } else {
-                // if publish_tags_immediately (or delete_tags_immediately) is not set we consider its value is 1
                 if ($removed_tags !== []) {
                     $removed_tags_ids = $service->getTagMapper()->getTagsIds($removed_tags);
-                    if (isset($service->getConf()['delete_tags_immediately']) && $service->getConf()['delete_tags_immediately'] == 0) {
+                    if (TagPermissionEnum::DELETE_IMMEDIATELY->isEnabled($service->getConf())) {
                         $service->getTagMapper()->toBeValidatedTags($image, $removed_tags_ids, $service->getUserMapper()->getUser(), ImageTag::STATUS_TO_DELETE);
                     } else {
                         $service->getTagMapper()->dissociateTags($removed_tags_ids, $params['image_id']);
@@ -915,7 +930,7 @@ class Image
 
                 if ($new_tags !== []) {
                     $new_tags_ids = $service->getTagMapper()->getTagsIds($new_tags);
-                    if (isset($service->getConf()['publish_tags_immediately']) && $service->getConf()['publish_tags_immediately'] == 0) {
+                    if (TagPermissionEnum::PUBLISH_IMMEDIATELY->isEnabled($service->getConf())) {
                         $service->getTagMapper()->toBeValidatedTags($image, $new_tags_ids, $service->getUserMapper()->getUser(), ImageTag::STATUS_TO_ADD);
                     } else {
                         $service->getTagMapper()->associateTags($new_tags_ids, $params['image_id'], $service->getUserMapper()->getUser());

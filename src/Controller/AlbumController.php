@@ -186,7 +186,7 @@ class AlbumController extends AbstractController
         }
 
         $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum($album->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+        foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum($album->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel(), $order_by) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 

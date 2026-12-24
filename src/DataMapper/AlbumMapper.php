@@ -1250,10 +1250,8 @@ class AlbumMapper
         $infos_of_images = [];
         $user_infos = $user->getUserInfos();
 
-        foreach ($imageMapper->getRepository()->getList($image_ids, $user_infos->getForbiddenAlbums()) as $image) {
-            if ($image->getLevel()->value <= $user_infos->getLevel()->value) {
-                $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
-            }
+        foreach ($imageMapper->getRepository()->getList($image_ids, $user_infos->getForbiddenAlbums(), $user_infos->getLevel()) as $image) {
+            $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
         }
 
         $hidden_image_ids = array_diff($image_ids, array_keys($infos_of_images));

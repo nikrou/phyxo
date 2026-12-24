@@ -150,7 +150,7 @@ class UserMapper
      */
     public function getNumberAvailableComments(): int
     {
-        $number_of_available_comments = $this->commentRepository->countAvailableComments($this->getUser()->getUserInfos()->getForbiddenAlbums(), $this->isAdmin());
+        $number_of_available_comments = $this->commentRepository->countAvailableComments($this->getUser()->getUserInfos()->getForbiddenAlbums(), $this->getUser()->getUserInfos()->getLevel(), $this->isAdmin());
 
         $this->userCacheRepository->invalidateNumberAvailableComments($this->getUser()->getId());
 

@@ -39,7 +39,7 @@ class CalendarController extends AbstractController
         $tpl_params['number_of_images'] = 0;
         $tpl_params['years'] = [];
 
-        foreach ($imageRepository->countImagesByYear($date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $rowYear) {
+        foreach ($imageRepository->countImagesByYear($date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $rowYear) {
             $tpl_params['number_of_images'] += $rowYear['nb_images'];
             if (isset($tpl_params['years'][$rowYear['year']])) {
                 $tpl_params['years'][$rowYear['year']]['nb_images'] += $rowYear['nb_images'];
@@ -66,7 +66,7 @@ class CalendarController extends AbstractController
 
         krsort($tpl_params['years']);
 
-        foreach ($imageRepository->findOneImagePerYear(array_keys($tpl_params['years']), $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageRepository->findOneImagePerYear(array_keys($tpl_params['years']), $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
             $tpl_params['years'][$image->getDateByType($date_type)->format('Y')]['image'] = $image;
         }
 
@@ -97,7 +97,7 @@ class CalendarController extends AbstractController
         }
 
         $monthsWithPhotos = [];
-        foreach ($imageRepository->countImagesByMonth($year, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $rowMonth) {
+        foreach ($imageRepository->countImagesByMonth($year, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $rowMonth) {
             $tpl_params['number_of_images'] += $rowMonth['nb_images'];
             $monthsWithPhotos[] = $this->formatDatePart($rowMonth['month']);
             $tpl_params['months'][$rowMonth['month']]['nb_images'] = $rowMonth['nb_images'];
@@ -111,7 +111,7 @@ class CalendarController extends AbstractController
             );
         }
 
-        foreach ($imageRepository->findOneImagePerMonth($year, $monthsWithPhotos, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageRepository->findOneImagePerMonth($year, $monthsWithPhotos, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
             $tpl_params['months'][$image->getDateByType($date_type)->format('n')]['image'] = $image;
         }
 
@@ -142,7 +142,7 @@ class CalendarController extends AbstractController
         $tpl_params['days'] = array_fill(1, (int) $tpl_params['month_date']->format('t'), ['nb_images' => 0]);
 
         $daysWithPhotos = [];
-        foreach ($imageRepository->countImagesByDay($year, $month, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $rowDay) {
+        foreach ($imageRepository->countImagesByDay($year, $month, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $rowDay) {
             $tpl_params['number_of_images'] += $rowDay['nb_images'];
 
             $daysWithPhotos[] = $this->formatDatePart($rowDay['day']);
@@ -158,7 +158,7 @@ class CalendarController extends AbstractController
             );
         }
 
-        foreach ($imageRepository->findOneImagePerDay($year, $month, $daysWithPhotos, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageRepository->findOneImagePerDay($year, $month, $daysWithPhotos, $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
             $tpl_params['days'][$image->getDateByType($date_type)->format('j')]['image'] = $image;
         }
 
@@ -199,7 +199,7 @@ class CalendarController extends AbstractController
         $tpl_params['month_label'] = $intl_date_formatter->format($tpl_params['current_day']);
 
         $thumbnails = [];
-        foreach ($imageRepository->findImagesPerDate($tpl_params['current_day'], $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageRepository->findImagesPerDate($tpl_params['current_day'], $date_type, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
             $tpl_thumbnail = $image->toArray();
             $tpl_thumbnail['image'] = $image;
             $tpl_thumbnail['URL'] = $this->generateUrl(

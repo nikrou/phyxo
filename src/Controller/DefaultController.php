@@ -18,8 +18,8 @@ use App\Security\AppUserService;
 use Phyxo\Image\DerivativeImage;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\File\Exception\AccessDeniedException;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 class DefaultController extends AbstractController
@@ -45,14 +45,14 @@ class DefaultController extends AbstractController
     ): Response {
         $image = $imageMapper->getRepository()->find($image_id);
 
-        if (!$albumMapper->getRepository()->hasAccessToImage($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
-            throw new AccessDeniedException('Access denied');
+        if (!$albumMapper->getRepository()->hasAccessToImage($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel())) {
+            throw new AccessDeniedHttpException('Access denied');
         }
 
         if (!$appUserService->getUser()->getUserInfos()->hasEnabledHigh()) {
             $deriv = new DerivativeImage($image, $image_std_params->getByType(ImageSizeType::XXLARGE), $image_std_params);
             if (!$deriv->sameAsSource()) {
-                throw new AccessDeniedException('Access denied');
+                throw new AccessDeniedHttpException('Access denied');
             }
         }
 

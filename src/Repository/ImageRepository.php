@@ -42,6 +42,12 @@ class ImageRepository extends ServiceEntityRepository
         return $image->getId();
     }
 
+    public static function addLevelCondition(QueryBuilder $qb, UserPrivacyLevelType $level): void
+    {
+        $qb->andWhere('i.level <= :level OR i.level IS NULL');
+        $qb->setParameter('level', $level->value);
+    }
+
     // deal with ./ at the beginning of path
     public function findOneByUnsanePath(string $path): ?Image
     {
@@ -136,7 +142,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findMostVisited(array $forbidden_albums = [], array $sorts = [], ?int $limit = null)
+    public function findMostVisited(array $forbidden_albums, UserPrivacyLevelType $level, array $sorts = [], ?int $limit = null)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -145,6 +151,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         foreach ($sorts as $order_by) {
             $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
@@ -163,7 +171,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findRecentImages(DateTimeInterface $recent_date, array $forbidden_albums = [], array $sorts = [])
+    public function findRecentImages(DateTimeInterface $recent_date, array $forbidden_albums, UserPrivacyLevelType $level, array $sorts = [])
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -174,6 +182,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         foreach ($sorts as $order_by) {
             $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
@@ -200,7 +210,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findBestRated(int $limit, array $forbidden_albums = [], array $sorts = [])
+    public function findBestRated(int $limit, array $forbidden_albums, UserPrivacyLevelType $level, array $sorts = [])
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -209,6 +219,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         foreach ($sorts as $order_by) {
             $qb->orderBy('i.' . $order_by[0], $order_by[1] ?? null);
@@ -224,7 +236,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return int[]
      */
-    public function findRandomImages(int $max, array $forbidden_albums = []): array
+    public function findRandomImages(int $max, array $forbidden_albums, UserPrivacyLevelType $level): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -232,6 +244,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         $qb_count = clone $qb;
         $qb_count->select('COUNT(DISTINCT(i.id))');
@@ -271,8 +285,7 @@ class ImageRepository extends ServiceEntityRepository
             $qb->setParameter('uppercats', $uppercats . ',%');
         }
 
-        $qb->andWhere('i.level <= :level');
-        $qb->setParameter('level', $level->value);
+        self::addLevelCondition($qb, $level);
 
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
@@ -292,8 +305,7 @@ class ImageRepository extends ServiceEntityRepository
                 $qb->setParameter('uppercats', $uppercats . ',%');
             }
 
-            $qb->andWhere('i.level <= :level');
-            $qb->setParameter('level', $level->value);
+            self::addLevelCondition($qb, $level);
 
             if ($forbidden_albums !== []) {
                 $qb->andWhere($qb->expr()->notIn('a.id', $forbidden_albums));
@@ -314,7 +326,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function getList(array $ids, array $forbidden_albums = [])
+    public function getList(array $ids, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -323,6 +335,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         return $qb->getQuery()->getResult();
     }
@@ -339,7 +353,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]|int
      */
-    public function getNewElements(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
+    public function getNewElements(array $forbidden_albums, UserPrivacyLevelType $level, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -358,6 +372,8 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
+        self::addLevelCondition($qb, $level);
+
         if ($count_only) {
             return $this->countOnly($qb);
         }
@@ -370,9 +386,9 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]|int
      */
-    public function getUpdatedAlbums(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getUpdatedAlbums(array $forbidden_albums, UserPrivacyLevelType $level, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
     {
-        return $this->getNewElements($forbidden_albums, $start, $end, $count_only);
+        return $this->getNewElements($forbidden_albums, $level, $start, $end, $count_only);
     }
 
     /**
@@ -380,7 +396,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return array<string, array{upp: ?string, img_count: int|string}>
      */
-    public function getRecentImages(int $limit, ?DateTimeInterface $date_available = null, array $forbidden_albums = []): array
+    public function getRecentImages(int $limit, ?DateTimeInterface $date_available, array $forbidden_albums, UserPrivacyLevelType $level): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('DISTINCT(a.uppercats) AS upp, COUNT(i.id) AS img_count');
@@ -392,6 +408,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         $qb->groupBy('a.id, a.uppercats');
         $qb->orderBy('img_count', SortDirection::Descending);
@@ -410,7 +428,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return array<int, array{date_available: DateTimeInterface, nb_elements: (int<0, max> | numeric-string)}>
      */
-    public function getRecentPostedImages(int $limit, array $forbidden_albums = []): array
+    public function getRecentPostedImages(int $limit, array $forbidden_albums, UserPrivacyLevelType $level): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('i.date_available, COUNT(DISTINCT(i.id)) AS nb_elements');
@@ -419,6 +437,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         $qb->groupBy('i.date_available');
         $qb->orderBy('i.date_available', SortDirection::Descending);
@@ -438,7 +458,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function searchDistinctId(array $forbidden_albums = [], array $order_by = [], ?int $limit = null)
+    public function searchDistinctId(array $forbidden_albums, UserPrivacyLevelType $level, array $order_by = [], ?int $limit = null)
     {
         $qb = $this->createQueryBuilder('i');
         // $qb->select('DISTINCT(i.id) AS id');
@@ -447,6 +467,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         foreach ($order_by as $order_by_element) {
             $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
@@ -465,7 +487,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function searchDistinctIdInAlbum(int $album_id, array $forbidden_albums = [], array $order_by = [], ?int $limit = null)
+    public function searchDistinctIdInAlbum(int $album_id, array $forbidden_albums, UserPrivacyLevelType $level, array $order_by = [], ?int $limit = null)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -476,6 +498,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         foreach ($order_by as $order_by_element) {
             $qb->addOrderBy('i.' . $order_by_element[0], $order_by_element[1]);
@@ -499,13 +523,15 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return array<array{year: int, nb_images: int}>
      */
-    public function countImagesByYear(string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByYear(string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('YEAR(i.' . $this->getFieldFromDateType($date_type) . ') as year, COUNT(i.id) as nb_images');
         $qb->leftJoin('i.imageAlbums', 'ia');
         $qb->groupBy('year');
         $qb->addGroupBy('ia.album');
+
+        self::addLevelCondition($qb, $level);
 
         $andXExpression = [];
 
@@ -529,7 +555,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findOneImagePerYear(array $years = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerYear(array $years, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         if ($years === []) {
             return [];
@@ -537,7 +563,7 @@ class ImageRepository extends ServiceEntityRepository
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
         $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
+        $fmt .= ' WHERE (i.level <= ' . $level->value . ' OR i.level IS NULL) AND';
 
         if ($forbidden_albums !== []) {
             $fmt .= ' ic.category_id NOT IN(%s) AND';
@@ -572,7 +598,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return array<array{month: int, nb_images: int}>
      */
-    public function countImagesByMonth(int $year, string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByMonth(int $year, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('MONTH(i.' . $this->getFieldFromDateType($date_type) . ') as month, COUNT(i.id) as nb_images');
@@ -586,6 +612,8 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
+        self::addLevelCondition($qb, $level);
+
         return $qb->getQuery()->getResult();
     }
 
@@ -595,7 +623,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findOneImagePerMonth(int $year, array $months = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerMonth(int $year, array $months, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         if ($months === []) {
             return [];
@@ -603,7 +631,7 @@ class ImageRepository extends ServiceEntityRepository
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
         $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
+        $fmt .= ' WHERE (i.level <= ' . $level->value . ' OR i.level IS NULL) AND';
 
         if ($forbidden_albums !== []) {
             $fmt .= ' ic.category_id NOT IN(%s) AND';
@@ -640,7 +668,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return array<array{day: int, nb_images: int}>
      */
-    public function countImagesByDay(int $year, int $month, string $date_type = 'posted', array $forbidden_albums = [])
+    public function countImagesByDay(int $year, int $month, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('DAY(i.' . $this->getFieldFromDateType($date_type) . ') as day, COUNT(i.id) as nb_images');
@@ -656,6 +684,8 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
+        self::addLevelCondition($qb, $level);
+
         return $qb->getQuery()->getResult();
     }
 
@@ -665,7 +695,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findOneImagePerDay(int $year, int $month, array $days = [], string $date_type = 'posted', array $forbidden_albums = [])
+    public function findOneImagePerDay(int $year, int $month, array $days, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         if ($days === []) {
             return [];
@@ -673,7 +703,7 @@ class ImageRepository extends ServiceEntityRepository
 
         $fmt = '(SELECT * FROM phyxo_images AS i';
         $fmt .= ' LEFT JOIN phyxo_image_category ic ON i.id = ic.image_id';
-        $fmt .= ' WHERE';
+        $fmt .= ' WHERE (i.level <= ' . $level->value . ' OR i.level IS NULL) AND';
 
         if ($forbidden_albums !== []) {
             $fmt .= ' ic.category_id NOT IN(%s) AND';
@@ -718,7 +748,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findImagesPerDate(DateTimeInterface $date, string $date_type = 'posted', array $forbidden_albums = [])
+    public function findImagesPerDate(DateTimeInterface $date, string $date_type, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -727,6 +757,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         return $qb->getQuery()->getResult();
     }
@@ -774,11 +806,12 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function getImagesFromAlbums(array $album_ids, int $limit, int $offset = 0)
+    public function getImagesFromAlbums(array $album_ids, UserPrivacyLevelType $level, int $limit, int $offset = 0)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
         $qb->where($qb->expr()->in('ia.album', $album_ids));
+        self::addLevelCondition($qb, $level);
 
         $qb->setMaxResults($limit);
         $qb->setFirstResult($offset);
@@ -1002,7 +1035,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function findGroupByAuthor(array $forbidden_albums = [])
+    public function findGroupByAuthor(array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
@@ -1010,6 +1043,8 @@ class ImageRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         $qb->andWhere($qb->expr()->isNotNull('i.author'));
         $qb->groupBy('i.author');
@@ -1040,9 +1075,12 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function qSearchImages(string $words, array $forbidden_albums = [])
+    public function qSearchImages(string $words, array $forbidden_albums, UserPrivacyLevelType $level)
     {
-        $search_value = '%' . str_replace(' ', '%', trim(strtolower($words))) . '%';
+        $search_words = preg_split('/\s+/', mb_strtolower($words), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($search_words === []) {
+            return [];
+        }
 
         $qb = $this->createQueryBuilder('i');
         if ($forbidden_albums !== []) {
@@ -1050,12 +1088,15 @@ class ImageRepository extends ServiceEntityRepository
             $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
-        $qb->andWhere(
-            $qb->expr()->orX($qb->expr()->like("lower('i.name')", ':name')),
-            $qb->expr()->orX($qb->expr()->like("lower('i.comment')", ':name'))
-        );
+        self::addLevelCondition($qb, $level);
 
-        $qb->setParameter('name', $search_value);
+        foreach ($search_words as $index => $word) {
+            $qb->andWhere($qb->expr()->orX(...array_map(
+                static fn (string $field): string => sprintf("LOWER(i.%s) LIKE :word%d ESCAPE '!'", $field, $index),
+                ['name', 'comment', 'author', 'file']
+            )));
+            $qb->setParameter('word' . $index, '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%');
+        }
 
         return $qb->getQuery()->getResult();
     }
@@ -1066,7 +1107,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function searchImages(array $rules, array $forbidden_albums = [])
+    public function searchImages(array $rules, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $whereMethod = $rules['mode'] == 'AND' ? 'andWhere' : 'orWhere';
 
@@ -1121,10 +1162,6 @@ class ImageRepository extends ServiceEntityRepository
             $qb->$whereMethod(...$clauses);
         }
 
-        if ($forbidden_albums !== []) {
-            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
-        }
-
         foreach (['date_available', 'date_creation'] as $datefield) {
             foreach (['after', 'before'] as $suffix) {
                 $key = $datefield . '-' . $suffix;
@@ -1138,6 +1175,13 @@ class ImageRepository extends ServiceEntityRepository
                 }
             }
         }
+
+        // added last, so that clauses combined with orWhere() cannot bypass them
+        if ($forbidden_albums !== []) {
+            $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
+        }
+
+        self::addLevelCondition($qb, $level);
 
         return $qb->getQuery()->getResult();
     }
@@ -1165,7 +1209,7 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * @param int[] $forbidden_albums
      */
-    public function isAuthorizedToUser(int $image_id, array $forbidden_albums = []): bool
+    public function isAuthorizedToUser(int $image_id, array $forbidden_albums, UserPrivacyLevelType $level): bool
     {
         $qb = $this->createQueryBuilder('i');
         $qb->select('COUNT(1)');
@@ -1177,6 +1221,8 @@ class ImageRepository extends ServiceEntityRepository
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
+        self::addLevelCondition($qb, $level);
+
         return $qb->getQuery()->getSingleScalarResult() > 0;
     }
 
@@ -1186,7 +1232,7 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @return Image[]
      */
-    public function getImageIdsForTags(array $forbidden_albums = [], array $tag_ids = [], string $mode = 'AND')
+    public function getImageIdsForTags(array $forbidden_albums, UserPrivacyLevelType $level, array $tag_ids, string $mode = 'AND')
     {
         if ($tag_ids === []) {
             return [];
@@ -1195,11 +1241,14 @@ class ImageRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageTags', 'it');
         $qb->where($qb->expr()->in('it.tag', $tag_ids));
+        ImageTagRepository::addAcceptedCondition($qb);
 
         if ($forbidden_albums !== []) {
             $qb->leftJoin('i.imageAlbums', 'ia');
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        self::addLevelCondition($qb, $level);
 
         if ($mode === 'AND') {
             $qb->groupBy('i.id');

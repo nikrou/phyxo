@@ -31,11 +31,11 @@ class ConfToTagPermissionsTransformer implements DataTransformerInterface
         $model = new TagPermissionsModel();
         $model->setTagsPermissionAdd($conf[TagPermissionEnum::ADD->value] ? UserStatusType::from($conf[TagPermissionEnum::ADD->value]) : null);
         $model->setTagsPermissionDelete($conf[TagPermissionEnum::DELETE->value] ? UserStatusType::from($conf[TagPermissionEnum::DELETE->value]) : null);
-        $model->setTagsExistingOnly($conf[TagPermissionEnum::EXISTING_TAGS_ONLY->value] ?? false);
-        $model->setTagsPublishImmediately($conf[TagPermissionEnum::PUBLISH_IMMEDIATELY->value] ?? false);
-        $model->setTagsDeleteImmediately($conf[TagPermissionEnum::DELETE_IMMEDIATELY->value] ?? false);
-        $model->setTagsShowPendingAdded($conf[TagPermissionEnum::SHOW_PENDING_ADDED->value] ?? false);
-        $model->setTagsShowPendingDeleted($conf[TagPermissionEnum::SHOW_PENDING_DELETED->value] ?? false);
+        $model->setTagsExistingOnly(TagPermissionEnum::EXISTING_TAGS_ONLY->isEnabled($conf));
+        $model->setTagsPublishImmediately(TagPermissionEnum::PUBLISH_IMMEDIATELY->isEnabled($conf));
+        $model->setTagsDeleteImmediately(TagPermissionEnum::DELETE_IMMEDIATELY->isEnabled($conf));
+        $model->setTagsShowPendingAdded(TagPermissionEnum::SHOW_PENDING_ADDED->isEnabled($conf));
+        $model->setTagsShowPendingDeleted(TagPermissionEnum::SHOW_PENDING_DELETED->isEnabled($conf));
 
         return $model;
     }

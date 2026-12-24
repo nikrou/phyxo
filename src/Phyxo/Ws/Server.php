@@ -281,7 +281,7 @@ class Server
     /**
      * Runs the web service call (handler and response encoder should have been created).
      */
-    public function run(Request $request): Error|array
+    public function run(Request $request): array
     {
         // add reflection methods
         $this->addMethod(
@@ -325,14 +325,24 @@ class Server
         }
 
         if (is_null($method)) {
-            return new Error(self::WS_ERR_INVALID_METHOD, 'Missing "method" name');
+            return self::getFailure(new Error(self::WS_ERR_INVALID_METHOD, 'Missing "method" name'));
         }
 
         try {
-            return ['stat' => 'ok', 'result' => $this->invoke($method, $params)];
+            $result = $this->invoke($method, $params);
+
+            return $result instanceof Error ? self::getFailure($result) : ['stat' => 'ok', 'result' => $result];
         } catch (Exception $exception) {
             return ['stat' => 'fail', 'err' => 9999, 'message' => $exception->getMessage()];
         }
+    }
+
+    /**
+     * @return array{stat: string, err: int, message: string}
+     */
+    private static function getFailure(Error $error): array
+    {
+        return ['stat' => 'fail', 'err' => $error->code(), 'message' => $error->message()];
     }
 
     /**
@@ -467,7 +477,7 @@ class Server
                 unset($value);
             } elseif (self::hasFlag($type, self::WS_TYPE_FLOAT)) {
                 foreach ($param as &$value) {
-                    if ($value = filter_var($value, FILTER_VALIDATE_FLOAT) === false || isset($opts['options']['min_range']) && $value < $opts['options']['min_range']) {
+                    if (($value = filter_var($value, FILTER_VALIDATE_FLOAT)) === false || isset($opts['options']['min_range']) && $value < $opts['options']['min_range']) {
                         return new Error(self::WS_ERR_INVALID_PARAM, $name . ' must only contain' . $msg . ' floats');
                     }
                 }
@@ -484,7 +494,7 @@ class Server
                     return new Error(self::WS_ERR_INVALID_PARAM, $name . ' must be an' . $msg . ' integer');
                 }
             } elseif (self::hasFlag($type, self::WS_TYPE_FLOAT)) {
-                if ($param = filter_var($param, FILTER_VALIDATE_FLOAT) === false || isset($opts['options']['min_range']) && $param < $opts['options']['min_range']) {
+                if (($param = filter_var($param, FILTER_VALIDATE_FLOAT)) === false || isset($opts['options']['min_range']) && $param < $opts['options']['min_range']) {
                     return new Error(self::WS_ERR_INVALID_PARAM, $name . ' must be a' . $msg . ' float');
                 }
             }
@@ -547,7 +557,7 @@ class Server
                     self::makeArrayParam($the_param);
                 }
 
-                if ($options['type'] > 0 && $ret = self::checkType($the_param, $options['type'], $name) instanceof Error) {
+                if ($options['type'] > 0 && ($ret = self::checkType($the_param, $options['type'], $name)) instanceof Error) {
                     return $ret;
                 }
 

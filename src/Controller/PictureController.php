@@ -22,6 +22,7 @@ use App\Entity\Image;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
 use App\Enum\PictureSectionType;
+use App\Enum\TagPermissionEnum;
 use App\Events\HistoryEvent;
 use App\Form\DeleteCommentType;
 use App\Form\EditCommentType;
@@ -43,7 +44,6 @@ use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Cookie;
-use Symfony\Component\HttpFoundation\File\Exception\AccessDeniedException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -94,13 +94,18 @@ class PictureController extends AbstractController
         $tpl_params = [];
         $this->userMapper = $userMapper;
 
+        // whatever the section and element in the URL, the image itself must be visible to the user
+        if (!$imageMapper->getRepository()->isAuthorizedToUser($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel())) {
+            throw new AccessDeniedHttpException('Access denied to that image');
+        }
+
         $album = null;
         $order_by = $conf['order_by'];
         $items = [];
         $calendar_route_params = [];
         if ($section === PictureSectionType::LIST) {
             $tpl_params['TITLE'] = $translator->trans('Random photos');
-            foreach ($imageMapper->getRepository()->searchDistinctId($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+            foreach ($imageMapper->getRepository()->searchDistinctId($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel(), $order_by) as $image) {
                 $items[] = $image->getId();
             }
         } elseif ($section === PictureSectionType::FROM_CALENDAR) {
@@ -113,7 +118,7 @@ class PictureController extends AbstractController
                 'year' => $extra['year'], 'month' => sprintf('%02d', $extra['month']), 'day' => sprintf('%02d', $extra['day']),
             ];
 
-            foreach ($imageMapper->getRepository()->findImagesPerDate($extra['current_day'], $extra['date_type']) as $image) {
+            foreach ($imageMapper->getRepository()->findImagesPerDate($extra['current_day'], $extra['date_type'], $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
                 $items[] = $image->getId();
             }
         } else {
@@ -122,7 +127,7 @@ class PictureController extends AbstractController
                 throw new AccessDeniedHttpException('Access denied to that album');
             }
 
-            foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $order_by) as $image) {
+            foreach ($imageMapper->getRepository()->searchDistinctIdInAlbum((int) $element_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel(), $order_by) as $image) {
                 $items[] = $image->getId();
             }
         }
@@ -348,17 +353,13 @@ class PictureController extends AbstractController
 
         $tpl_params['TAGS_PERMISSION_ADD'] = (int) $this->isGranted(TagVoter::ADD, $image);
         $tpl_params['TAGS_PERMISSION_DELETE'] = (int) $this->isGranted(TagVoter::DELETE, $image);
-        if (isset($conf['tags_existing_tags_only'])) {
-            $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = $conf['tags_existing_tags_only'] == 1 ? 0 : 1;
-        } else {
-            $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = 1;
-        }
+        $tpl_params['TAGS_PERMISSION_ALLOW_CREATION'] = TagPermissionEnum::EXISTING_TAGS_ONLY->isEnabled($conf) ? 0 : 1;
 
         $tpl_params['USER_TAGS_WS_GETLIST'] = $this->generateUrl('ws', ['method' => 'pwg.tags.getFilteredList']);
         $tpl_params['USER_TAGS_UPDATE_SCRIPT'] = $this->generateUrl('ws', ['method' => 'pwg.images.setRelatedTags']);
 
         $tpl_params['related_categories'] = [];
-        foreach ($imageAlbumRepository->findBy(['image' => $image_id]) as $image_album) {
+        foreach ($imageAlbumRepository->getRelatedAlbum($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image_album) {
             $tpl_params['related_categories'][] = $albumMapper->getBreadcrumb($image_album->getAlbum())[0];
         }
 
@@ -649,8 +650,8 @@ class PictureController extends AbstractController
         $result['score'] = null;
 
         if ($request->isMethod('POST')) {
-            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())) {
-                throw new AccessDeniedException('Cannot rate that image');
+            if (!$imageMapper->getRepository()->isAuthorizedToUser($request->request->getInt('image_id'), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel())) {
+                throw new AccessDeniedHttpException('Cannot rate that image');
             }
 
             if (!$appUserService->isGuest() || $conf['rate_anonymous']) {
@@ -663,7 +664,7 @@ class PictureController extends AbstractController
             }
 
             if (is_null($result['score'])) {
-                throw new AccessDeniedException('Forbidden or rate not in ' . implode(',', $conf['rate_items']));
+                throw new AccessDeniedHttpException('Forbidden or rate not in ' . implode(',', $conf['rate_items']));
             }
         }
 

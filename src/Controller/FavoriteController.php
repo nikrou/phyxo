@@ -22,6 +22,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -54,7 +55,7 @@ class FavoriteController extends AbstractController
         $tpl_params['TITLE'] = $translator->trans('Your favorites');
 
         $tpl_params['items'] = [];
-        foreach ($favoriteRepository->findUserFavorites($appUserService->getUser()->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $favorite) {
+        foreach ($favoriteRepository->findUserFavorites($appUserService->getUser()->getId(), $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $favorite) {
             $tpl_params['items'][] = $favorite->getImage()->getId();
         }
 
@@ -100,6 +101,10 @@ class FavoriteController extends AbstractController
         Request $request,
         TranslatorInterface $translator,
     ): Response {
+        if (!$imageRepository->isAuthorizedToUser($image_id, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel())) {
+            throw new AccessDeniedHttpException('Access denied to that image');
+        }
+
         $image = $imageRepository->find($image_id);
         $favorite = new Favorite();
         $favorite->setImage($image);

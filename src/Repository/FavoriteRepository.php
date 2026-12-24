@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\Favorite;
+use App\Enum\UserPrivacyLevelType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -36,17 +37,19 @@ class FavoriteRepository extends ServiceEntityRepository
      *
      * @return Favorite[]
      */
-    public function findUserFavorites(int $user_id, array $forbidden_albums = [])
+    public function findUserFavorites(int $user_id, array $forbidden_albums, UserPrivacyLevelType $level)
     {
         $qb = $this->createQueryBuilder('f');
+        $qb->leftJoin('f.image', 'i');
         $qb->where('f.user = :user_id');
         $qb->setParameter('user_id', $user_id);
 
         if ($forbidden_albums !== []) {
-            $qb->leftJoin('f.image', 'i');
             $qb->leftJoin('i.imageAlbums', 'ia');
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        ImageRepository::addLevelCondition($qb, $level);
 
         return $qb->getQuery()->getResult();
     }

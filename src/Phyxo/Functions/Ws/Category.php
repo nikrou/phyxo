@@ -58,7 +58,7 @@ class Category
 
         // -------------------------------------------------------- get the images
         if ($album_ids !== []) {
-            foreach ($service->getImageMapper()->getRepository()->getImagesFromAlbums($album_ids, $params['per_page'], $params['per_page'] * $params['page']) as $image) {
+            foreach ($service->getImageMapper()->getRepository()->getImagesFromAlbums($album_ids, $service->getUserMapper()->getUser()->getUserInfos()->getLevel(), $params['per_page'], $params['per_page'] * $params['page']) as $image) {
                 $images[] = $image->toArray();
             }
         }

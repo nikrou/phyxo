@@ -93,7 +93,7 @@ class CommentController extends AbstractController
             $filterParams->setPage(0);
         }
 
-        $forbiddenCategories = $appUserService->getUser()->getUserInfos()->getForbiddenAlbums();
+        $userInfos = $appUserService->getUser()->getUserInfos();
 
         if ($filterParams->getAlbum()) {
             $filterParams->setAlbums($albumMapper->getRepository()->getSubcatIds([$filterParams->getAlbum()->getId()]));
@@ -108,10 +108,12 @@ class CommentController extends AbstractController
 
         $redirectRoute = $this->generateUrl($comment_route, array_merge(['start' => $start], $filterParams->toQueryParams()));
 
-        $numberOfComments = $commentRepository->getLastComments(array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]), 0, 0, $count_only = true);
+        $numberOfComments = $commentRepository->getLastComments($userInfos->getForbiddenAlbums(), $userInfos->getLevel(), $filterParams->toArray(), 0, 0, $count_only = true);
         assert(!is_array($numberOfComments));
         $comments = $commentRepository->getLastComments(
-            array_merge($filterParams->toArray(), ['forbidden_categories' => $forbiddenCategories]),
+            $userInfos->getForbiddenAlbums(),
+            $userInfos->getLevel(),
+            $filterParams->toArray(),
             $filterParams->getPage(),
             $filterParams->getItemsNumber(),
             $count_only = false

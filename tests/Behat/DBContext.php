@@ -22,6 +22,7 @@ use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\ConfEnum;
+use App\Enum\TagPermissionEnum;
 use App\Enum\UserStatusType;
 use App\Repository\CommentRepository;
 use App\Repository\GroupRepository;
@@ -418,8 +419,7 @@ class DBContext implements Context
         $image = $this->imageMapper->getRepository()->find($image_id);
         $user = is_null($user_id) ? $this->userMapper->getDefaultUser() : $this->userRepository->find($user_id);
 
-        // if publish_tags_immediately (or delete_tags_immediately) is not set we consider its value is true
-        if (isset($conf['publish_tags_immediately']) && $conf['publish_tags_immediately'] === false) {
+        if (TagPermissionEnum::DELETE_IMMEDIATELY->isEnabled($conf)) {
             $this->tagMapper->toBeValidatedTags($image, $tag_ids, $user, ImageTag::STATUS_TO_DELETE, $validated);
         } else {
             $this->tagMapper->dissociateTags($tag_ids, $image_id);

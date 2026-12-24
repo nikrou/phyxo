@@ -643,16 +643,19 @@ class AlbumRepository extends ServiceEntityRepository
     /**
      * @param int[] $forbidden_albums
      */
-    public function hasAccessToImage(int $image_id, array $forbidden_albums = []): bool
+    public function hasAccessToImage(int $image_id, array $forbidden_albums, UserPrivacyLevelType $level): bool
     {
         $qb = $this->createQueryBuilder('a');
         $qb->select('COUNT(1)');
         $qb->leftJoin('a.imageAlbums', 'ia');
+        $qb->leftJoin('ia.image', 'i');
         $qb->where('ia.image = :image_id');
         $qb->setParameter('image_id', $image_id);
 
         $this->getQueryBuilderForFindAllowedAlbums($forbidden_albums, $qb);
+        ImageRepository::addLevelCondition($qb, $level);
 
-        return (int) $qb->getQuery()->getSingleScalarResult() === 1;
+        // the image may belong to several allowed albums
+        return (int) $qb->getQuery()->getSingleScalarResult() > 0;
     }
 }

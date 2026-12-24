@@ -179,7 +179,7 @@ class TagController extends AbstractController
         $tpl_params['TITLE'] = $this->getTagsContentTitle($translator, $tpl_params['tags']);
 
         $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->getImageIdsForTags($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $requested_tag_ids) as $image) {
+        foreach ($imageMapper->getRepository()->getImageIdsForTags($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel(), $requested_tag_ids) as $image) {
             $tpl_params['items'][] = $image->getId();
         }
 

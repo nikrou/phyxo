@@ -12,7 +12,9 @@
 namespace App\Repository;
 
 use App\Entity\ImageTag;
+use App\Enum\UserPrivacyLevelType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -71,20 +73,22 @@ class ImageTagRepository extends ServiceEntityRepository
      *
      * @return array<array{ImageTag, counter: int}>
      */
-    public function getAvailableTags(int $user_id, array $forbidden_albums = [], bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false)
+    public function getAvailableTags(int $user_id, array $forbidden_albums, UserPrivacyLevelType $level, bool $show_pending_added_tags = false, bool $show_pending_deleted_tags = false)
     {
         $qb = $this->createQueryBuilder('it');
         $qb->addSelect('COUNT(it.image) AS counter');
+        $qb->leftJoin('it.image', 'i');
         $qb->leftJoin('it.tag', 't');
         $qb->addSelect('t');
 
         $this->addValidatedCondition($qb, $user_id, $show_pending_added_tags, $show_pending_deleted_tags);
 
         if ($forbidden_albums !== []) {
-            $qb->leftJoin('it.image', 'i');
             $qb->leftJoin('i.imageAlbums', 'ia');
             $qb->andWhere($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        ImageRepository::addLevelCondition($qb, $level);
 
         $qb->groupBy('it.validated, it.status, it.image, it.tag, t.id');
         $qb->orderBy('it.tag');
@@ -118,38 +122,60 @@ class ImageTagRepository extends ServiceEntityRepository
         $qb->getQuery()->getResult();
     }
 
-    public function deleteForImage(int $image_id): void
+    /**
+     * @param array<int, array<int>> $tagIdsByImageId
+     */
+    public function deleteRequestedAdditions(array $tagIdsByImageId): void
     {
         $qb = $this->createQueryBuilder('it');
         $qb->delete();
-        $qb->where('it.image = :image_id');
-        $qb->setParameter('image_id', $image_id);
+        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_ADD, $tagIdsByImageId);
 
         $qb->getQuery()->getResult();
     }
 
     /**
-     * @param array<int, int> $datas
+     * @param array<int, array<int>> $tagIdsByImageId
      */
-    public function deleteImageTags(array $datas): void
+    public function cancelRequestedDeletions(array $tagIdsByImageId): void
     {
         $qb = $this->createQueryBuilder('it');
-        $qb->delete();
-
-        $bind_param_index = 0;
-        foreach ($datas as $image_id => $tag_id) {
-            $bind_param_index++;
-            $qb->orWhere(
-                $qb->expr()->andX(
-                    $qb->expr()->eq('it.image', ':image_id' . $bind_param_index),
-                    $qb->expr()->eq('it.tag', ':tag_id' . $bind_param_index)
-                )
-            );
-            $qb->setParameter('image_id' . $bind_param_index, $image_id);
-            $qb->setParameter('tag_id' . $bind_param_index, $tag_id);
-        }
+        $qb->update();
+        $qb->set('it.validated', ':now_validated');
+        $qb->setParameter('now_validated', true);
+        $qb->set('it.status', ':now_status');
+        $qb->setParameter('now_status', ImageTag::STATUS_TO_ADD);
+        $this->wherePendingRequest($qb, ImageTag::STATUS_TO_DELETE, $tagIdsByImageId);
 
         $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @param array<int, array<int>> $tagIdsByImageId
+     */
+    private function wherePendingRequest(QueryBuilder $qb, int $status, array $tagIdsByImageId): void
+    {
+        $qb->where('it.validated = :validated');
+        $qb->setParameter('validated', false);
+        $qb->andWhere('it.status = :status');
+        $qb->setParameter('status', $status);
+
+        $images = $qb->expr()->orX();
+
+        $bind_param_index = 0;
+        foreach ($tagIdsByImageId as $image_id => $tag_ids) {
+            $bind_param_index++;
+            $images->add(
+                $qb->expr()->andX(
+                    $qb->expr()->eq('it.image', ':image_id' . $bind_param_index),
+                    $qb->expr()->in('it.tag', ':tag_ids' . $bind_param_index)
+                )
+            );
+            $qb->setParameter('image_id' . $bind_param_index, (int) $image_id);
+            $qb->setParameter('tag_ids' . $bind_param_index, array_map(intval(...), $tag_ids));
+        }
+
+        $qb->andWhere($images);
     }
 
     /**
@@ -181,6 +207,16 @@ class ImageTagRepository extends ServiceEntityRepository
     }
 
     /**
+     * A tag whose deletion is only proposed is still accepted.
+     */
+    public static function addAcceptedCondition(QueryBuilder $qb): void
+    {
+        $qb->andWhere($qb->expr()->orX('it.validated = :accepted', 'it.status = :to_delete'));
+        $qb->setParameter('accepted', true);
+        $qb->setParameter('to_delete', ImageTag::STATUS_TO_DELETE);
+    }
+
+    /**
      * @param int[] $tag_ids
      * @param int[] $image_ids
      *
@@ -191,6 +227,7 @@ class ImageTagRepository extends ServiceEntityRepository
         $qb = $this->createQueryBuilder('it');
         $qb->where($qb->expr()->in('it.tag', $tag_ids));
         $qb->andWhere($qb->expr()->in('it.image', $image_ids));
+        self::addAcceptedCondition($qb);
         $qb->orderBy('it.image');
 
         return $qb->getQuery()->getResult();

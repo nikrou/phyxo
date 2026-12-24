@@ -64,6 +64,7 @@ class SearchMapper
 
             foreach ($this->imageMapper->getRepository()->getImageIdsForTags(
                 $user->getUserInfos()->getForbiddenAlbums(),
+                $user->getUserInfos()->getLevel(),
                 $tag_words,
                 $tag_mode
             ) as $image) {
@@ -83,7 +84,7 @@ class SearchMapper
             );
         }
 
-        foreach ($this->imageMapper->getRepository()->searchImages($rules, $user->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($this->imageMapper->getRepository()->searchImages($rules, $user->getUserInfos()->getForbiddenAlbums(), $user->getUserInfos()->getLevel()) as $image) {
             $items[] = $image->getId();
         }
 
@@ -108,7 +109,7 @@ class SearchMapper
     {
         $items = [];
 
-        foreach ($this->imageMapper->getRepository()->qSearchImages($q, $user->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($this->imageMapper->getRepository()->qSearchImages($q, $user->getUserInfos()->getForbiddenAlbums(), $user->getUserInfos()->getLevel()) as $image) {
             $items[] = $image->getId();
         }
 

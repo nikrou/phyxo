@@ -11,7 +11,6 @@
 
 namespace Phyxo\Functions\Ws;
 
-use App\Entity\Album;
 use App\Entity\Group;
 use App\Entity\User;
 use Phyxo\Ws\Error;
@@ -111,41 +110,12 @@ class Permission
     public static function add($params, Server $service)
     {
         if (!empty($params['group_id']) || !empty($params['user_id'])) {
-            $album_ids = $service->getAlbumMapper()->getUppercatIds($params['cat_id']);
-            if ($params['recursive']) {
-                $album_ids = array_merge($album_ids, $service->getAlbumMapper()->getRepository()->getSubcatIds($params['cat_id']));
+            [$users, $groups] = self::findUsersAndGroups($params, $service);
+            foreach ($service->getAlbumMapper()->getRepository()->findBy(['id' => $params['cat_id']]) as $album) {
+                $service->getAlbumMapper()->grantAccess($album, $users, $groups, $params['recursive']);
             }
 
-            $groups = [];
-            foreach ($service->getManagerRegistry()->getRepository(Group::class)->findAll() as $group) {
-                $groups[] = $group;
-            }
-
-            $users = [];
-            foreach ($service->getManagerRegistry()->getRepository(User::class)->findAll() as $user) {
-                $users[] = $user;
-            }
-
-            foreach ($service->getAlbumMapper()->findByIdsAndStatus($album_ids, Album::STATUS_PRIVATE) as $album) {
-                $need_update = false;
-                if ($groups !== []) {
-                    $need_update = true;
-                    foreach ($groups as $group) {
-                        $album->addGroupAccess($group);
-                    }
-                }
-
-                if ($users !== []) {
-                    $need_update = true;
-                    foreach ($users as $user) {
-                        $album->addUserAcccess($user);
-                    }
-                }
-
-                if ($need_update) {
-                    $service->getAlbumMapper()->getRepository()->addOrUpdateAlbum($album);
-                }
-            }
+            $service->getUserMapper()->invalidateUserCache();
         }
 
         return $service->invoke('pwg.permissions.getList', ['cat_id' => $params['cat_id']]);
@@ -163,37 +133,29 @@ class Permission
      */
     public static function remove($params, Server $service)
     {
-        $album = $service->getAlbumMapper()->getRepository()->find($params['cat_id']);
-
-        if (!empty($params['group_id'])) {
-            if (is_array($params['group_id'])) {
-                foreach ($service->getManagerRegistry()->getRepository(Group::class)->findBy(['id' => $params['group_id']]) as $group) {
-                    $album->removeGroupAccess($group);
-                }
-            } else {
-                $group = $service->getManagerRegistry()->getRepository(Group::class)->find($params['group_id']);
-                $album->removeGroupAccess($group);
-            }
-        } else {
-            $album->removeAllGroupAccess();
+        [$users, $groups] = self::findUsersAndGroups($params, $service);
+        foreach ($service->getAlbumMapper()->getRepository()->findBy(['id' => $params['cat_id']]) as $album) {
+            $service->getAlbumMapper()->revokeAccess($album, $users, $groups);
         }
 
-        if (!empty($params['user_id'])) {
-            if (is_array($params['user_id'])) {
-                foreach ($service->getUserMapper()->getRepository()->findBy(['id' => $params['user_id']]) as $user) {
-                    $album->removeUserAccess($user);
-                }
-            } else {
-                $user = $service->getUserMapper()->getRepository()->find($params['user_id']);
-                $album->removeUserAccess($user);
-            }
-        } else {
-            $album->removeAllGroupAccess();
-        }
-
-        $service->getAlbumMapper()->getRepository()->addOrUpdateAlbum($album);
         $service->getUserMapper()->invalidateUserCache();
 
         return $service->invoke('pwg.permissions.getList', ['cat_id' => $params['cat_id']]);
+    }
+
+    /**
+     * @param mixed[] $params
+     *
+     * @return array{list<User>, list<Group>}
+     */
+    private static function findUsersAndGroups(array $params, Server $service): array
+    {
+        $userIds = $params['user_id'] ?? [];
+        $groupIds = $params['group_id'] ?? [];
+
+        return [
+            $userIds === [] ? [] : $service->getManagerRegistry()->getRepository(User::class)->findBy(['id' => $userIds]),
+            $groupIds === [] ? [] : $service->getManagerRegistry()->getRepository(Group::class)->findBy(['id' => $groupIds]),
+        ];
     }
 }

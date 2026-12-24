@@ -12,6 +12,7 @@
 namespace App\Repository;
 
 use App\Entity\Comment;
+use App\Enum\UserPrivacyLevelType;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -157,11 +158,12 @@ class CommentRepository extends ServiceEntityRepository
     }
 
     /**
+     * @param int[]                       $forbidden_albums
      * @param array<string, string|int[]> $filter_params
      *
      * @return Comment[]|int
      */
-    public function getLastComments(array $filter_params = [], int $offset = 0, int $limit = 0, bool $count_only = false): array|int
+    public function getLastComments(array $forbidden_albums, UserPrivacyLevelType $level, array $filter_params = [], int $offset = 0, int $limit = 0, bool $count_only = false): array|int
     {
         $qb = $this->createQueryBuilder('c');
 
@@ -178,12 +180,14 @@ class CommentRepository extends ServiceEntityRepository
             $qb->setMaxResults($limit);
         }
 
-        if (isset($filter_params['forbidden_categories']) && (is_countable($filter_params['forbidden_categories']) ? count($filter_params['forbidden_categories']) : 0) > 0) {
-            $qb->where($qb->expr()->notIn('ia.album', $filter_params['forbidden_categories']));
+        if ($forbidden_albums !== []) {
+            $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
 
+        ImageRepository::addLevelCondition($qb, $level);
+
         if (isset($filter_params['album_ids'])) {
-            $qb->where($qb->expr()->in('ia.album', $filter_params['album_ids']));
+            $qb->andWhere($qb->expr()->in('ia.album', $filter_params['album_ids']));
         }
 
         if (isset($filter_params['since'])) {
@@ -282,7 +286,7 @@ class CommentRepository extends ServiceEntityRepository
      *
      * @return Comment[]|int
      */
-    public function getNewComments(array $forbidden_albums = [], ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
+    public function getNewComments(array $forbidden_albums, UserPrivacyLevelType $level, ?DateTimeInterface $start = null, ?DateTimeInterface $end = null, bool $count_only = false): array|int
     {
         $qb = $this->createQueryBuilder('c');
 
@@ -292,6 +296,8 @@ class CommentRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        ImageRepository::addLevelCondition($qb, $level);
 
         if (!is_null($start)) {
             $qb->andWhere('c.validation_date > :start');
@@ -344,7 +350,7 @@ class CommentRepository extends ServiceEntityRepository
     /**
      * @param int[] $forbidden_albums
      */
-    public function countAvailableComments(array $forbidden_albums = [], bool $isAdmin = false): int
+    public function countAvailableComments(array $forbidden_albums, UserPrivacyLevelType $level, bool $isAdmin = false): int
     {
         $qb = $this->createQueryBuilder('c');
         $qb->select('COUNT(DISTINCT(c.id))');
@@ -354,6 +360,8 @@ class CommentRepository extends ServiceEntityRepository
         if ($forbidden_albums !== []) {
             $qb->where($qb->expr()->notIn('ia.album', $forbidden_albums));
         }
+
+        ImageRepository::addLevelCondition($qb, $level);
 
         if (!$isAdmin) {
             $qb->andWhere('c.validated = :validated');

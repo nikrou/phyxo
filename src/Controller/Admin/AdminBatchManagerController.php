@@ -698,7 +698,7 @@ class AdminBatchManagerController extends AbstractController
 
                 case 'favorites':
                     $user_favorites = [];
-                    foreach ($favoriteRepository->findUserFavorites($this->user->getId(), $this->user->getUserInfos()->getForbiddenAlbums()) as $favorite) {
+                    foreach ($favoriteRepository->findUserFavorites($this->user->getId(), $this->user->getUserInfos()->getForbiddenAlbums(), UserPrivacyLevelType::ADMINS) as $favorite) {
                         $user_favorites[] = $favorite->getImage()->getId();
                     }
 
@@ -811,6 +811,7 @@ class AdminBatchManagerController extends AbstractController
             $image_ids = [];
             foreach ($imageMapper->getRepository()->getImageIdsForTags(
                 $this->user->getUserInfos()->getForbiddenAlbums(),
+                UserPrivacyLevelType::ADMINS,
                 array_map(strval(...), $bulk_manager_filter['tags']),
                 $bulk_manager_filter['tag_mode'] ?? 'AND'
             ) as $image) {

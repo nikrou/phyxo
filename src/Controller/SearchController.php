@@ -34,11 +34,8 @@ class SearchController extends AbstractController
 {
     use ThumbnailsControllerTrait;
 
-    /**
-     * @param array<string, string> $publicTemplates
-     */
     #[Route('/qsearch', name: 'qsearch')]
-    public function qsearch(Request $request, SearchRepository $searchRepository, array $publicTemplates): Response
+    public function qsearch(Request $request, SearchRepository $searchRepository): Response
     {
         if (!$request->query->get('q')) {
             throw $this->createNotFoundException();
@@ -60,7 +57,7 @@ class SearchController extends AbstractController
             $search_id = $search->getId();
         }
 
-        return $this->render(sprintf('%s.html.twig', $publicTemplates['search_results']));
+        return $this->redirectToRoute('search_results', ['search_id' => $search_id]);
     }
 
     /**
@@ -91,7 +88,7 @@ class SearchController extends AbstractController
         // authors
         $authors = [];
         $author_counts = [];
-        foreach ($imageMapper->getRepository()->findGroupByAuthor($appUserService->getUser()->getUserInfos()->getForbiddenAlbums()) as $image) {
+        foreach ($imageMapper->getRepository()->findGroupByAuthor($appUserService->getUser()->getUserInfos()->getForbiddenAlbums(), $appUserService->getUser()->getUserInfos()->getLevel()) as $image) {
             if (!isset($author_counts[$image->getAuthor()])) {
                 $author_counts[$image->getAuthor()] = 0;
             }

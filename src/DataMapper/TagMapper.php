@@ -16,6 +16,7 @@ use App\Entity\ImageTag;
 use App\Entity\Tag;
 use App\Entity\User;
 use App\Enum\ImageSizeType;
+use App\Enum\TagPermissionEnum;
 use App\Metadata;
 use App\Repository\ImageRepository;
 use App\Repository\ImageTagRepository;
@@ -120,7 +121,7 @@ class TagMapper
     public function getAvailableTags(User $user): array
     {
         $tags = [];
-        $available_tags = $this->imageTagRepository->getAvailableTags($user->getId(), $user->getUserInfos()->getForbiddenAlbums(), $this->conf['show_pending_added_tags'] ?? false);
+        $available_tags = $this->imageTagRepository->getAvailableTags($user->getId(), $user->getUserInfos()->getForbiddenAlbums(), $user->getUserInfos()->getLevel(), TagPermissionEnum::SHOW_PENDING_ADDED->isEnabled($this->conf));
         foreach ($available_tags as $row) {
             $tag = $row[0]->getTag();
             if (isset($tags[$tag->getId()])) {
@@ -147,8 +148,8 @@ class TagMapper
             $user->getId(),
             $image_id,
             $max_tags,
-            $this->conf['show_pending_added_tags'] ?? false,
-            $this->conf['show_pending_deleted_tags'] ?? false
+            TagPermissionEnum::SHOW_PENDING_ADDED->isEnabled($this->conf),
+            TagPermissionEnum::SHOW_PENDING_DELETED->isEnabled($this->conf)
         );
         foreach ($related_tags as $tag) {
             $image_tag = $tag->getImageTags()->filter(fn (ImageTag $it): bool => $it->getTag()->getId() === $tag->getId())->first();
@@ -428,7 +429,7 @@ class TagMapper
     }
 
     /**
-     * @param array<int, int> $elements is an array of tags indexed by image_id
+     * @param array<int, array<int>> $elements is an array of tags indexed by image_id
      */
     public function rejectTags(array $elements): void
     {
@@ -436,7 +437,9 @@ class TagMapper
             return;
         }
 
-        $this->imageTagRepository->deleteImageTags($elements);
+        $this->imageTagRepository->deleteRequestedAdditions($elements);
+        $this->imageTagRepository->cancelRequestedDeletions($elements);
+        $this->invalidateUserCacheNbTags();
     }
 
     /**
@@ -448,9 +451,10 @@ class TagMapper
             return;
         }
 
-        $image_id = array_keys($elements)[0];
-        foreach ($elements[$image_id] as $tag_id) {
-            $this->imageTagRepository->validatedImageTag($image_id, $tag_id);
+        foreach ($elements as $image_id => $tag_ids) {
+            foreach ($tag_ids as $tag_id) {
+                $this->imageTagRepository->validatedImageTag((int) $image_id, (int) $tag_id);
+            }
         }
 
         $this->imageTagRepository->deleteMarkDeletedAndValidated();
@@ -477,10 +481,16 @@ class TagMapper
     public function toBeValidatedTags(Image $image, array $tags_ids, User $user, int $status, bool $validated = false): void
     {
         $existing_ids = [];
+        $withdrawn_ids = [];
         if (!$image->getImageTags()->isEmpty()) {
             foreach ($image->getImageTags() as $image_tag) {
                 if (in_array($image_tag->getTag()->getId(), $tags_ids)) {
                     $existing_ids[] = $image_tag->getTag()->getId();
+                    if ($status === ImageTag::STATUS_TO_DELETE && $image_tag->getStatus() === ImageTag::STATUS_TO_ADD && !$image_tag->isValidated()) {
+                        $withdrawn_ids[] = $image_tag->getTag()->getId();
+                        continue;
+                    }
+
                     $image_tag->setCreatedBy($user);
                     $image_tag->setStatus($status);
                     $image_tag->setValidated($validated);
@@ -500,6 +510,7 @@ class TagMapper
         }
 
         $this->imageRepository->addOrUpdateImage($image);
+        $this->dissociateTags($withdrawn_ids, (int) $image->getId());
 
         $this->invalidateUserCacheNbTags();
     }

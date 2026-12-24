@@ -11,6 +11,7 @@
 
 namespace Phyxo\Functions\Ws;
 
+use App\Entity\ImageTag;
 use App\Entity\Tag as EntityTag;
 use DateTime;
 use Phyxo\Functions\Utils;
@@ -84,20 +85,26 @@ class Tag
     {
         // first build all the tag_ids we are interested in
         $tags_by_id = [];
-        foreach ($service->getTagMapper()->getRepository()->findByIdsOrNamesOrUrlNames($params['tag_id'], $params['tag_url_name'], $params['tag_name']) as $tag) {
-            $tags_by_id[$tag->getId()] = $tag;
+        // without criteria the repository returns every tag
+        if ($params['tag_id'] !== [] || $params['tag_name'] !== [] || $params['tag_url_name'] !== []) {
+            foreach ($service->getTagMapper()->getRepository()->findByIdsOrNamesOrUrlNames($params['tag_id'], $params['tag_name'], $params['tag_url_name']) as $tag) {
+                $tags_by_id[$tag->getId()] = $tag;
+            }
         }
         $tag_ids = array_keys($tags_by_id);
 
         $image_ids = [];
         foreach ($service->getImageMapper()->getRepository()->getImageIdsForTags(
             $service->getUserMapper()->getUser()->getUserInfos()->getForbiddenAlbums(),
+            $service->getUserMapper()->getUser()->getUserInfos()->getLevel(),
             $tag_ids,
             $params['tag_mode_and'] ? 'AND' : 'OR'
         ) as $image) {
             $image_ids[] = $image->getId();
         }
 
+        // the query has no order, pages need a stable one
+        sort($image_ids);
         $count_set = count($image_ids);
         $image_ids = array_slice($image_ids, $params['per_page'] * $params['page'], $params['per_page']);
 
@@ -105,8 +112,8 @@ class Tag
         // build list of image ids with associated tags per image
         if ($image_ids !== [] && !$params['tag_mode_and']) {
             $image_tag_map = [];
-            foreach ($service->getTagMapper()->getRepository()->findImageTags($tag_ids, $image_ids) as $tag) {
-                $image_tag_map[$tag->getImage()->getId()][] = $tag->getId();
+            foreach ($service->getManagerRegistry()->getRepository(ImageTag::class)->findImageTags($tag_ids, $image_ids) as $image_tag) {
+                $image_tag_map[$image_tag->getImage()->getId()][] = $image_tag->getTag()->getId();
             }
         }
 
@@ -122,8 +129,8 @@ class Tag
                 $image_tag_ids = ($params['tag_mode_and']) ? $tag_ids : $image_tag_map[$image->getId()];
                 $image_tags = [];
                 foreach ($image_tag_ids as $tag_id) {
-                    $url = $service->getRouter()->generate('images_by_tags', ['tag_ids' => Utils::tagToUrl($tags_by_id[$tag_id])]);
-                    $page_url = $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'type' => 'tags', 'element_id' => Utils::tagToUrl($tags_by_id[$tag_id])]);
+                    $url = $service->getRouter()->generate('images_by_tags', ['tag_ids' => $tags_by_id[$tag_id]->toUrl()]);
+                    $page_url = $service->getRouter()->generate('picture', ['image_id' => $image->getId(), 'section' => 'tags', 'element_id' => $tags_by_id[$tag_id]->toUrl()]);
                     $image_tags[] = [
                         'id' => (int) $tag_id,
                         'url' => $url,
@@ -131,16 +138,9 @@ class Tag
                     ];
                 }
 
-                $image['tags'] = $image_tags;
-                $images[$image['id']] = $image_infos;
+                $image_infos['tags'] = $image_tags;
+                $images[] = $image_infos;
             }
-            // postgresql does not understand order by field(field_name, id1, id2, id3,...)
-            $tmp = [];
-            foreach ($image_ids as $image_id) {
-                $tmp[] = $images[$image_id];
-            }
-            $images = $tmp;
-            unset($tmp);
 
             usort($images, Utils::rankCompare(...));
             unset($rank_of);
