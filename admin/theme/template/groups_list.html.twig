@@ -10,6 +10,7 @@
     <p><a class="btn btn-submit" data-bs-toggle="collapse" href="#add-group"><i class="fa fa-plus-circle"></i> {{'Add group'|trans}}</a></p>
 
     <form method="post" action="{{path('admin_groups')}}">
+	<input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	<div class="fieldset collapse" id="add-group">
 	    <h3>{{'Add group'|trans}}</h3>
 
@@ -26,6 +27,7 @@
     </form>
 
     <form method="post" name="groups-action" action="{{path('admin_groups')}}">
+	<input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	<table class="table table-hover table-striped">
 	    <thead>
 		<tr>

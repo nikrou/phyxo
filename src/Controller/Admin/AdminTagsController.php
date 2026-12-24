@@ -28,6 +28,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminTagsController extends AbstractController
 {
+    private const string CSRF_TOKEN_ID = 'admin_tags';
+
     private const string PENDING_CSRF_TOKEN_ID = 'admin_tags_pending';
 
     private TranslatorInterface $translator;
@@ -52,20 +54,6 @@ class AdminTagsController extends AbstractController
     ): Response {
         $tpl_params = [];
         $this->translator = $translator;
-
-        $orphan_tag_names = [];
-        foreach ($tagMapper->getRepository()->getOrphanTags() as $tag) {
-            $orphan_tag_names[] = $tag->getName();
-        }
-
-        if ($orphan_tag_names !== []) {
-            $tpl_params['warnings'][] = sprintf(
-                $translator->trans('You have %d orphan tags: %s.', [], 'admin') . ' <a href="%s">' . $translator->trans('Delete orphan tags', [], 'admin') . '</a>',
-                count($orphan_tag_names),
-                implode(', ', $orphan_tag_names),
-                $this->generateUrl('admin_tags_delete_orphans')
-            );
-        }
 
         // +-----------------------------------------------------------------------+
         // |                             form creation                             |
@@ -95,7 +83,7 @@ class AdminTagsController extends AbstractController
 
         $tpl_params['all_tags'] = $all_tags;
 
-        $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
+        $tpl_params['csrf_token'] = $csrfTokenManager->getToken(self::CSRF_TOKEN_ID);
 
         $tpl_params['F_ACTION_ADD'] = $this->generateUrl('admin_tags_add');
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_tags_actions');
@@ -107,9 +95,15 @@ class AdminTagsController extends AbstractController
         return $this->render('tags_all.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/tags/actions', name: 'admin_tags_actions')]
+    #[Route('/admin/tags/actions', name: 'admin_tags_actions', methods: ['POST'])]
     public function actions(Request $request, TagMapper $tagMapper, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_tags');
+        }
+
         if ($request->request->get('action') === 'edit') {
             $existing_names = [];
             foreach ($tagMapper->getRepository()->findAll() as $tag) {
@@ -226,9 +220,15 @@ class AdminTagsController extends AbstractController
         return $this->redirectToRoute('admin_tags');
     }
 
-    #[Route('/admin/tags/add', name: 'admin_tags_add')]
+    #[Route('/admin/tags/add', name: 'admin_tags_add', methods: ['POST'])]
     public function add(Request $request, TagMapper $tagMapper, TranslatorInterface $translator): Response
     {
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_tags');
+        }
+
         if ($request->request->get('add_tag')) {
             if (!is_null($tagMapper->getRepository()->findOneBy(['name' => $request->request->get('add_tag')]))) {
                 $this->addFlash('error', 'Tag already exists');
@@ -242,15 +242,6 @@ class AdminTagsController extends AbstractController
                 $this->addFlash('success', $translator->trans('Tag "{tag}" was added', ['tag' => $tag->getName()], 'admin'));
             }
         }
-
-        return $this->redirectToRoute('admin_tags');
-    }
-
-    #[Route('/admin/tags/delete_orphans', name: 'admin_tags_delete_orphans')]
-    public function deleteOrphans(TagMapper $tagMapper, TranslatorInterface $translator): Response
-    {
-        $tagMapper->deleteOrphanTags();
-        $this->addFlash('success', $translator->trans('Orphan tags deleted', [], 'admin'));
 
         return $this->redirectToRoute('admin_tags');
     }
