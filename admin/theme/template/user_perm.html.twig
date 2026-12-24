@@ -20,6 +20,7 @@
 	<h3>{{'Other private albums'|trans}}</h3>
 
 	<form method="post" action="{{F_ACTION}}">
+	    <input type="hidden" name="_csrf_token" value="{{csrf_token}}">
 	    {{ include('include/_double_select.html.twig') }}
 	</form>
     </div>

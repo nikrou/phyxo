@@ -40,6 +40,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUsersController extends AbstractController
 {
+    private const string CSRF_TOKEN_ID = 'admin_users';
+
     private TranslatorInterface $translator;
 
     public function setTabsheet(string $section = 'list', int $user_id = 0): TabSheet
@@ -164,7 +166,7 @@ class AdminUsersController extends AbstractController
     }
 
     #[Route('/admin/users/{user_id}/perm', name: 'admin_user_perm', requirements: ['user_id' => '\d+'])]
-    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, UserMapper $userMapper, TranslatorInterface $translator, UserRepository $userRepository): Response
+    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, UserMapper $userMapper, TranslatorInterface $translator, UserRepository $userRepository, CsrfTokenManagerInterface $csrfTokenManager): Response
     {
         $tpl_params = [];
         $this->translator = $translator;
@@ -172,6 +174,12 @@ class AdminUsersController extends AbstractController
         $user = $userRepository->find($user_id);
 
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_csrf_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_user_perm', ['user_id' => $user_id]);
+            }
+
             if ($request->request->get('falsify') && $request->request->has('cat_true')) {
                 foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_true')]) as $album) {
                     $albumMapper->revokeAccess($album, [$user], []);
@@ -189,6 +197,7 @@ class AdminUsersController extends AbstractController
         $tpl_params['L_CAT_OPTIONS_TRUE'] = $translator->trans('Authorized', [], 'admin');
         $tpl_params['L_CAT_OPTIONS_FALSE'] = $translator->trans('Forbidden', [], 'admin');
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_user_perm', ['user_id' => $user_id]);
+        $tpl_params['csrf_token'] = $csrfTokenManager->getToken(self::CSRF_TOKEN_ID);
 
         // retrieve category ids authorized to the groups the user belongs to
         $group_authorized = [];
@@ -281,11 +290,30 @@ class AdminUsersController extends AbstractController
             return new Response('User not found ', Response::HTTP_NOT_FOUND);
         }
 
+        // only webmasters manage administrators and webmasters
+        $privileged = [UserStatusType::ADMIN, UserStatusType::WEBMASTER];
+        $isSelf = $user->getId() === $appUserService->getUser()?->getId();
+        $previousStatus = $user->getUserInfos()->getStatus();
+        if (!$isSelf && in_array($previousStatus, $privileged, true)) {
+            $this->denyAccessUnlessGranted('ROLE_WEBMASTER');
+        }
+
         /** @var Form $form */
         $form = $this->createForm(UserProfileType::class, $user, [UserProfileType::IN_ADMIN_OPTION => true]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $status = $user->getUserInfos()->getStatus();
+            if ($status !== $previousStatus) {
+                if ($isSelf) {
+                    throw $this->createAccessDeniedException('Users cannot change their own status.');
+                }
+
+                if (in_array($status, $privileged, true) || $previousStatus === UserStatusType::GUEST || $status === UserStatusType::GUEST) {
+                    $this->denyAccessUnlessGranted('ROLE_WEBMASTER');
+                }
+            }
+
             $user = $form->getData();
             $clickedButton = $form->getClickedButton();
             if ($clickedButton instanceof FormInterface && $clickedButton->getName() === 'resetToDefault') {

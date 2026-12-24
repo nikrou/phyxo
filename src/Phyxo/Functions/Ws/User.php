@@ -253,6 +253,24 @@ class User
     {
         $updates_infos = [];
         $update_status = null;
+        $user_id = $service->getUserMapper()->getUser()->getId();
+
+        if (!$service->getUserMapper()->isWebmaster()) {
+            $privileged_users = [];
+            foreach ($service->getManagerRegistry()->getRepository(UserInfos::class)->findBy(['status' => [UserStatusType::WEBMASTER, UserStatusType::ADMIN]]) as $userInfos) {
+                $privileged_users[] = $userInfos->getUser()->getId();
+            }
+
+            $params['user_id'] = array_values(array_diff($params['user_id'], array_diff($privileged_users, [$user_id])));
+            if ($params['user_id'] === []) {
+                return new Error(403, 'Only webmasters can change administrators and webmasters');
+            }
+
+            $restricted_statuses = [UserStatusType::WEBMASTER->value, UserStatusType::ADMIN->value, UserStatusType::GUEST->value];
+            if (in_array($params['status'] ?? null, $restricted_statuses, true) && array_diff($params['user_id'], [$user_id]) !== []) {
+                return new Error(403, 'Only webmasters can grant "webmaster/admin/guest" status');
+            }
+        }
 
         if ((is_countable($params['user_id']) ? count($params['user_id']) : 0) === 1) {
             $needUpdate = false;
@@ -298,23 +316,12 @@ class User
         }
 
         if (!empty($params['status'])) {
-            if (in_array($params['status'], [UserStatusType::WEBMASTER, UserStatusType::ADMIN]) && !$service->getUserMapper()->isWebmaster()) {
-                return new Error(403, 'Only webmasters can grant "webmaster/admin" status');
-            }
-
             if (UserStatusType::tryFrom($params['status']) === null) {
                 return new Error(Server::WS_ERR_INVALID_PARAM, 'Invalid status');
             }
 
             $protected_users = [$service->getUserMapper()->getUser()->getId()];
             $protected_users[] = $service->getUserMapper()->getDefaultUser()->getId();
-
-            // an admin can't change status of other admin/webmaster
-            if ($service->getUserMapper()->isAdmin() && !$service->getUserMapper()->isWebmaster()) {
-                foreach ($service->getManagerRegistry()->getRepository(UserInfos::class)->findOneBy(['status' => [UserStatusType::WEBMASTER, UserStatusType::ADMIN]]) as $userInfos) {
-                    $protected_users[] = $userInfos->getUser()->getId();
-                }
-            }
 
             // status update query is separated from the rest as not applying to the same
             // set of users (current, guest and webmaster can't be changed)
