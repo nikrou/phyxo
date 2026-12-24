@@ -22,6 +22,7 @@
 
 <div id="create-album" class="collapse">
   <form id="formCreateAlbum" action="{{F_ACTION_CREATE}}" method="post">
+    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::CSRF_TOKEN_ID')) }}">
     <div class="fieldset">
       <h3>{{'Create a new album'|trans}}</h3>
       <p>
@@ -39,6 +40,7 @@
 
 {% if categories %}
   <form id="apply-automatic-sort-order" action="{{F_ACTION_UPDATE}}" method="post" class="collapse">
+    <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumsController::CSRF_TOKEN_ID')) }}">
     <div class="fieldset">
       <h3>{{'Automatic sort order'|trans}}</h3>
 
@@ -67,6 +69,7 @@
 {% endif %}
 
 <form id="categoryOrdering" action="{{F_ACTION_UPDATE}}" method="post">
+  <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumsController::CSRF_TOKEN_ID')) }}">
   <p id="manualOrder" class="collapse">
     <input class="btn btn-submit3" name="submitManualOrder" type="submit" value="{{'Save manual order'|trans}}">
     ...

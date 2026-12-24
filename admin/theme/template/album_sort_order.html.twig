@@ -14,6 +14,7 @@
 
 {% block content %}
     <form action="{{ path('admin_album_sort_order', { album_id: ALBUM_ID}) }}" method="post">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::CSRF_TOKEN_ID')) }}">
 	{% if thumbnails is defined %}
 	    <p><input class="btn btn-submit" type="submit" value="{{'Submit'|trans}}" name="submit"></p>
 	    <div class="fieldset">

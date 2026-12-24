@@ -19,6 +19,9 @@
 - Fix saving the configuration of photo sizes
 - Fix resizing of original photos always enabled when the photo sizes are saved
 - Fix the default comments order, never saved nor used
+- Require a form and a token to create, change, move and sort albums
+- Fix the options pages of albums (lock, comments, representative) changing the public or private status instead
+- Fix the automatic order of albums and the photo order chosen for an album
 
 # Phyxo 5.0.3 - 2026-12-24
 

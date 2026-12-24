@@ -26,6 +26,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminAlbumsController extends AbstractController
 {
+    public const string CSRF_TOKEN_ID = 'admin_albums';
+
     private TranslatorInterface $translator;
 
     protected function setTabsheet(string $section = 'list'): TabSheet
@@ -137,6 +139,12 @@ class AdminAlbumsController extends AbstractController
     public function update(Request $request, AlbumRepository $albumRepository, AlbumMapper $albumMapper, TranslatorInterface $translator, ?int $parent_id = null): Response
     {
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_albums', ['parent_id' => $parent_id]);
+            }
+
             if ($request->request->get('submitManualOrder')) { // save manual category ordering
                 $categoriesOrder = $request->request->all('catOrd');
                 asort($categoriesOrder, SORT_NUMERIC);
@@ -150,7 +158,7 @@ class AdminAlbumsController extends AbstractController
 
                 $this->addFlash('success', $translator->trans('Album manual order was saved', [], 'admin'));
             } elseif ($request->request->get('submitAutoOrder')) {
-                $category_ids = $albumMapper->getUppercatIds([$parent_id]);
+                $category_ids = array_map(fn (Album $album): int => (int) $album->getId(), $albumRepository->findBy(['parent' => $parent_id]));
 
                 if ($request->request->get('recursive')) {
                     $category_ids = $albumRepository->getSubcatIds($category_ids);
@@ -174,7 +182,7 @@ class AdminAlbumsController extends AbstractController
 
                     $categories[] = [
                         'id' => $album->getId(),
-                        'id_uppercat' => $album->getParent()->getId(),
+                        'id_uppercat' => $album->getParent()?->getId(),
                     ];
                 }
 
@@ -194,6 +202,12 @@ class AdminAlbumsController extends AbstractController
         $tpl_params = [];
         $this->translator = $translator;
         if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+                $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+                return $this->redirectToRoute('admin_albums_move', ['parent_id' => $parent_id]);
+            }
+
             if ($request->request->has('selection')) {
                 $albumMapper->moveAlbums($request->request->all('selection'), $request->request->getInt('parent') === 0 ? null : $request->request->getInt('parent'));
                 $userMapper->invalidateUserCache();

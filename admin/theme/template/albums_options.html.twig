@@ -9,7 +9,8 @@
 {% block content %}
     <h2>{{'Albums properties'|trans}}</h2>
 
-    <form method="post" action="{{ path('admin_albums_options') }}" id="cat_options">
+    <form method="post" action="{{U_PAGE}}" id="cat_options">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumsOptionsController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{L_SECTION}}</h3>
 	    {{ include('include/_double_select.html.twig') }}

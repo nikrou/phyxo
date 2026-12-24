@@ -28,6 +28,7 @@
 
 {% block content %}
     <form class="vertical-form" action="{{F_ACTION}}" method="POST" id="catModify">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::CSRF_TOKEN_ID')) }}">
 	<div class="fieldset">
 	    <h3>{{'Informations'|trans}}</h3>
 

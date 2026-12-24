@@ -17,6 +17,7 @@
 
 {% block content %}
     <form action="{{ path('admin_album_notification', { album_id: ALBUM_ID }) }}" method="post" id="categoryNotify">
+	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminAlbumController::CSRF_TOKEN_ID')) }}">
 
 	<div class="fieldset">
 	    <h3>{{'Send an information email to group members'|trans}}</h3>
