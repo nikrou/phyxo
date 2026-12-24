@@ -15,21 +15,27 @@ use App\DataMapper\UserMapper;
 use App\Events\ActivationKeyEvent;
 use Phyxo\Conf;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class ResetPasswordLinkSubscriber implements EventSubscriberInterface
 {
+    private const string UNCONFIGURED_URI = 'http://localhost';
+
     public function __construct(
         private readonly MailerInterface $mailer,
         private readonly UserMapper $userMapper,
         private Conf $conf,
         private readonly RouterInterface $router,
         private readonly TranslatorInterface $translator,
+        #[Autowire(env: 'DEFAULT_URI')]
+        private readonly string $defaultUri,
     ) {
     }
 
@@ -50,9 +56,9 @@ class ResetPasswordLinkSubscriber implements EventSubscriberInterface
         $params = [
             'GALLERY_TITLE' => $this->conf['gallery_title'],
             'user' => $event->getUser(),
-            'url' => $this->router->generate('reset_password', ['activation_key' => $event->getActivationKey()], UrlGeneratorInterface::ABSOLUTE_URL),
+            'url' => $this->generateGalleryUrl('reset_password', ['activation_key' => $event->getActivationKey()]),
             'CONTACT_MAIL' => $webmaster->getMailAddress(),
-            'GALLERY_URL' => $this->router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            'GALLERY_URL' => $this->generateGalleryUrl('homepage'),
             'MAIL_TITLE' => $subject,
             'MAIL_THEME' => $this->conf['mail_theme'],
             'CONTENT_ENCODING' => 'utf-8',
@@ -69,5 +75,26 @@ class ResetPasswordLinkSubscriber implements EventSubscriberInterface
         $message->replyTo($webmaster_address);
 
         $this->mailer->send($message);
+    }
+
+    /**
+     * The host of the request is chosen by the visitor: a forged one would send the activation key to another site.
+     *
+     * @param array<string, string> $parameters
+     */
+    private function generateGalleryUrl(string $route, array $parameters = []): string
+    {
+        if ($this->defaultUri === self::UNCONFIGURED_URI) {
+            return $this->router->generate($route, $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+        }
+
+        $requestContext = $this->router->getContext();
+        $this->router->setContext(RequestContext::fromUri($this->defaultUri));
+
+        try {
+            return $this->router->generate($route, $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+        } finally {
+            $this->router->setContext($requestContext);
+        }
     }
 }

@@ -184,20 +184,17 @@ class SecurityController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $user = $form->getData();
 
-            if (is_null($user)) {
-                $this->addFlash('error', $translator->trans('Invalid username or email'));
-            } elseif (is_null($user->getMailAddress())) {
-                $this->addFlash('error', $translator->trans('User "%username%" has no email address, password reset is not possible', ['%username%' => $user->getUserIdentifier()]));
-            } else {
+            if ($user instanceof User && !is_null($user->getMailAddress())) {
                 $activation_key = $appUserService->generateActivationKey();
                 $user->getUserInfos()->setActivationKey($activation_key);
                 $user->getUserInfos()->setActivationKeyExpire(new DateTime()->add(new DateInterval('PT1H')));
                 $userRepository->updateUser($user);
 
                 $dispatcher->dispatch(new ActivationKeyEvent($activation_key, $user));
-
-                $this->addFlash('info', $translator->trans('Check your email for the confirmation link'));
             }
+
+            // the same answer in all cases: it must not tell whether the account exists
+            $this->addFlash('info', $translator->trans('If this account has an email address, a confirmation link has been sent to it'));
         }
 
         $tpl_params['form'] = $form->createView();
@@ -229,12 +226,14 @@ class SecurityController extends AbstractController
             if ($form->isSubmitted() && $form->isValid()) {
                 $data = $form->getData();
                 $user->setPassword($passwordHasher->hashPassword($user, $data->getNewPassword()));
+                $user->getUserInfos()->setActivationKey(null);
+                $user->getUserInfos()->setActivationKeyExpire(null);
                 $userRepository->updateUser($user);
 
                 $this->addFlash('info', $translator->trans('Your password has been updated'));
+            } else {
+                $tpl_params['form'] = $form->createView();
             }
-
-            $tpl_params['form'] = $form->createView();
         } catch (Exception) {
             $this->addFlash('error', 'Activation key does not exist');
         }

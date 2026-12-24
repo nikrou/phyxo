@@ -7,7 +7,7 @@ Feature: User sessions
     Given a user:
       | username | password | mail_address    | status    | activation_key   | activation_key_expire |
       | admin    | admin    | admin@phyxo.net | webmaster | admin-secret-key | 2021-12-30 19:10:00   |
-      | user1    | pass1    | user1@phyxo.net | normal    | user1-secret-key | 2021-12-30 19:10:00   |
+      | user1    | pass1    | user1@phyxo.net | normal    | user1-secret-key | +1 hour              |
       | user2    | pass1    |                 | normal    | user2-secret-key | 2021-12-30 19:10:00   |
 
   Scenario: Login
@@ -31,24 +31,28 @@ Feature: User sessions
     Then I should see "Forgot your password?"
     When I fill in "Username or email" with "dummy"
     And I press "Change my password"
-    Then I should see "Invalid username or email"
+    Then I should see "If this account has an email address, a confirmation link has been sent to it"
 
   Scenario: Forgot password - no email
     Given I am on "/password"
     Then I should see "Forgot your password?"
     When I fill in "Username or email" with "user2"
     And I press "Change my password"
-    Then I should see "User \"user2\" has no email address, password reset is not possible"
+    Then I should see "If this account has an email address, a confirmation link has been sent to it"
 
   Scenario: Forgot password
     Given I am on "/password"
     Then I should see "Forgot your password?"
     When I fill in "Username or email" with "user1"
     And I press "Change my password"
-    Then I should see "Check your email for the confirmation link"
+    Then I should see "If this account has an email address, a confirmation link has been sent to it"
 
   Scenario: Reset password - incorrect activation key
     Given I am on "/password/dummy-key"
+    Then I should see "Activation key does not exist"
+
+  Scenario: Reset password - expired activation key
+    Given I am on "/password/user2-secret-key"
     Then I should see "Activation key does not exist"
 
   Scenario: Reset password

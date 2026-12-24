@@ -418,6 +418,7 @@ class InstallController extends AbstractController
                 try {
                     $env_file_content = 'APP_ENV=prod' . "\n";
                     $env_file_content .= 'APP_SECRET=' . hash('sha256', openssl_random_pseudo_bytes(50)) . "\n";
+                    $env_file_content .= sprintf("DEFAULT_URI='%s'\n", $request->getSchemeAndHttpHost() . $request->getBasePath());
                     file_put_contents($this->localEnvFile . '.tmp', $env_file_content, FILE_APPEND);
                 } catch (Exception $e) {
                     $errors[] = $e->getMessage();

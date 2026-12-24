@@ -1,6 +1,7 @@
 # Phyxo 5.0.4 - 2026-MM-DD
 
 - Fix privacy level of photos, tag moderation and legacy API
+- Fix expiry, reuse and forged host of password reset links
 
 # Phyxo 5.0.3 - 2026-12-24
 

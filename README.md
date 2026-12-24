@@ -59,6 +59,13 @@ And create first user:
 ./bin/console phyxo:user:create
 ```
 
+Set the public address of the gallery in `.env.local`. The password reset emails use it for their links, instead of the
+host name sent by the browser. The web installer writes it, change it when the address of the gallery changes:
+
+```sh
+DEFAULT_URI=https://photos.example.com
+```
+
 ## Contributing
 
 If you'd like to contribute, please read the [CONTRIBUTING.md file](CONTRIBUTING.md). You can submit
