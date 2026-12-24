@@ -645,7 +645,7 @@ class AdminBatchManagerController extends AbstractController
             $tagMapper->sync_metadata($collection, $this->user);
             $this->addFlash('success', $this->translator->trans('Metadata synchronized from file', [], 'admin'));
         } elseif ($action === 'delete_derivatives' && $request->request->has('del_derivatives_type')) {
-            foreach ($imageMapper->getRepository()->findBy($collection) as $image) {
+            foreach ($imageMapper->getRepository()->findBy(['id' => $collection]) as $image) {
                 foreach ($request->request->all('del_derivatives_type') as $type) {
                     $this->derivativeService->deleteForElement($image->getPath(), $type);
                 }

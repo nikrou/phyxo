@@ -555,7 +555,7 @@
               <a href="javascript:selectDelDerivNone()">{{'None'|trans}}</a>
             </p>
 
-            {% for type, disp in generate_derivatives_types %}
+            {% for type, disp in del_derivatives_types %}
               <p class="custom-control custom-checkbox">
                 <input class="custom-control-input" type="checkbox" id="del_derivatives_type_{{type}}" name="del_derivatives_type[]" value="{{type}}">
                 <label class="custom-control-label" for="del_derivatives_type_{{type}}">{{disp}}</label>
