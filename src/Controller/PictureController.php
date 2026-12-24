@@ -375,10 +375,15 @@ class PictureController extends AbstractController
             $tpl_params['COMMENT_COUNT'] = $commentMapper->getRepository()->countForImage($image_id, $userMapper->isAdmin());
 
             if ($tpl_params['COMMENT_COUNT'] > 0) {
-                $commentsOrder = 'DESC';
                 $redirectRoute = $this->generateUrl('picture', ['image_id' => $image_id, 'section' => $section->value, 'element_id' => $element_id]);
 
-                foreach ($commentMapper->getRepository()->getCommentsOnImage($image_id, $commentsOrder, $conf['nb_comment_page'], 0, $userMapper->isAdmin()) as $comment) {
+                // the page has no pagination: it shows the latest comments, whatever their order
+                $comments = $commentMapper->getRepository()->getCommentsOnImage($image_id, 'DESC', $conf['nb_comment_page'], 0, $userMapper->isAdmin());
+                if ($conf['comments_order'] === 'ASC') {
+                    $comments = array_reverse($comments);
+                }
+
+                foreach ($comments as $comment) {
                     $comment_image_album = $comment->getImage()->getImageAlbums()->first();
                     if ($comment_image_album === false) {
                         throw new LogicException(sprintf('Image %d does not belong to any album.', $comment->getImage()->getId()));
