@@ -21,6 +21,7 @@ use App\Migrations\Version20261220000000;
 use App\Migrations\Version20261221132536;
 use App\Migrations\Version20261221164554;
 use App\Migrations\Version20261223170000;
+use App\Migrations\Version20261224104804;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -38,6 +39,7 @@ use Doctrine\Migrations\Version\Version;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -61,6 +63,7 @@ class DatabaseMigratorTest extends KernelTestCase
     private const string FORGET_MENU_COUNTERS = Version20261221132536::class;
     private const string RENAME_TAG_PERMISSION_KEYS = Version20261221164554::class;
     private const string TAG_PROPOSALS = Version20261223170000::class;
+    private const string OLD_TAG_MODERATION_KEYS = Version20261224104804::class;
 
     private Connection $connection;
     private string $rootProjectDir;
@@ -90,7 +93,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
 
-        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $applied);
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS], $applied);
         $tables = $this->getTableNames(self::NEW_INSTALL);
         $this->assertContains('config', $tables);
         $this->assertContains('images', $tables);
@@ -148,7 +151,7 @@ class DatabaseMigratorTest extends KernelTestCase
         $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
 
         // the baseline is recognized, not run again: its tables already exist
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $applied);
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS], $applied);
         $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
         $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
         $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
@@ -285,6 +288,59 @@ class DatabaseMigratorTest extends KernelTestCase
         );
     }
 
+    /**
+     * @param array<string, array{?string, string}> $config   value and type of each parameter
+     * @param array<string, string>                 $expected
+     */
+    #[DataProvider('oldTagModeration')]
+    public function testTheTagModerationOfInstallationsMadeBefore40IsKept(array $config, array $expected): void
+    {
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        foreach ($config as $param => [$value, $type]) {
+            $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => $param, 'value' => $value, 'type' => $type]);
+        }
+
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $this->assertSame(
+            $expected,
+            $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE '%%tags%%' ORDER BY param", self::OLD_INSTALL))
+        );
+        $this->assertSame(
+            $expected === [] ? [] : ['boolean'],
+            $this->connection->fetchFirstColumn(sprintf("SELECT DISTINCT type FROM %sconfig WHERE param LIKE '%%tags%%'", self::OLD_INSTALL))
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, array{?string, string}>, array<string, string>}>
+     */
+    public static function oldTagModeration(): iterable
+    {
+        yield 'default of Phyxo 3.0' => [
+            ['publish_tags_immediately' => ['false', 'boolean'], 'delete_tags_immediately' => ['false', 'boolean'], 'show_pending_added_tags' => ['false', 'boolean'], 'show_pending_deleted_tags' => ['false', 'boolean']],
+            ['tags_moderate_added' => 'true', 'tags_moderate_deleted' => 'true'],
+        ];
+        yield 'default of Phyxo 2.0' => [
+            ['publish_tags_immediately' => ['0', 'string'], 'delete_tags_immediately' => ['0', 'string']],
+            ['tags_moderate_added' => 'true', 'tags_moderate_deleted' => 'true'],
+        ];
+        yield 'only deletions are moderated' => [
+            ['publish_tags_immediately' => ['1', 'string'], 'delete_tags_immediately' => ['0', 'string']],
+            ['tags_moderate_added' => 'false', 'tags_moderate_deleted' => 'true'],
+        ];
+        yield 'not moderated' => [
+            ['publish_tags_immediately' => ['true', 'boolean'], 'delete_tags_immediately' => [null, 'boolean']],
+            ['tags_moderate_added' => 'false', 'tags_moderate_deleted' => 'false'],
+        ];
+        yield 'permissions saved since with Phyxo 5.0' => [
+            ['publish_tags_immediately' => ['false', 'boolean'], 'delete_tags_immediately' => ['true', 'boolean'], 'tags_publish_immediately' => ['false', 'boolean'], 'tags_delete_immediately' => ['true', 'boolean']],
+            ['tags_moderate_added' => 'false', 'tags_moderate_deleted' => 'true'],
+        ];
+        yield 'none of the parameters' => [[], []];
+    }
+
     public function testTheTagChangesWaitingForValidationAreMoved(): void
     {
         $this->installBaseline(self::OLD_INSTALL);
@@ -343,7 +399,7 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertNotEmpty($expected);
 
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS], $this->createMigrator(self::OLD_INSTALL)->migrate());
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS], $this->createMigrator(self::OLD_INSTALL)->migrate());
 
         // and the tables created after 5.0 get prefixed names from their migrations
         $expected[] = self::OLD_INSTALL . 'fk_api_tokens_user_id';
