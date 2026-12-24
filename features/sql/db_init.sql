@@ -16,7 +16,7 @@ DELETE FROM phyxo_group_access;
 DELETE FROM phyxo_groups;
 DELETE FROM phyxo_user_access;
 DELETE FROM phyxo_image_category;
-DELETE FROM phyxo_categories where id_uppercat IS NOT NULL;
+UPDATE phyxo_categories SET id_uppercat = NULL;
 DELETE FROM phyxo_categories;
 DELETE FROM phyxo_images;
 DELETE FROM phyxo_user_feed;
