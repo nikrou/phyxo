@@ -26,6 +26,19 @@ class UserCacheRepository extends ServiceEntityRepository
         parent::__construct($registry, UserCache::class);
     }
 
+    /**
+     * Read from the database, even when the user cache is already loaded.
+     */
+    public function findFresh(int $user_id): ?UserCache
+    {
+        $qb = $this->createQueryBuilder('uc');
+        $qb->where('uc.user = :user_id');
+        $qb->setParameter('user_id', $user_id);
+        $userCache = $qb->getQuery()->setHint(Query::HINT_REFRESH, true)->getOneOrNullResult();
+
+        return $userCache instanceof UserCache ? $userCache : null;
+    }
+
     public function addOrUpdateUserCache(UserCache $userCache): void
     {
         $this->getEntityManager()->persist($userCache);
@@ -44,7 +57,8 @@ class UserCacheRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('uc');
         $qb->update();
-        $qb->set('uc.need_update', true);
+        $qb->set('uc.need_update', ':need_update');
+        $qb->setParameter('need_update', true);
 
         $qb->getQuery()->getResult();
     }

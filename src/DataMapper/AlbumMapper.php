@@ -211,12 +211,14 @@ class AlbumMapper
     public function removeComputedAlbum(array $albums, array $album): array
     {
         $parent_id = $album['id_uppercat'];
+        // read from $albums: sub-albums removed before their parent are no longer counted
+        $count_albums = $albums[$album['album_id']]['count_categories'];
         if ($parent_id !== null && isset($albums[$parent_id])) {
             $albums[$parent_id]['nb_categories']--;
 
             while ($parent_id !== null && isset($albums[$parent_id])) {
                 $albums[$parent_id]['count_images'] -= $album['nb_images'];
-                $albums[$parent_id]['count_categories'] -= 1 + $album['count_categories'];
+                $albums[$parent_id]['count_categories'] -= 1 + $count_albums;
 
                 $parent_id = $albums[$parent_id]['id_uppercat'];
             }
@@ -453,7 +455,7 @@ class AlbumMapper
         }
 
         if ($parent_status === Album::STATUS_PRIVATE) {
-            $this->albumRepository->updateAlbums(['status' => Album::STATUS_PRIVATE], $ids);
+            $this->setAlbumsStatus($ids, Album::STATUS_PRIVATE);
         }
     }
 
@@ -584,21 +586,25 @@ class AlbumMapper
                 }
 
                 // step 3, remove the inconsistant permissions from sub-albums
+                $allowed_groups = $ref_album->getGroupAccess()->toArray();
+                $allowed_users = $ref_album->getUserAccess()->toArray();
                 foreach ($this->getRepository()->getSubAlbums([$top_album->getId()]) as $subalbum) {
-                    $subalbum->clearAllGroupAccess();
-                    $subalbum->clearAllUserAccess();
+                    // the query above did not change the albums already in memory
+                    $subalbum->setStatus(Album::STATUS_PRIVATE);
 
-                    if (count($ref_album->getGroupAccess()) > 0) {
-                        foreach ($ref_album->getGroupAccess() as $group) {
-                            $subalbum->addGroupAccess($group);
+                    foreach ($subalbum->getGroupAccess()->toArray() as $group) {
+                        if (!in_array($group, $allowed_groups, true)) {
+                            $subalbum->removeGroupAccess($group);
                         }
                     }
 
-                    if (count($ref_album->getUserAccess()) > 0) {
-                        foreach ($ref_album->getUserAccess() as $user) {
-                            $subalbum->addUserAccess($user);
+                    foreach ($subalbum->getUserAccess()->toArray() as $user) {
+                        if (!in_array($user, $allowed_users, true)) {
+                            $subalbum->removeUserAccess($user);
                         }
                     }
+
+                    $this->albumRepository->addOrUpdateAlbum($subalbum);
                 }
             }
         }
@@ -623,36 +629,6 @@ class AlbumMapper
         }
 
         return array_unique($uppercats);
-    }
-
-    /**
-     * Grant access to a list of categories for a list of users.
-     *
-     * @param int[] $album_ids
-     * @param int[] $user_ids
-     */
-    public function addPermissionOnAlbum(array $album_ids, array $user_ids, bool $apply_on_sub = false): void
-    {
-        // check for emptiness
-        if ($album_ids === [] || $user_ids === []) {
-            return;
-        }
-
-        // make sure albums are private and select uppercats or subcats
-        $cat_ids = $this->getUppercatIds($album_ids);
-        if ($apply_on_sub) {
-            $cat_ids = array_merge($cat_ids, $this->albumRepository->getSubcatIds($album_ids));
-        }
-
-        if ($cat_ids !== []) {
-            $users = $this->userRepository->findBy(['id' => $user_ids]);
-
-            foreach ($this->albumRepository->findByIdsAndStatus($cat_ids, Album::STATUS_PRIVATE) as $album) {
-                foreach ($users as $user) {
-                    $album->addUserAccess($user);
-                }
-            }
-        }
     }
 
     /**
@@ -1119,8 +1095,8 @@ class AlbumMapper
                     $image_id = $random_image->getId();
                 }
             } elseif ($userCacheAlbum->getCountAlbums() > 0 && $userCacheAlbum->getCountImages() > 0) { // searching a random representant among representant of sub-categories
-                if (($random_image = $this->getRepository()->findRandomRepresentantAmongSubAlbums($album->getUppercats())) instanceof Album) {
-                    $image_id = $random_image->getId();
+                if (($sub_album = $this->getRepository()->findRandomRepresentantAmongSubAlbums($album->getUppercats())) instanceof Album) {
+                    $image_id = $sub_album->getRepresentativePictureId();
                 }
             }
 
@@ -1151,40 +1127,30 @@ class AlbumMapper
     public function getInfosOfImages(User $user, array $albums, array $image_ids, ImageMapper $imageMapper): array
     {
         $infos_of_images = [];
+        $visible_images = VisibleImageCriteria::forUser($user);
 
-        // only the representative pictures the user is allowed to see: not in a forbidden album,
-        // not above the user privacy level, and still in at least one album
-        foreach ($imageMapper->getRepository()->getList($image_ids, VisibleImageCriteria::forUser($user)) as $image) {
+        foreach ($imageMapper->getRepository()->getList($image_ids, $visible_images) as $image) {
             $infos_of_images[$image->getId()] = [$image->toArray(), 'image' => $image];
         }
 
-        $missing_image_ids = array_values(array_diff($image_ids, array_keys($infos_of_images)));
-        // problem: we must not display the thumbnail of a photo the user cannot see
-        foreach ($missing_image_ids as $id) {
-            // * what is the represented album?
-            // * find a random photo matching user permissions
-            // * register it at user_representative_picture_id
-            // * set it as the representative_picture_id for the album
-
-            foreach ($albums as $album) {
-                if ($album->getRepresentativePictureId() === $id) {
-                    // searching a random representant among elements in sub-categories
-                    $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), VisibleImageCriteria::forUser($user));
-
-                    if (!is_null($random_image) && !in_array($random_image->getId(), $image_ids)) {
-                        $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
-
-                        // keep it in the user cache, so that it is not drawn again on next page
-                        if ($this->conf['representative_cache_on_level']) {
-                            $this->userCacheAlbumRepository->updateUserRepresentativePicture((int) $user->getId(), (int) $album->getId(), (int) $random_image->getId());
-                        }
-
-                        $album->setRepresentativePictureId($random_image->getId());
-                    }
-
-                    $this->getRepository()->addOrUpdateAlbum($album);
-                }
+        $hidden_image_ids = array_diff($image_ids, array_keys($infos_of_images));
+        foreach ($albums as $album) {
+            if (!in_array($album->getRepresentativePictureId(), $hidden_image_ids, true)) {
+                continue;
             }
+
+            $random_image = $this->imageRepository->getRandomImageInAlbum($album->getId(), $album->getUppercats(), $visible_images);
+            if (!$random_image instanceof Image) {
+                continue;
+            }
+
+            $infos_of_images[$random_image->getId()] = [$random_image->toArray(), 'image' => $random_image];
+            if ($this->conf['representative_cache_on_level']) {
+                $this->userCacheAlbumRepository->updateUserRepresentativePicture((int) $user->getId(), (int) $album->getId(), (int) $random_image->getId());
+            }
+
+            // not saved in the album: the replacement is for this user only
+            $album->setRepresentativePictureId($random_image->getId());
         }
 
         return $infos_of_images;

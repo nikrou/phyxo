@@ -16,6 +16,7 @@ use App\Enum\UserPrivacyLevelType;
 use App\Repository\Criteria\VisibleImageCriteria;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
@@ -84,7 +85,18 @@ class AlbumRepository extends ServiceEntityRepository
 
         $this->getQueryBuilderForFindAllowedAlbums($forbidden_albums, $qb);
 
-        return $qb->getQuery()->getResult();
+        return $this->getAlbumsWithCacheOfUser($qb);
+    }
+
+    /**
+     * The mapping gives one cache row to an album, but there is one for each user: the query must join and select the row
+     * of the user, and an album already in memory, loaded with find(), can hold the row of another user.
+     *
+     * @return Album[]
+     */
+    private function getAlbumsWithCacheOfUser(QueryBuilder $qb): array
+    {
+        return $qb->getQuery()->setHint(Query::HINT_REFRESH, true)->getResult();
     }
 
     public function removePhysicalAlbums(): void
@@ -150,21 +162,6 @@ class AlbumRepository extends ServiceEntityRepository
         }
 
         return $subalbums;
-    }
-
-    /**
-     * @param int[] $ids
-     *
-     * @return Album[]
-     */
-    public function findByIdsAndStatus(array $ids, string $status = Album::STATUS_PUBLIC)
-    {
-        $qb = $this->createQueryBuilder('a');
-        $qb->where('a.status = :status');
-        $qb->setParameter('status', $status);
-        $qb->andWhere($qb->expr()->in('a.id', $ids));
-
-        return $qb->getQuery()->getResult();
     }
 
     /**
@@ -254,13 +251,14 @@ class AlbumRepository extends ServiceEntityRepository
     public function findByParentId(int $user_id, ?int $parent_id = null)
     {
         $qb = $this->createQueryBuilder('a');
-        $qb->leftJoin('a.userCacheAlbum', 'uca', Join::WITH, 'uca.user = :user');
+        $qb->addSelect('uca');
+        $qb->innerJoin('a.userCacheAlbum', 'uca', Join::WITH, 'uca.user = :user');
         $qb->setParameter('user', $user_id);
 
         $qb->where('a.parent = :parent');
         $qb->setParameter('parent', $parent_id);
 
-        return $qb->getQuery()->getResult();
+        return $this->getAlbumsWithCacheOfUser($qb);
     }
 
     public function findRandomRepresentantAmongSubAlbums(string $uppercats): ?Album
@@ -403,11 +401,11 @@ class AlbumRepository extends ServiceEntityRepository
     {
         $qb = $this->createQueryBuilder('a');
         $qb->addSelect('uca');
-        $qb->leftJoin('a.userCacheAlbum', 'uca', Join::WITH, 'uca.user = :user');
+        $qb->innerJoin('a.userCacheAlbum', 'uca', Join::WITH, 'uca.user = :user');
         $qb->setParameter('user', $user_id);
         $qb->where($qb->expr()->isNull('a.parent'));
 
-        return $qb->getQuery()->getResult();
+        return $this->getAlbumsWithCacheOfUser($qb);
     }
 
     /**
@@ -443,14 +441,16 @@ class AlbumRepository extends ServiceEntityRepository
     /**
      * @return Album[]
      */
-    public function findRecentAlbums(?DateTimeInterface $recent_date, ?DateTimeInterface $last_photo_date = null)
+    public function findRecentAlbums(int $user_id, DateTimeInterface $recent_date)
     {
         $qb = $this->createQueryBuilder('a');
-        $qb->leftJoin('a.userCacheAlbum', 'uca');
+        $qb->addSelect('uca');
+        $qb->innerJoin('a.userCacheAlbum', 'uca', Join::WITH, 'uca.user = :user');
+        $qb->setParameter('user', $user_id);
         $qb->where('uca.date_last >= :recent_date');
         $qb->setParameter('recent_date', $recent_date);
 
-        return $qb->getQuery()->getResult();
+        return $this->getAlbumsWithCacheOfUser($qb);
     }
 
     /**

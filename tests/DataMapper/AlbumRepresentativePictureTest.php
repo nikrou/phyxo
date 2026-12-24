@@ -114,6 +114,32 @@ class AlbumRepresentativePictureTest extends KernelTestCase
         $this->assertSame($orphan->getId(), $this->getCachedRepresentative());
     }
 
+    public function testAlbumWithoutRepresentativeTakesTheOneOfASubAlbum(): void
+    {
+        $beaches = $this->createAlbum('Beaches', $this->holidays);
+        $this->createImage('Sand', [$beaches]);
+        $sunset = $this->createImage('Sunset', [$beaches]);
+        $beaches->setRepresentativePictureId($sunset->getId());
+        // different ids, so that the id of the sub-album cannot pass for the id of its picture
+        $this->assertNotSame($beaches->getId(), $sunset->getId());
+
+        $userCacheAlbum = new UserCacheAlbum();
+        $userCacheAlbum->setUser($this->john);
+        $userCacheAlbum->setAlbum($this->holidays);
+        $userCacheAlbum->setCountAlbums(1);
+        $userCacheAlbum->setCountImages(3);
+        $this->holidays->setUserCacheAlbum($userCacheAlbum);
+        $this->getEntityManager()->persist($userCacheAlbum);
+        $this->getEntityManager()->flush();
+
+        /** @var AlbumMapper $albumMapper */
+        $albumMapper = static::getContainer()->get(AlbumMapper::class);
+        [$albums, $image_ids] = $albumMapper->getAlbumThumbnails($this->john, [$this->holidays]);
+
+        $this->assertSame([$this->holidays], $albums);
+        $this->assertSame([$sunset->getId()], $image_ids);
+    }
+
     private function assertRepresentativeReplaced(Image $invisible): void
     {
         $this->setRepresentative($invisible);

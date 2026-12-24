@@ -25,6 +25,7 @@ use App\Repository\ThemeRepository;
 use App\Repository\UserInfosRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
+use App\Services\AlbumPermissionManager;
 use Exception;
 use Phyxo\Conf;
 use Phyxo\TabSheet\TabSheet;
@@ -163,7 +164,7 @@ class AdminUsersController extends AbstractController
     }
 
     #[Route('/admin/users/{user_id}/perm', name: 'admin_user_perm', requirements: ['user_id' => '\d+'])]
-    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, TranslatorInterface $translator, UserRepository $userRepository): Response
+    public function perm(Request $request, int $user_id, AlbumMapper $albumMapper, AlbumPermissionManager $albumPermissionManager, TranslatorInterface $translator, UserRepository $userRepository): Response
     {
         $tpl_params = [];
         $this->translator = $translator;
@@ -172,13 +173,13 @@ class AdminUsersController extends AbstractController
 
         if ($request->isMethod('POST')) {
             if ($request->request->get('falsify') && $request->request->has('cat_true')) {
-                // if you forbid access to a category, all sub-categories become automatically forbidden
-                foreach ($albumMapper->getRepository()->getSubAlbums($request->request->all('cat_true')) as $album) {
-                    $album->removeUserAccess($user);
-                    $albumMapper->getRepository()->addOrUpdateAlbum($album);
+                foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_true')]) as $album) {
+                    $albumPermissionManager->revoke($album, [$user], []);
                 }
             } elseif ($request->request->get('trueify') && $request->request->has('cat_false')) {
-                $albumMapper->addPermissionOnAlbum($request->request->all('cat_false'), [$user_id]);
+                foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_false')]) as $album) {
+                    $albumPermissionManager->grant($album, [$user], []);
+                }
             }
         }
 
@@ -190,7 +191,8 @@ class AdminUsersController extends AbstractController
         // retrieve category ids authorized to the groups the user belongs to
         $group_authorized = [];
         $authorized_ids = [];
-        foreach ($user->getUserAccess() as $album) {
+        $tpl_params['categories_because_of_groups'] = [];
+        foreach ($albumMapper->getRepository()->findAuthorizedToTheGroupTheUserBelongs($user_id) as $album) {
             $tpl_params['categories_because_of_groups'][] = $albumMapper->getAlbumsDisplayNameCache($album->getUppercats());
             $group_authorized[] = $album->getId();
         }
@@ -267,6 +269,7 @@ class AdminUsersController extends AbstractController
         TranslatorInterface $translator,
         UserPasswordHasherInterface $passwordHasher,
         AppUserService $appUserService,
+        UserMapper $userMapper,
     ): Response {
         $tpl_params = [];
         $this->translator = $translator;
@@ -319,6 +322,9 @@ class AdminUsersController extends AbstractController
 
                 $this->addFlash('info', $translator->trans('User settings have been updated'));
             }
+
+            // the level and the status of a user change what they can see
+            $userMapper->invalidateUserCache();
 
             return $this->redirectToRoute('admin_users');
         }

@@ -20,11 +20,11 @@ use App\Enum\UserStatusType;
 use App\Events\GroupEvent;
 use App\Repository\GroupRepository;
 use App\Repository\ImageAlbumRepository;
-use App\Repository\UserCacheRepository;
 use App\Repository\UserInfosRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
 use App\Services\AdminAlbumTabs;
+use App\Services\AlbumPermissionManager;
 use Doctrine\Persistence\ManagerRegistry;
 use LogicException;
 use Phyxo\Conf;
@@ -49,6 +49,7 @@ class AdminAlbumController extends AbstractController
         Conf $conf,
         ImageStandardParams $image_std_params,
         AlbumMapper $albumMapper,
+        UserMapper $userMapper,
         TranslatorInterface $translator,
         ImageAlbumRepository $imageAlbumRepository,
         ImageMapper $imageMapper,
@@ -115,6 +116,8 @@ class AdminAlbumController extends AbstractController
             } elseif ($request->request->get('delete_representant')) {
                 $albumMapper->getRepository()->updateAlbums(['representative_picture_id' => null], [$album_id]);
             }
+
+            $userMapper->invalidateUserCache();
 
             return $this->redirectToRoute('admin_album', ['album_id' => $album_id, 'parent_id' => $parent_id]);
         }
@@ -351,7 +354,8 @@ class AdminAlbumController extends AbstractController
         Request $request,
         int $album_id,
         Conf $conf,
-        UserCacheRepository $userCacheRepository,
+        UserMapper $userMapper,
+        AlbumPermissionManager $albumPermissionManager,
         CsrfTokenManagerInterface $tokenManager,
         AlbumMapper $albumMapper,
         TranslatorInterface $translator,
@@ -366,58 +370,21 @@ class AdminAlbumController extends AbstractController
         $album = $albumMapper->getRepository()->find($album_id);
 
         if ($request->isMethod('POST')) {
-            if ($album->getStatus() !== $request->request->get('status')) {
-                $albumMapper->setAlbumsStatus([$album_id], $request->request->getString('status'));
+            $status = $request->request->getString('status');
+            if ($album->getStatus() !== $status) {
+                $albumMapper->setAlbumsStatus([$album_id], $status);
             }
 
-            if ($request->request->get('status') === Album::STATUS_PRIVATE) {
-                // manage groups
-                if (!$request->request->has('groups')) {
-                    $album->clearAllGroupAccess();
-
-                // need to clear group access for sub-albums
-                // $subcats = $albumRepository->getSubcatIds([$album_id]);
-                } else {
-                    $sub_albums = null;
-                    if ($request->request->get('apply_on_sub')) {
-                        $sub_albums = $albumMapper->getRepository()->getSubAlbums([$album_id]);
-                    }
-
-                    foreach ($groupRepository->findBy(['id' => $request->request->all('groups')]) as $group) {
-                        $album->addGroupAccess($group);
-                        if (!is_null($sub_albums)) {
-                            foreach ($sub_albums as $sub_album) {
-                                $sub_album->addGroupAccess($group);
-                            }
-                        }
-                    }
-                }
-
-                // users
-                if (!$request->request->has('users')) {
-                    $album->clearAllUserAccess();
-
-                // need to clear user access for sub albums
-                } else {
-                    $sub_albums = null;
-                    if ($request->request->get('apply_on_sub')) {
-                        $sub_albums = $albumMapper->getRepository()->getSubAlbums([$album_id]);
-                    }
-
-                    foreach ($userRepository->findBy(['id' => $request->request->all('users')]) as $user) {
-                        $album->addUserAccess($user);
-                        if (!is_null($sub_albums)) {
-                            foreach ($sub_albums as $sub_album) {
-                                $sub_album->addUserAccess($user);
-                            }
-                        }
-                    }
-                }
-
-                $albumMapper->getRepository()->addOrUpdateAlbum($album);
-
-                $userCacheRepository->deleteAll();
+            if ($status === Album::STATUS_PRIVATE) {
+                $albumPermissionManager->set(
+                    $album,
+                    array_values($userRepository->findBy(['id' => $request->request->all('users')])),
+                    array_values($groupRepository->findBy(['id' => $request->request->all('groups')])),
+                    $request->request->has('apply_on_sub'),
+                );
             }
+
+            $userMapper->invalidateUserCache();
 
             $this->addFlash('success', $translator->trans('Album updated successfully', [], 'admin'));
 

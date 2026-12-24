@@ -12,6 +12,7 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\AlbumMapper;
+use App\DataMapper\UserMapper;
 use App\Entity\Album;
 use App\Repository\AlbumRepository;
 use App\Repository\ImageAlbumRepository;
@@ -188,13 +189,14 @@ class AdminAlbumsController extends AbstractController
     }
 
     #[Route('/admin/albums/move/{parent_id}', name: 'admin_albums_move', defaults: ['parent_id' => null], requirements: ['parent_id' => '\d+'])]
-    public function move(Request $request, AlbumRepository $albumRepository, AlbumMapper $albumMapper, TranslatorInterface $translator, ?int $parent_id = null): Response
+    public function move(Request $request, AlbumRepository $albumRepository, AlbumMapper $albumMapper, UserMapper $userMapper, TranslatorInterface $translator, ?int $parent_id = null): Response
     {
         $tpl_params = [];
         $this->translator = $translator;
         if ($request->isMethod('POST')) {
             if ($request->request->has('selection')) {
                 $albumMapper->moveAlbums($request->request->all('selection'), $request->request->getInt('parent') === 0 ? null : $request->request->getInt('parent'));
+                $userMapper->invalidateUserCache();
             } else {
                 $this->addFlash('error', $translator->trans('Select at least one album', [], 'admin'));
             }

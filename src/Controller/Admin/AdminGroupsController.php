@@ -13,9 +13,9 @@ namespace App\Controller\Admin;
 
 use App\DataMapper\AlbumMapper;
 use App\DataMapper\UserMapper;
-use App\Entity\Album;
 use App\Entity\Group;
 use App\Repository\GroupRepository;
+use App\Services\AlbumPermissionManager;
 use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -95,7 +95,7 @@ class AdminGroupsController extends AbstractController
         Request $request,
         int $group_id,
         AlbumMapper $albumMapper,
-        UserMapper $userMapper,
+        AlbumPermissionManager $albumPermissionManager,
         TranslatorInterface $translator,
         GroupRepository $groupRepository,
         CsrfTokenManagerInterface $tokenManager,
@@ -106,21 +106,14 @@ class AdminGroupsController extends AbstractController
         if ($request->isMethod('POST')) {
             $group = $groupRepository->find($group_id);
 
-            if ($request->request->has('falsify') && $request->request->has('cat_true')) {
-                // if you forbid access to a category, all sub-categories become automatically forbidden
-                foreach ($albumMapper->getRepository()->getSubAlbums($request->request->all('cat_true')) as $album) {
-                    $album->removeGroupAccess($group);
-                    $albumMapper->getRepository()->addOrUpdateAlbum($album);
+            if ($group instanceof Group && $request->request->has('falsify') && $request->request->has('cat_true')) {
+                foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_true')]) as $album) {
+                    $albumPermissionManager->revoke($album, [], [$group]);
                 }
-            } elseif ($request->request->has('trueify') && $request->request->has('cat_false')) {
-                $uppercats = $albumMapper->getUppercatIds($request->request->all('cat_false'));
-
-                foreach ($albumMapper->getRepository()->findBy(['id' => $uppercats, 'status' => Album::STATUS_PRIVATE]) as $album) {
-                    $album->addGroupAccess($group);
-                    $albumMapper->getRepository()->addOrUpdateAlbum($album);
+            } elseif ($group instanceof Group && $request->request->has('trueify') && $request->request->has('cat_false')) {
+                foreach ($albumMapper->getRepository()->findBy(['id' => $request->request->all('cat_false')]) as $album) {
+                    $albumPermissionManager->grant($album, [], [$group]);
                 }
-
-                $userMapper->invalidateUserCache();
             }
         }
 
@@ -163,7 +156,7 @@ class AdminGroupsController extends AbstractController
     }
 
     #[Route('/admin/groups/{action}', name: 'admin_groups_action', defaults: ['action' => null], requirements: ['action' => 'rename|duplicate|merge|delete|toggle_default'])]
-    public function action(Request $request, GroupRepository $groupRepository, TranslatorInterface $translator, ?string $action = null): Response
+    public function action(Request $request, GroupRepository $groupRepository, UserMapper $userMapper, TranslatorInterface $translator, ?string $action = null): Response
     {
         $group_selection = $request->request->all('group_selection');
         if ($group_selection === []) {
@@ -193,6 +186,7 @@ class AdminGroupsController extends AbstractController
             return $this->redirectToRoute('admin_groups');
         } elseif ($action === 'delete' && $request->request->get('confirm_deletion')) {
             $groupRepository->deleteByGroupIds($group_selection);
+            $userMapper->invalidateUserCache();
 
             $this->addFlash('success', $translator->trans('group(s) deleted', [], 'admin'));
 
@@ -223,6 +217,7 @@ class AdminGroupsController extends AbstractController
 
             $group_id = $groupRepository->addOrUpdateGroup($group);
             $groupRepository->deleteByGroupIds($group_selection);
+            $userMapper->invalidateUserCache();
 
             $this->addFlash('success', $translator->trans('group "{group}" added', ['group' => $request->request->getString('merge')], 'admin'));
 
@@ -252,6 +247,7 @@ class AdminGroupsController extends AbstractController
                 }
 
                 $group_id = $groupRepository->addOrUpdateGroup($new_group);
+                $userMapper->invalidateUserCache();
 
                 $this->addFlash('success', $translator->trans('group "{group}" added', ['group' => $request->request->get('duplicate_' . $group)], 'admin'));
 

@@ -13,6 +13,8 @@ namespace App\Repository;
 
 use App\Entity\UserCacheAlbum;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\Query;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -25,11 +27,30 @@ class UserCacheAlbumRepository extends ServiceEntityRepository
         parent::__construct($registry, UserCacheAlbum::class);
     }
 
-    public function addOrUpdateUserCacheAlbum(UserCacheAlbum $userCacheAlbum): void
+    /**
+     * Written without entities: the entity manager can still hold rows deleted by a query, and would refuse new ones with the same ids.
+     *
+     * @param array<int, array{date_last: ?string, max_date_last: ?string, nb_images: int, count_images: int, nb_categories: int, count_categories: int}> $albums indexed by album id
+     */
+    public function replaceForUser(int $user_id, array $albums): void
     {
-        $em = $this->getEntityManager();
-        $em->persist($userCacheAlbum);
-        $em->flush();
+        $connection = $this->getEntityManager()->getConnection();
+        $table = $this->getClassMetadata()->getTableName();
+        $connection->transactional(static function (Connection $connection) use ($table, $user_id, $albums): void {
+            $connection->delete($table, ['user_id' => $user_id]);
+            foreach ($albums as $album_id => $album) {
+                $connection->insert($table, [
+                    'user_id' => $user_id,
+                    'cat_id' => $album_id,
+                    'date_last' => $album['date_last'],
+                    'max_date_last' => $album['max_date_last'],
+                    'nb_images' => $album['nb_images'],
+                    'count_images' => $album['count_images'],
+                    'nb_categories' => $album['nb_categories'],
+                    'count_categories' => $album['count_categories'],
+                ]);
+            }
+        });
     }
 
     public function deleteAll(): void
@@ -123,7 +144,7 @@ class UserCacheAlbumRepository extends ServiceEntityRepository
             $qb->setParameter('parent_id', $parent_id);
         }
 
-        $result = $qb->getQuery()->getResult();
+        $result = $qb->getQuery()->setHint(Query::HINT_REFRESH, true)->getResult();
 
         return is_array($result) ? array_values(array_filter($result, static fn (mixed $userCacheAlbum): bool => $userCacheAlbum instanceof UserCacheAlbum)) : [];
     }
