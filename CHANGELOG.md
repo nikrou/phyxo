@@ -26,6 +26,12 @@
 - Require a form and a token to change photos, synchronize their metadata and add uploaded photos to the caddie
 - Require a token to manage notifications by mail and to change the settings of a theme
 - Require a form and a token to change favorites and to rate photos (themes with their own templates must be adapted)
+- Fix the advanced search by tags and by dates, and show the errors of its form
+- Fix the page of the search rules, which also showed the names of private albums
+- Fix locking several albums at once: only the last one and its sub-albums were locked (check the albums locked this way)
+- Fix the search in several albums with their sub-albums
+- Fix the automatic order of albums by date
+- Fix deleting an album with sub-albums on MySQL and MariaDB
 
 # Phyxo 5.0.3 - 2026-12-24
 

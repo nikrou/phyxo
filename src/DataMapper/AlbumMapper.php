@@ -943,7 +943,7 @@ class AlbumMapper
         // search for the reference date of each album
         $ref_dates = [];
         foreach ($this->imageRepository->getReferenceDateForAlbums($field, $minmax, $album_ids) as $row) {
-            $ref_dates[(int) $row['album_id']] = new DateTime($row['ref_date']);
+            $ref_dates[(int) $row['album_id']] = $row['ref_date'] === null ? null : new DateTime($row['ref_date']);
         }
 
         // then iterate on all albums (having a ref_date or not) to find the reference_date, with a search on sub-albums

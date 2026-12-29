@@ -13,6 +13,9 @@
     </nav>
 
     {{ include('_infos_errors.html.twig') }}
+    {% for error in errors|default([]) %}
+	<div class="container alert alert-danger" role="alert">{{error}}</div>
+    {% endfor %}
 
     <div class="container{% if theme_config.fluid_width %}-fluid{% endif %}">
 	<form method="post" name="search" action="{{F_SEARCH_ACTION}}">
@@ -165,7 +168,7 @@
 			    </select>
 			    <input id="end_year" name="end_year" type="text" size="4" maxlength="4" class="form-control" placeholder="{{'Year'|trans}}">
 			    <input id="end_linked_date" name="end_linked_date" type="hidden" size="10" disabled="disabled">
-			    <button type="button" class="date_today ml-3 btn btn-info" onclick="document.getElementById('end_day').value={'now'|date_format:" %d"};document.getElementById('end_month').value={'now'|date_format:" %m"};document.getElementById('end_year').value={'now'|date_format:" %y"};return false;">{{'today'|trans}}</button>
+			    <button type="button" class="date_today ml-3 btn btn-info" onclick="document.getElementById('end_day').value={{'now'|date('j')}};document.getElementById('end_month').value={{'now'|date('n')}};document.getElementById('end_year').value={{'now'|date('Y')}};return false;">{{'today'|trans}}</button>
 			</div>
 		    </div>
 		</div>

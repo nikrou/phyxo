@@ -18,7 +18,6 @@ use App\DataMapper\TagMapper;
 use App\Entity\Search;
 use App\Enum\PictureSectionType;
 use App\Repository\SearchRepository;
-use App\Repository\TagRepository;
 use App\Security\AppUserService;
 use DateTime;
 use Phyxo\Conf;
@@ -181,28 +180,14 @@ class SearchController extends AbstractController
             // dates
             $type_date = $request->request->get('date_type');
 
-            if ($request->request->get('start_year')) {
-                $rules['fields'][$type_date . '-after'] = [
-                    'date' => sprintf(
-                        '%d-%02d-%02d',
-                        $request->request->get('start_year'),
-                        $request->request->get('start_month') != 0 ? $request->request->get('start_month') : '01',
-                        $request->request->get('start_day') != 0 ? $request->request->get('start_day') : '01'
-                    ),
-                    'inc' => true,
-                ];
+            $start_date = $this->getSearchDate($request, 'start', 1, 1);
+            if ($start_date !== null) {
+                $rules['fields'][$type_date . '-after'] = ['date' => $start_date, 'inc' => true];
             }
 
-            if ($request->request->get('end_year')) {
-                $rules['fields'][$type_date . '-before'] = [
-                    'date' => sprintf(
-                        '%d-%02d-%02d',
-                        $request->request->get('end_year'),
-                        $request->request->get('end_month') != 0 ? $request->request->get('end_month') : '12',
-                        $request->request->get('end_day') != 0 ? $request->request->get('end_day') : '31'
-                    ),
-                    'inc' => true,
-                ];
+            $end_date = $this->getSearchDate($request, 'end', 12, 31);
+            if ($end_date !== null) {
+                $rules['fields'][$type_date . '-before'] = ['date' => $end_date, 'inc' => true];
             }
 
             if ($rules !== []) {
@@ -364,8 +349,9 @@ class SearchController extends AbstractController
     #[Route('/search_rules/{search_id}', name: 'search_rules', requirements: ['search_id' => '\d+'])]
     public function searchRules(
         AlbumMapper $albumMapper,
-        TagRepository $tagRepository,
+        TagMapper $tagMapper,
         SearchRepository $searchRepository,
+        AppUserService $appUserService,
         array $publicTemplates,
         TranslatorInterface $translator,
         int $search_id,
@@ -381,46 +367,44 @@ class SearchController extends AbstractController
         }
 
         if (isset($rules['q'])) {
-            $tpl_params['search_words'] = $rules['q'];
+            $tpl_params['search_words'] = [$rules['q']];
         } else {
             $tpl_params['INTRODUCTION'] = $rules['mode'] === 'OR' ? $translator->trans('At least one listed rule must be satisfied.') : $translator->trans('Each listed rule must be satisfied.');
         }
 
         if (isset($rules['fields']['allwords'])) {
-            $tpl_params['search_words'] = $translator->trans('searched words : {words}', ['words' => implode(', ', $rules['fields']['allwords']['words'])]);
+            $tpl_params['search_words'][] = $translator->trans('searched words : {words}', ['words' => implode(', ', $rules['fields']['allwords']['words'])]);
         }
 
         if (isset($rules['fields']['tags'])) {
-            $tpl_params['SEARCH_TAGS_MODE'] = $rules['fields']['tags']['mode'];
-
-            $tpl_params['search_tags'] = [];
-            foreach ($tagRepository->findBy(['id' => $rules['fields']['tags']['words']]) as $tag) {
-                $tpl_params['search_tags'][] = $tag->getName();
+            // anyone can open the rules of any search: they must not reveal the tags and the albums the user cannot see
+            foreach ($tagMapper->getAvailableTags($appUserService->getUser()) as $tag) {
+                if (in_array($tag->getId(), $rules['fields']['tags']['words'])) {
+                    $tpl_params['SEARCH_TAGS_MODE'] = $rules['fields']['tags']['mode'];
+                    $tpl_params['search_tags'][] = $tag->getName();
+                }
             }
         }
 
         if (isset($rules['fields']['author'])) {
-            $tpl_params['search_words'] = $translator->trans('author(s) : {authors}', ['authors' => implode(', ', array_map(strip_tags(...), $rules['fields']['author']['words']))]);
+            $tpl_params['search_words'][] = $translator->trans('author(s) : {authors}', ['authors' => implode(', ', array_map(strip_tags(...), $rules['fields']['author']['words']))]);
         }
 
         if (isset($rules['fields']['cat'])) {
-            $album_ids = [];
+            $album_ids = $rules['fields']['cat']['words'];
             if ($rules['fields']['cat']['sub_inc']) {
-                // searching all the albums id of sub-albums
-                $album_ids = $albumMapper->getRepository()->getSubcatIds($rules['fields']['cat']['words']);
-            } else {
-                $album_ids = $rules['fields']['cat']['words'];
+                $album_ids = [...$album_ids, ...$albumMapper->getRepository()->getSubcatIds($album_ids)];
             }
 
-            $albums = [];
-            foreach ($albumMapper->getRepository()->findBy(['id' => $album_ids]) as $album) {
-                $albums[] = $album;
-            }
+            $albums = $albumMapper->getRepository()->findBy(['id' => array_diff($album_ids, $appUserService->getUser()->getUserInfos()->getForbiddenAlbums())]);
 
             usort($albums, AlbumMapper::globalRankCompare(...));
 
             foreach ($albums as $album) {
-                $tpl_params['search_categories'] = $albumMapper->getAlbumsDisplayName($album->getUppercats(), 'album');
+                $tpl_params['search_categories'][] = [
+                    'name' => $album->getName(),
+                    'url' => $this->generateUrl('album', ['album_id' => $album->getId()]),
+                ];
             }
         }
 
@@ -452,26 +436,46 @@ class SearchController extends AbstractController
             } elseif (isset($rules['fields'][$keys['before']], $rules['fields'][$keys['after']])) {
                 $tpl_params[strtoupper($datefield)] = sprintf(
                     $lang_items['period'],
-                    $rules['fields'][$keys['after']]['date']->format('l D M Y'),
+                    $this->formatSearchDate($rules['fields'][$keys['after']]['date']),
                     $rules['fields'][$keys['after']]['inc'] ? $translator->trans('included') : $translator->trans('excluded'),
-                    $rules['fields'][$keys['before']]['date']->format('l D M Y'),
+                    $this->formatSearchDate($rules['fields'][$keys['before']]['date']),
                     $rules['fields'][$keys['before']]['inc'] ? $translator->trans('included') : $translator->trans('excluded')
                 );
             } elseif (isset($rules['fields'][$keys['before']])) {
                 $tpl_params[strtoupper($datefield)] = sprintf(
                     $lang_items['before'],
-                    $rules['fields'][$keys['before']]['date']->format('l D M Y'),
+                    $this->formatSearchDate($rules['fields'][$keys['before']]['date']),
                     $rules['fields'][$keys['before']]['inc'] ? $translator->trans('included') : $translator->trans('excluded')
                 );
             } elseif (isset($rules['fields'][$keys['after']])) {
                 $tpl_params[strtoupper($datefield)] = sprintf(
                     $lang_items['after'],
-                    $rules['fields'][$keys['after']]['date']->format('l D M Y'),
+                    $this->formatSearchDate($rules['fields'][$keys['after']]['date']),
                     $rules['fields'][$keys['after']]['inc'] ? $translator->trans('included') : $translator->trans('excluded')
                 );
             }
         }
 
         return $this->render(sprintf('%s.html.twig', $publicTemplates['search_rules']), $tpl_params);
+    }
+
+    private function getSearchDate(Request $request, string $prefix, int $default_month, int $default_day): ?string
+    {
+        $year = (int) $request->request->getString($prefix . '_year');
+        if ($year < 1 || $year > 9999) {
+            return null;
+        }
+
+        $month = (int) $request->request->getString($prefix . '_month');
+        $month = $month >= 1 && $month <= 12 ? $month : $default_month;
+        $day = (int) $request->request->getString($prefix . '_day');
+        $last_day = (int) new DateTime(sprintf('%04d-%02d-01', $year, $month))->format('t');
+
+        return sprintf('%04d-%02d-%02d', $year, $month, min($day >= 1 ? $day : $default_day, $last_day));
+    }
+
+    private function formatSearchDate(string $date): string
+    {
+        return new DateTime($date)->format('l d M Y');
     }
 }

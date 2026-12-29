@@ -110,17 +110,20 @@ class AlbumRepository extends ServiceEntityRepository
 
     protected function addCriteriaSubAlbum(QueryBuilder $qb, string $crieria): QueryBuilder
     {
-        $qb->orWhere($qb->expr()->like('a.uppercats', ':comma_before'));
-        $qb->setParameter('comma_before', '%,' . $crieria);
+        // called once per album on the same query
+        $suffix = '_' . count($qb->getParameters());
 
-        $qb->orWhere($qb->expr()->like('a.uppercats', ':two_comma'));
-        $qb->setParameter('two_comma', '%,' . $crieria . ',%');
+        $qb->orWhere($qb->expr()->like('a.uppercats', ':comma_before' . $suffix));
+        $qb->setParameter('comma_before' . $suffix, '%,' . $crieria);
 
-        $qb->orWhere($qb->expr()->like('a.uppercats', ':comma_after'));
-        $qb->setParameter('comma_after', $crieria . ',%');
+        $qb->orWhere($qb->expr()->like('a.uppercats', ':two_comma' . $suffix));
+        $qb->setParameter('two_comma' . $suffix, '%,' . $crieria . ',%');
 
-        $qb->orWhere('a.uppercats = :id');
-        $qb->setParameter('id', $crieria);
+        $qb->orWhere($qb->expr()->like('a.uppercats', ':comma_after' . $suffix));
+        $qb->setParameter('comma_after' . $suffix, $crieria . ',%');
+
+        $qb->orWhere('a.uppercats = :id' . $suffix);
+        $qb->setParameter('id' . $suffix, $crieria);
 
         return $qb;
     }
@@ -304,11 +307,25 @@ class AlbumRepository extends ServiceEntityRepository
      */
     public function deleteAlbums(array $ids): void
     {
+        if ($ids === []) {
+            return;
+        }
+
+        // detach the albums from their parents first: some databases (MySQL) check the foreign key
+        // on the parent album row by row, and would refuse to delete a parent before its sub-albums
+        $qb = $this->createQueryBuilder('a');
+        $qb->update();
+        $qb->set('a.parent', ':parent');
+        $qb->setParameter('parent', null);
+        $qb->where($qb->expr()->in('a.id', ':ids'));
+        $qb->setParameter('ids', $ids);
+        $qb->getQuery()->execute();
+
         $qb = $this->createQueryBuilder('a');
         $qb->delete();
-        $qb->where($qb->expr()->in('a.id', $ids));
-
-        $qb->getQuery()->getResult();
+        $qb->where($qb->expr()->in('a.id', ':ids'));
+        $qb->setParameter('ids', $ids);
+        $qb->getQuery()->execute();
     }
 
     /**

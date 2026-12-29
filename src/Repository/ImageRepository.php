@@ -15,6 +15,7 @@ use App\Entity\Image;
 use App\Enum\UserPrivacyLevelType;
 use DateInterval;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\Query\ResultSetMappingBuilder;
@@ -1057,13 +1058,13 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * @param int[] $album_ids
      *
-     * @return list<array{album_id: int|string, ref_date: string}>
+     * @return list<array{album_id: int|string, ref_date: string|null}>
      */
     public function getReferenceDateForAlbums(string $field, string $minmax, array $album_ids): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->select('IDENTITY(ia.album) AS album_id, ' . $minmax . '(' . $field . ') AS ref_date');
+        $qb->select('IDENTITY(ia.album) AS album_id, ' . $minmax . '(i.' . $field . ') AS ref_date');
         $qb->where($qb->expr()->in('ia.album', $album_ids));
         $qb->groupBy('ia.album');
 
@@ -1166,12 +1167,16 @@ class ImageRepository extends ServiceEntityRepository
             foreach (['after', 'before'] as $suffix) {
                 $key = $datefield . '-' . $suffix;
 
-                if (isset($rules['fields'][$key])) {
-                    $sign = $suffix === 'after' ? ' >' : ' <';
-                    $sign .= $rules['fields'][$key]['inc'] ? '=' : '';
+                if (isset($rules['fields'][$key]) && is_string($rules['fields'][$key]['date'])) {
+                    // the dates of images have a time, a limit is a whole day
+                    $limit = new DateTimeImmutable($rules['fields'][$key]['date']);
+                    if (($suffix === 'before') === (bool) $rules['fields'][$key]['inc']) {
+                        $limit = $limit->modify('+1 day');
+                    }
 
-                    $qb->$whereMethod('i.' . $datefield . $sign . ':date_value');
-                    $qb->setParameter('date_value', $rules['fields'][$key]['date']);
+                    $parameter = $datefield . '_' . $suffix;
+                    $qb->$whereMethod('i.' . $datefield . ($suffix === 'after' ? ' >= :' : ' < :') . $parameter);
+                    $qb->setParameter($parameter, $limit);
                 }
             }
         }
