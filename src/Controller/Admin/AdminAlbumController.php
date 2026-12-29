@@ -97,7 +97,7 @@ class AdminAlbumController extends AbstractController
                     $need_update = true;
                 }
 
-                if ($request->request->get('comment')) {
+                if ($request->request->has('comment')) {
                     $album->setComment($conf['allow_html_descriptions'] ? $request->request->getString('comment') : htmlentities($request->request->getString('comment'), ENT_QUOTES, 'utf-8'));
                     $need_update = true;
                 }

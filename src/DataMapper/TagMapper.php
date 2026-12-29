@@ -390,17 +390,15 @@ class TagMapper
                 $tag_ids = array_merge($tag_ids, $ids);
             }
 
-            $tag_ids = array_unique($tag_ids);
-
             $tags = [];
             foreach ($this->getRepository()->findBy(['id' => array_unique($tag_ids)]) as $tag) {
-                $tags[] = $tag;
+                $tags[(int) $tag->getId()] = $tag;
             }
 
             foreach ($this->imageRepository->findBy(['id' => array_keys($tags_of)]) as $image) {
                 $image->getImageTags()->clear();
                 $this->imageRepository->addOrUpdateImage($image);
-                foreach ($tags as $tag) {
+                foreach (array_intersect_key($tags, array_flip($tags_of[(int) $image->getId()])) as $tag) {
                     $image_tag = new ImageTag();
                     $image_tag->setImage($image);
                     $image_tag->setTag($tag);

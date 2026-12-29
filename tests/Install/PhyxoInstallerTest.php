@@ -41,7 +41,7 @@ class PhyxoInstallerTest extends TestCase
         $filesystem->symlink($projectDir . '/src', $rootDir . '/src');
 
         try {
-            $installer = new PhyxoInstaller('5.0.4', $rootDir, $projectDir . '/translations', 'treflez', 'phyxo_', $this->createStub(TranslatorInterface::class));
+            $installer = new PhyxoInstaller('5.1.0', $rootDir, $projectDir . '/translations', 'treflez', 'phyxo_', $this->createStub(TranslatorInterface::class));
             $installer->installDatabase(['db_layer' => 'sqlite', 'db_name' => $databaseName, 'db_user' => '', 'db_password' => '', 'db_host' => '', 'db_prefix' => 'gallery_']);
             $variables = new Dotenv()->parse((string) file_get_contents($rootDir . '/.env.local.tmp'));
         } finally {

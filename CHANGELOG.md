@@ -1,4 +1,4 @@
-# Phyxo 5.0.4 - 2026-MM-DD
+# Phyxo 5.1.0 - 2026-12-29
 
 - Fix privacy level of photos, tag moderation and legacy API
 - Fix expiry, reuse and forged host of password reset links
@@ -32,6 +32,11 @@
 - Fix the search in several albums with their sub-albums
 - Fix the automatic order of albums by date
 - Fix deleting an album with sub-albums on MySQL and MariaDB
+- Fix the synchronization of the metadata of several photos: each photo received the tags of all the photos
+- Fix emptying the comment of an album
+- Fix the deletion of photos: the original files were left in the upload directory
+- Fix adding photos and changing their albums with the legacy API
+- Fix deleting an album with the legacy API: photos that are also in another album are kept
 
 # Phyxo 5.0.3 - 2026-12-24
 

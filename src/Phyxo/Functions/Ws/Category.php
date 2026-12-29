@@ -390,6 +390,9 @@ class Category
             return null;
         }
 
+        // the sub-albums are deleted with their parent
+        $deleted_album_ids = array_values(array_unique(array_map(intval(...), [...$album_ids, ...$service->getAlbumMapper()->getRepository()->getSubcatIds($album_ids)])));
+
         foreach ($service->getAlbumMapper()->getRepository()->findBy(['id' => $album_ids]) as $album) {
             // now, should we delete photos that are virtually linked to the category?
             if ($params['photo_deletion_mode'] === 'delete_orphans' || $params['photo_deletion_mode'] === 'force_delete') {
@@ -398,6 +401,14 @@ class Category
                     $image_ids_to_delete[] = $image_album->getImage()->getId();
                 }
                 $album->getImageAlbums()->clear();
+
+                if ($params['photo_deletion_mode'] === 'delete_orphans') {
+                    $image_ids_to_delete = array_diff(
+                        $image_ids_to_delete,
+                        $service->getManagerRegistry()->getRepository(ImageAlbum::class)->findImageIdsOutsideAlbums($image_ids_to_delete, $deleted_album_ids)
+                    );
+                }
+
                 if ($image_ids_to_delete !== []) {
                     $service->getImageMapper()->deleteElements($image_ids_to_delete, true);
                 }

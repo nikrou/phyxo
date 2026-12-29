@@ -29,6 +29,7 @@ use Phyxo\Conf;
 use Phyxo\Functions\Utils;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -50,6 +51,7 @@ class ImageMapper
         private readonly RateRepository $rateRepository,
         private readonly ImageTagRepository $imageTagRepository,
         private readonly DerivativeService $derivativeService,
+        private readonly string $rootProjectDir,
     ) {
     }
 
@@ -256,8 +258,8 @@ class ImageMapper
 
         $new_ids = [];
         foreach ($this->imageRepository->findBy(['id' => $ids]) as $image) {
-            $files = [];
-            $files[] = $image->getPath();
+            // paths are stored relative to the project directory (./upload/...), not to the current directory
+            $files = [Path::makeAbsolute((string) $image->getPath(), $this->rootProjectDir)];
 
             $fs = new Filesystem();
             $ok = true;

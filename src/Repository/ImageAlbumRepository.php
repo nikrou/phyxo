@@ -249,4 +249,28 @@ class ImageAlbumRepository extends ServiceEntityRepository
 
         return $qb->getQuery()->getResult();
     }
+
+    /**
+     * @param list<int> $image_ids
+     * @param list<int> $album_ids
+     *
+     * @return list<int>
+     */
+    public function findImageIdsOutsideAlbums(array $image_ids, array $album_ids): array
+    {
+        if ($image_ids === []) {
+            return [];
+        }
+
+        $qb = $this->createQueryBuilder('ia');
+        $qb->select('DISTINCT IDENTITY(ia.image) AS image');
+        $qb->where($qb->expr()->in('ia.image', ':image_ids'));
+        $qb->setParameter('image_ids', $image_ids);
+        if ($album_ids !== []) {
+            $qb->andWhere($qb->expr()->notIn('ia.album', ':album_ids'));
+            $qb->setParameter('album_ids', $album_ids);
+        }
+
+        return array_values(array_map(intval(...), $qb->getQuery()->getSingleColumnResult()));
+    }
 }

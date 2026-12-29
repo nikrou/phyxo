@@ -454,7 +454,7 @@ class Image
             $params['image_id'],
             $image->getMd5sum() // we force the md5sum to remain the same
         );
-        $service->getTagMapper()->sync_metadata([$image_id]);
+        $service->getTagMapper()->sync_metadata([$image_id], $service->getUserMapper()->getUser());
 
         return null;
     }
@@ -490,9 +490,9 @@ class Image
         if ($params['check_uniqueness']) {
             $image = null;
             if ('md5sum' === $service->getConf()['uniqueness_mode']) {
-                $image = $service->getImageMapper()->getRepository()->findBy(['md5sum' => $params['original_sum']]);
+                $image = $service->getImageMapper()->getRepository()->findOneBy(['md5sum' => $params['original_sum']]);
             } elseif ('filename' === $service->getConf()['uniqueness_mode']) {
-                $image = $service->getImageMapper()->getRepository()->findBy(['file' => $params['original_filename']]);
+                $image = $service->getImageMapper()->getRepository()->findOneBy(['file' => $params['original_filename']]);
             }
 
             if (!is_null($image)) {
@@ -524,7 +524,7 @@ class Image
             $params['image_id'] > 0 ? $params['image_id'] : null,
             $params['original_sum']
         );
-        $service->getTagMapper()->sync_metadata([$image_id]);
+        $service->getTagMapper()->sync_metadata([$image_id], $service->getUserMapper()->getUser());
 
         $image = $service->getImageMapper()->getRepository()->find($image_id);
         if (isset($params['name'])) {
@@ -544,18 +544,14 @@ class Image
         }
         $service->getImageMapper()->getRepository()->addOrUpdateImage($image);
 
-        $url_params = ['image_id' => $image_id];
+        $album_id = null;
 
         // let's add links between the image and the categories
         if (isset($params['categories'])) {
             self::addImageAlbumRelations($service, $image_id, $params['categories'], $replace_mode = false);
 
             if (preg_match('/^\d+/', (string) $params['categories'], $matches)) {
-                $category_id = $matches[0];
-
-                $album = $service->getAlbumMapper()->getRepository()->find($category_id);
-                $url_params['type'] = 'category';
-                $url_params['element_id'] = $album->getId();
+                $album_id = (int) $matches[0];
             }
         }
 
@@ -568,7 +564,7 @@ class Image
 
         return [
             'image_id' => $image_id,
-            'url' => $service->getRouter()->generate('picture', $url_params),
+            'url' => self::getPictureUrl($service, $image, $album_id),
         ];
     }
 
@@ -600,13 +596,13 @@ class Image
             $service,
             $_FILES['image']['tmp_name'],
             $_FILES['image']['name'],
-            $params['category'],
+            $params['category'] ?? [],
             8,
             $params['image_id'] > 0 ? $params['image_id'] : null
         );
-        $service->getTagMapper()->sync_metadata([$image_id]);
+        $service->getTagMapper()->sync_metadata([$image_id], $service->getUserMapper()->getUser());
 
-        $image = $service->getImageMapper()->getRepository()->find($params['image_id']);
+        $image = $service->getImageMapper()->getRepository()->find($image_id);
         if (isset($params['name'])) {
             $image->setName($params['name']);
         }
@@ -620,7 +616,7 @@ class Image
         }
 
         if (isset($params['level'])) {
-            $image->setLevel($params['level']);
+            $image->setLevel(UserPrivacyLevelType::from($params['level']));
         }
 
         if (isset($params['date_creation'])) {
@@ -645,17 +641,9 @@ class Image
             $service->getTagMapper()->addTags($tag_ids, [$image_id], $service->getUserMapper()->getUser());
         }
 
-        $url_params = ['image_id' => $image_id];
-
-        if (!empty($params['category'])) {
-            $album = $service->getAlbumMapper()->getRepository()->fin($params['category'][0]);
-            $url_params['type'] = 'category';
-            $url_params['element_id'] = $album->getId();
-        }
-
         return [
             'image_id' => $image_id,
-            'url' => $service->getRouter()->generate('picture', $url_params),
+            'url' => self::getPictureUrl($service, $image, $params['category'][0] ?? null),
         ];
     }
 
@@ -1114,63 +1102,56 @@ class Image
          * 2. associate with album 456 on automatic rank
          * 3. associate with album 789 on automatic rank
          */
-        $album_ids = [];
-        $rank_on_album = [];
-        $search_current_ranks = false;
+        $ranks = [];
+        foreach (explode(';', (string) $categories_string) as $token) {
+            [$album_id, $rank] = [...explode(',', $token), 'auto'];
 
-        $tokens = explode(';', $categories_string);
-        foreach ($tokens as $token) {
-            [$album_id, $rank] = explode(',', $token);
-
-            if (!preg_match('/^\d+$/', $album_id)) {
-                continue;
+            if (preg_match('/^\d+$/', $album_id)) {
+                $ranks[(int) $album_id] = is_numeric($rank) ? (int) $rank : null;
             }
-
-            $album_ids[] = $album_id;
-
-            $rank = 'auto';
-            $rank_on_album[$album_id] = $rank;
-
-            $search_current_ranks = true;
         }
 
-        $album_ids = array_unique($album_ids);
-
-        if ($album_ids === []) {
+        if ($ranks === []) {
             return new Error(
                 500,
                 '[\Phyxo\Functions\Ws\Images::addImageAlbumRelations] there is no category defined in "' . $categories_string . '"'
             );
         }
 
-        $image = $service->getImageMapper()->getRepository()->find($image_id);
+        $image_album_repository = $service->getManagerRegistry()->getRepository(ImageAlbum::class);
 
-        // in case of replace mode, we first check the existing associations
         if ($replace_mode) {
-            $image->getImageAlbums()->clear();
-        }
-
-        $album_ids = [];
-        foreach ($service->getAlbumMapper()->getRepository()->findBy(['id' => $album_ids]) as $album) {
-            $album_ids[] = $album->getId();
-            if (!isset($current_rank_of[$album->getId()])) {
-                $current_rank_of[$album->getId()] = 0;
+            $old_album_ids = [];
+            foreach ($image_album_repository->findBy(['image' => $image_id]) as $image_album) {
+                if (!array_key_exists($image_album->getAlbum()->getId(), $ranks)) {
+                    $old_album_ids[] = $image_album->getAlbum()->getId();
+                }
             }
 
-            if ($rank_on_album[$album->getId()] === 'auto') {
-                $rank_on_album[$album->getId()] = 1;
+            if ($old_album_ids !== []) {
+                $image_album_repository->deleteByAlbum($old_album_ids, [$image_id]);
+                $service->getAlbumMapper()->updateAlbums($old_album_ids);
             }
-
-            $image_album = new ImageAlbum();
-            $image_album->setImage($image);
-            $image_album->setAlbum($album);
-            $image_album->setRank($rank_on_album[$album->getId()]);
-            $album->addImageAlbum($image_album);
         }
 
-        $service->getAlbumMapper()->updateAlbums($album_ids);
+        $service->getAlbumMapper()->associateImagesToAlbums([$image_id], array_keys($ranks));
+
+        foreach ($image_album_repository->findBy(['image' => $image_id, 'album' => array_keys(array_filter($ranks, is_int(...)))]) as $image_album) {
+            $image_album->setRank($ranks[$image_album->getAlbum()->getId()]);
+        }
+
+        $service->getManagerRegistry()->getManager()->flush();
 
         return null;
+    }
+
+    protected static function getPictureUrl(Server $service, EntityImage $image, ?int $album_id): string
+    {
+        return $service->getRouter()->generate('picture', [
+            'image_id' => $image->getId(),
+            'section' => $album_id === null ? 'file' : 'album',
+            'element_id' => $album_id ?? $image->getFile(),
+        ]);
     }
 
     /**
@@ -1268,7 +1249,8 @@ class Image
             if (is_null($image)) {
                 throw new Exception('this photo does not exist in the database');
             }
-            $file_path = $image->getPath();
+            // paths are stored relative to the parent of the upload directory (./upload/...), not to the current directory
+            $file_path = dirname((string) $upload_dir) . '/' . $image->getPath();
 
             // delete all physical files related to the photo (thumbnail, web site, HD)
             $service->getImageMapper()->deleteElementFiles([$image_id]);
@@ -1344,7 +1326,7 @@ class Image
             $image->setRotation($rotation);
 
             if (isset($level)) {
-                $image->setLevel($level);
+                $image->setLevel(UserPrivacyLevelType::from($level));
             }
             $service->getImageMapper()->getRepository()->addOrUpdateImage($image);
         } else {

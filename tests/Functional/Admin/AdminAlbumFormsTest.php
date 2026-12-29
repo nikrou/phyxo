@@ -116,6 +116,16 @@ class AdminAlbumFormsTest extends WebTestCase
         $this->assertSame('Seaside', $this->savedAlbums()[$this->beachId]['name']);
     }
 
+    public function testTheCommentOfAnAlbumCanBeEmptied(): void
+    {
+        foreach (['Lions and bears', ''] as $comment) {
+            $this->submit(sprintf('/admin/album/%d/edit', $this->zooId), 'submit', ['comment' => $comment]);
+
+            $this->getEntityManager()->clear();
+            $this->assertSame($comment, $this->getEntityManager()->find(Album::class, $this->zooId)?->getComment());
+        }
+    }
+
     public function testThePermissionsOfAnAlbumAreSaved(): void
     {
         $this->submit(sprintf('/admin/album/%d/permissions', $this->beachId), 'Save Settings', ['status' => Album::STATUS_PRIVATE]);
