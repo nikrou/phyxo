@@ -22,7 +22,7 @@
 	<ul>
 	    {% if search_words is defined %}
 		{% for word in search_words %}
-		    <li>{word}}</li>
+		    <li>{{word}}</li>
 		{% endfor %}
 	    {% endif %}
 
@@ -37,7 +37,7 @@
 		    </p>
 		    <ul>
 			{% for tag in search_tags %}
-			    <li>{{tag.name}}</li>
+			    <li>{{tag}}</li>
 			{% endfor %}
 		    </ul>
 		</li>

@@ -816,16 +816,11 @@ class AdminBatchManagerController extends AbstractController
         }
 
         if (!empty($bulk_manager_filter['tags'])) {
-            $image_ids = [];
-            foreach ($imageMapper->getRepository()->getImageIdsForTags(
+            $filter_sets[] = $imageMapper->getRepository()->getImageIdsForTags(
                 VisibleImageCriteria::forUser($this->user)->withoutLevelRestriction(),
                 array_map(strval(...), $bulk_manager_filter['tags']),
                 $bulk_manager_filter['tag_mode'] ?? 'AND'
-            ) as $image) {
-                $image_ids[] = $image->getId();
-            }
-
-            $filter_sets[] = $image_ids;
+            );
         }
 
         if (!empty($bulk_manager_filter['dimension'])) {

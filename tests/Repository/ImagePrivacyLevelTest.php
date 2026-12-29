@@ -93,7 +93,7 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertImages(['Beach', 'Family secret'], $this->imageRepository->searchDistinctIdInAlbum((int) $this->holidays->getId(), $this->family));
         $this->assertImages(['Beach'], $this->imageRepository->searchDistinctId($this->everybody));
         $this->assertImages(['Beach'], $this->imageRepository->getList([(int) $this->beach->getId(), (int) $this->secret->getId()], $this->everybody));
-        $this->assertImages(['Beach'], $this->imageRepository->getImageIdsForTags($this->everybody, [(string) $this->sea->getId()]));
+        $this->assertImageIds(['Beach'], $this->imageRepository->getImageIdsForTags($this->everybody, [(string) $this->sea->getId()]));
         $this->assertSame([['author' => 'Alice', 'counter' => 1]], $this->imageRepository->findGroupByAuthor($this->everybody));
         $this->assertImages(['Beach'], $this->imageRepository->findImagesPerDate(new DateTime('2026-01-01'), 'posted', $this->everybody));
         $this->assertImages(['Beach'], $this->imageRepository->findOneImagePerYear([2026], 'posted', $this->everybody));
@@ -387,9 +387,9 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertCount(2, $this->imageRepository->getImageIdsForTags($this->family, [$sea], 'OR'));
 
         // AND: every tag, OR: at least one
-        $this->assertImages(['Beach'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sun], 'AND'));
-        $this->assertImages(['Beach', 'Family secret'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sun], 'OR'));
-        $this->assertImages(['Beach', 'Family secret'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sea], 'AND'));
+        $this->assertImageIds(['Beach'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sun], 'AND'));
+        $this->assertImageIds(['Beach', 'Family secret'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sun], 'OR'));
+        $this->assertImageIds(['Beach', 'Family secret'], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $sea], 'AND'));
         $this->assertSame([], $this->imageRepository->getImageIdsForTags($this->family, [], 'OR'));
 
         // tags waiting for validation are ignored
@@ -397,11 +397,11 @@ class ImagePrivacyLevelTest extends KernelTestCase
         $this->assertSame([], $this->imageRepository->getImageIdsForTags($this->family, [$sea, $pending], 'AND'));
 
         // privacy level
-        $this->assertImages(['Beach'], $this->imageRepository->getImageIdsForTags($this->everybody, [$sea], 'OR'));
+        $this->assertImageIds(['Beach'], $this->imageRepository->getImageIdsForTags($this->everybody, [$sea], 'OR'));
 
         // forbidden albums: an image stays visible through another allowed album
         $noHolidays = new VisibleImageCriteria([(int) $this->holidays->getId()], UserPrivacyLevelType::FAMILY);
-        $this->assertImages(['Family secret'], $this->imageRepository->getImageIdsForTags($noHolidays, [$sea], 'OR'));
+        $this->assertImageIds(['Family secret'], $this->imageRepository->getImageIdsForTags($noHolidays, [$sea], 'OR'));
     }
 
     public function testUserFavorites(): void
@@ -743,6 +743,16 @@ class ImagePrivacyLevelTest extends KernelTestCase
     private function names(array $images): array
     {
         return array_values(array_map(static fn (Image $image): string => $image->getName(), $images));
+    }
+
+    /**
+     * @param list<string> $expectedNames
+     * @param list<int>    $imageIds
+     */
+    private function assertImageIds(array $expectedNames, array $imageIds): void
+    {
+        $this->assertSame(array_unique($imageIds), $imageIds);
+        $this->assertImages($expectedNames, $this->imageRepository->findBy(['id' => $imageIds]));
     }
 
     /**

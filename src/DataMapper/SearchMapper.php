@@ -54,7 +54,7 @@ class SearchMapper
     public function getRegularSearchResults(array $rules, User $user): array
     {
         $items = [];
-        $tag_items = [];
+        $tag_items = null;
 
         if (isset($rules['fields']['tags'])) {
             $tag_words = $rules['fields']['tags']['words'];
@@ -63,12 +63,12 @@ class SearchMapper
                 throw new InvalidArgumentException('Search rules for tags must contain a list of words and a mode.');
             }
 
-            foreach ($this->imageMapper->getRepository()->getImageIdsForTags(
-                VisibleImageCriteria::forUser($user),
-                $tag_words,
-                $tag_mode
-            ) as $image) {
-                $tag_items[] = $image->getId();
+            if ($tag_words !== []) {
+                $tag_items = $this->imageMapper->getRepository()->getImageIdsForTags(
+                    VisibleImageCriteria::forUser($user),
+                    $tag_words,
+                    $tag_mode
+                );
             }
         }
 
@@ -88,10 +88,10 @@ class SearchMapper
             $items[] = $image->getId();
         }
 
-        if ($tag_items !== []) {
+        if ($tag_items !== null) {
             switch ($rules['mode']) {
                 case 'AND':
-                    $items = $items === [] ? $tag_items : array_values(array_intersect($items, $tag_items));
+                    $items = array_values(array_intersect($items, $tag_items));
                     break;
                 case 'OR':
                     $items = array_unique([...$items, ...$tag_items]);

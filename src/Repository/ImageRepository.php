@@ -890,13 +890,13 @@ class ImageRepository extends ServiceEntityRepository
     /**
      * @param int[] $album_ids
      *
-     * @return list<array{album_id: int|string, ref_date: string}>
+     * @return list<array{album_id: int|string, ref_date: string|null}>
      */
     public function getReferenceDateForAlbums(string $field, string $minmax, array $album_ids): array
     {
         $qb = $this->createQueryBuilder('i');
         $qb->leftJoin('i.imageAlbums', 'ia');
-        $qb->select('IDENTITY(ia.album) AS album_id, ' . $minmax . '(' . $field . ') AS ref_date');
+        $qb->select('IDENTITY(ia.album) AS album_id, ' . $minmax . '(i.' . $field . ') AS ref_date');
         $qb->where($qb->expr()->in('ia.album', $album_ids));
         $qb->groupBy('ia.album');
 
@@ -930,14 +930,20 @@ class ImageRepository extends ServiceEntityRepository
         $clauses = [];
         foreach (['file', 'name', 'comment', 'author'] as $field) {
             if (isset($rules['fields'][$field]) && is_array($rules['fields'][$field]['words'])) {
+                $wordClauses = [];
                 foreach ($rules['fields'][$field]['words'] as $i => $word) {
+                    $parameter = $field . $i;
                     if ($field === 'author') {
-                        $clauses[] = $qb->expr()->eq('i.' . $field, ':value' . $i);
-                        $qb->setParameter('value' . $i, $word);
+                        $wordClauses[] = $qb->expr()->eq('i.' . $field, ':' . $parameter);
+                        $qb->setParameter($parameter, $word);
                     } else {
-                        $clauses[] = $qb->expr()->like('i.' . $field, ':value' . $i);
-                        $qb->setParameter('value' . $i, '%' . $word . '%');
+                        $wordClauses[] = $qb->expr()->like('i.' . $field, ':' . $parameter);
+                        $qb->setParameter($parameter, '%' . $word . '%');
                     }
+                }
+
+                if ($wordClauses !== []) {
+                    $clauses[] = ($rules['fields'][$field]['mode'] ?? 'AND') === 'OR' ? $qb->expr()->orX(...$wordClauses) : $qb->expr()->andX(...$wordClauses);
                 }
             }
         }
@@ -960,6 +966,10 @@ class ImageRepository extends ServiceEntityRepository
             $clauses = [];
             if (isset($rules['fields']['allwords']['words']) && is_array($rules['fields']['allwords']['words'])) {
                 foreach ($rules['fields']['allwords']['words'] as $i => $word) {
+                    if ($word === '') {
+                        continue;
+                    }
+
                     $orClauses = [];
                     foreach ($fields as $field) {
                         $orClauses[] = $qb->expr()->like('i.' . $field, ':word' . $i);
@@ -970,19 +980,26 @@ class ImageRepository extends ServiceEntityRepository
                 }
             }
 
-            $qb->$whereMethod(...$clauses);
+            if ($clauses !== []) {
+                $words = ($rules['fields']['allwords']['mode'] ?? 'AND') === 'OR' ? $qb->expr()->orX() : $qb->expr()->andX();
+                $qb->$whereMethod($words->addMultiple($clauses));
+            }
         }
 
         foreach (['date_available', 'date_creation'] as $datefield) {
             foreach (['after', 'before'] as $suffix) {
                 $key = $datefield . '-' . $suffix;
 
-                if (isset($rules['fields'][$key])) {
-                    $sign = $suffix === 'after' ? ' >' : ' <';
-                    $sign .= $rules['fields'][$key]['inc'] ? '=' : '';
+                if (isset($rules['fields'][$key]) && is_string($rules['fields'][$key]['date'])) {
+                    // the dates of images have a time, a limit is a whole day
+                    $limit = new DateTimeImmutable($rules['fields'][$key]['date']);
+                    if (($suffix === 'before') === (bool) $rules['fields'][$key]['inc']) {
+                        $limit = $limit->modify('+1 day');
+                    }
 
-                    $qb->$whereMethod('i.' . $datefield . $sign . ':date_value');
-                    $qb->setParameter('date_value', $rules['fields'][$key]['date']);
+                    $parameter = $datefield . '_' . $suffix;
+                    $qb->$whereMethod('i.' . $datefield . ($suffix === 'after' ? ' >= :' : ' < :') . $parameter);
+                    $qb->setParameter($parameter, $limit);
                 }
             }
         }
@@ -1030,9 +1047,9 @@ class ImageRepository extends ServiceEntityRepository
      *
      * @param array<int|string> $tag_ids
      *
-     * @return Image[]
+     * @return list<int>
      */
-    public function getImageIdsForTags(VisibleImageCriteria $access, array $tag_ids = [], string $mode = 'AND')
+    public function getImageIdsForTags(VisibleImageCriteria $access, array $tag_ids = [], string $mode = 'AND'): array
     {
         if ($tag_ids === []) {
             return [];
@@ -1040,7 +1057,10 @@ class ImageRepository extends ServiceEntityRepository
 
         $tagIds = array_values(array_unique(array_map(intval(...), $tag_ids)));
 
-        return $access->with(tagIds: $tagIds, allTags: $mode === 'AND')->apply($this->createQueryBuilder('i'), 'i')->getQuery()->getResult();
+        $qb = $access->with(tagIds: $tagIds, allTags: $mode === 'AND')->apply($this->createQueryBuilder('i'), 'i');
+        $qb->select('i.id');
+
+        return array_values(array_map(intval(...), $qb->getQuery()->getSingleColumnResult()));
     }
 
     /**

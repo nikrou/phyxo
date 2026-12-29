@@ -174,10 +174,7 @@ class TagController extends AbstractController
 
         $tpl_params['TITLE'] = $this->getTagsContentTitle($translator, $tpl_params['tags']);
 
-        $tpl_params['items'] = [];
-        foreach ($imageMapper->getRepository()->getImageIdsForTags(VisibleImageCriteria::forUser($appUserService->getUser()), $requested_tag_ids) as $image) {
-            $tpl_params['items'][] = $image->getId();
-        }
+        $tpl_params['items'] = $imageMapper->getRepository()->getImageIdsForTags(VisibleImageCriteria::forUser($appUserService->getUser()), $requested_tag_ids);
 
         if ($tpl_params['items'] !== []) {
             $nb_image_page = $appUserService->getUser()->getUserInfos()->getNbImagePage();

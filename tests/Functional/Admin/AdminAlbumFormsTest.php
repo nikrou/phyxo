@@ -17,8 +17,10 @@ use App\Entity\Language;
 use App\Entity\Theme;
 use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
+use DateTime;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Zenstruck\Foundry\Test\Factories;
@@ -156,6 +158,27 @@ class AdminAlbumFormsTest extends WebTestCase
         $this->submit('/admin/albums', 'Save order', ['order_by' => 'name ASC']);
 
         $this->assertLessThan($this->savedAlbums()[$this->zooId]['rank'], $this->savedAlbums()[$this->beachId]['rank']);
+    }
+
+    #[TestWith(['date_available ASC', false])]
+    #[TestWith(['date_available DESC', true])]
+    #[TestWith(['date_creation ASC', false])]
+    #[TestWith(['date_creation DESC', true])]
+    public function testTheAlbumsOfTheRootAreSortedByDate(string $order, bool $beachFirst): void
+    {
+        // the photo of the zoo is older and has no creation date
+        $beach = $this->getEntityManager()->find(Album::class, $this->beachId);
+        $this->assertNotNull($beach);
+        $this->createImage('Sunset', [$beach])->setDateAvailable(new DateTime('2026-02-01'))->setDateCreation(new DateTime('2020-02-01'));
+        $this->getEntityManager()->flush();
+        $this->getEntityManager()->clear();
+
+        foreach ([false, true] as $recursive) {
+            $this->submit('/admin/albums', 'Save order', ['order_by' => $order, 'recursive' => $recursive]);
+
+            $albums = $this->savedAlbums();
+            $this->assertSame($beachFirst, $albums[$this->beachId]['rank'] < $albums[$this->zooId]['rank']);
+        }
     }
 
     public function testTheSubAlbumsOfAnAlbumAreSortedByName(): void
