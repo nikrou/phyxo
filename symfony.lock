@@ -54,7 +54,13 @@
         "version": "3.3.4"
     },
     "doctrine/deprecations": {
-        "version": "v0.5.3"
+        "version": "1.2",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "1.0",
+            "ref": "fdd756167454623e21f1d769c5b814b243782a67"
+        }
     },
     "doctrine/doctrine-bundle": {
         "version": "3.4",
@@ -519,7 +525,13 @@
         "version": "v5.4.5"
     },
     "symfony/property-info": {
-        "version": "v5.4.3"
+        "version": "8.2",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "8.2",
+            "ref": "46c0212530169ce92351ce7d58336db04f77c2a6"
+        }
     },
     "symfony/routing": {
         "version": "8.2",
