@@ -124,7 +124,7 @@ class AdminHistoryController extends AbstractController
                 $max_pages = $historySummary->getNbPages();
             }
 
-            $datas[$historySummary->$method()] = $historySummary->getNbPages();
+            $datas[$historySummary->{$method}()] = $historySummary->getNbPages();
         }
 
         $numberOfPages = array_sum($datas);

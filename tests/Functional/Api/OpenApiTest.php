@@ -11,6 +11,8 @@
 
 namespace App\Tests\Functional\Api;
 
+use App\OpenApi\OpenApiFactory;
+
 class OpenApiTest extends ApiTestCase
 {
     private const array OPERATION_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
@@ -30,7 +32,7 @@ class OpenApiTest extends ApiTestCase
 
         foreach ($this->getOperations($openApi) as $name => $operation) {
             foreach ($operation['tags'] as $tagName) {
-                $this->assertArrayHasKey('parent', $tags[$tagName] ?? [], sprintf('Tag "%s" of %s is missing from App\OpenApi\OpenApiFactory::GROUPS.', $tagName, $name));
+                $this->assertArrayHasKey('parent', $tags[$tagName] ?? [], sprintf('Tag "%s" of %s is missing from ' . OpenApiFactory::class . '::GROUPS.', $tagName, $name));
             }
         }
     }

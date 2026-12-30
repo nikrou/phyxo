@@ -93,7 +93,7 @@ class InstallController extends AbstractController
         }
 
         $stepMethod = $step . 'Step';
-        $tpl_params = array_merge($tpl_params, $this->$stepMethod($request, $language));
+        $tpl_params = array_merge($tpl_params, $this->{$stepMethod}($request, $language));
 
         if ($step !== $tpl_params['STEP']) {
             return $this->redirectToRoute('install', ['step' => $tpl_params['STEP'], 'language' => $language]);

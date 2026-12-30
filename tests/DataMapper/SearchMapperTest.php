@@ -87,8 +87,8 @@ class SearchMapperTest extends KernelTestCase
     public function testSearchBetweenTwoDates(string $dateField): void
     {
         $setDate = $dateField === 'date_available' ? 'setDateAvailable' : 'setDateCreation';
-        $this->beach->$setDate(new DateTime('2020-06-15 10:00:00'));
-        $this->mountain->$setDate(new DateTime('2010-06-15 10:00:00'));
+        $this->beach->{$setDate}(new DateTime('2020-06-15 10:00:00'));
+        $this->mountain->{$setDate}(new DateTime('2010-06-15 10:00:00'));
         $this->getEntityManager()->flush();
 
         $this->assertSame([$this->beach->getId()], $this->search([

@@ -949,7 +949,7 @@ class ImageRepository extends ServiceEntityRepository
         }
 
         if ($clauses !== []) {
-            $qb->$whereMethod(...$clauses);
+            $qb->{$whereMethod}(...$clauses);
         }
 
         if (isset($rules['fields']['cat'])) {
@@ -982,7 +982,7 @@ class ImageRepository extends ServiceEntityRepository
 
             if ($clauses !== []) {
                 $words = ($rules['fields']['allwords']['mode'] ?? 'AND') === 'OR' ? $qb->expr()->orX() : $qb->expr()->andX();
-                $qb->$whereMethod($words->addMultiple($clauses));
+                $qb->{$whereMethod}($words->addMultiple($clauses));
             }
         }
 
@@ -998,7 +998,7 @@ class ImageRepository extends ServiceEntityRepository
                     }
 
                     $parameter = $datefield . '_' . $suffix;
-                    $qb->$whereMethod('i.' . $datefield . ($suffix === 'after' ? ' >= :' : ' < :') . $parameter);
+                    $qb->{$whereMethod}('i.' . $datefield . ($suffix === 'after' ? ' >= :' : ' < :') . $parameter);
                     $qb->setParameter($parameter, $limit);
                 }
             }

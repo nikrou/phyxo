@@ -193,7 +193,7 @@ class AlbumRepository extends ServiceEntityRepository
         }
 
         if ($forbidden_albums !== []) {
-            $qb->$method($qb->expr()->notIn('a.id', $forbidden_albums));
+            $qb->{$method}($qb->expr()->notIn('a.id', $forbidden_albums));
         }
 
         return $qb;

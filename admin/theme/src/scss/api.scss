@@ -12,11 +12,9 @@
   border-radius: var(--bs-border-radius);
 }
 
-// RapiDoc 15.2.1, in focused mode, titles each operation with the name of its tag (AdminTag) instead of its
-// summary (Tags): focused-endpoint-template.js passes tag.name, not tag.displayName. Remove once fixed upstream:
-// https://github.com/rapi-doc/RapiDoc/issues/1294
-#api-reference rapi-doc::part(section-operation-tag) {
-  display: none;
+#api-reference rapi-doc::part(heading),
+#api-reference rapi-doc::part(section-navbar-label) {
+  text-transform: none;
 }
 
 // The rules below apply inside RapiDoc: api.ts gives this stylesheet as its css-file.
