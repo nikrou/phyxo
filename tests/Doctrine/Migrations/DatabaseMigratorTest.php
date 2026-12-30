@@ -44,6 +44,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Phyxo\Image\WatermarkParams;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -57,6 +58,7 @@ use Zenstruck\Foundry\Test\ResetDatabase;
  * Out of the transaction of DAMA: on MySQL, a CREATE or DROP TABLE commits it.
  */
 #[SkipDatabaseRollback]
+#[Group('migrations')]
 class DatabaseMigratorTest extends KernelTestCase
 {
     // the first test class resets the database for all of them: without this trait, the classes that follow would not have ConfigurationStory

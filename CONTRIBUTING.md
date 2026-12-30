@@ -32,7 +32,8 @@ entities:
 
 ```sh
 composer phpunit
-composer phpunit -- --coverage-html=coverage   # with a coverage report
+composer phpunit-fast       # without the tests of the database migrations, the slowest ones
+make unit-tests-coverage    # with a coverage report (needs Xdebug)
 ```
 
 ### Behat

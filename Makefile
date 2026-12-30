@@ -206,11 +206,11 @@ behat-pgsql: ## execute behat tests on PostgreSQL (BEHAT_PGSQL_URL of .env.test.
 unit-tests: ## execute unit tests with each supported PHP version
 	@for version in $(PHP_VERSIONS); do					\
 		echo "==> PHPUnit (PHP $$version)";				\
-		php$$version ./bin/phpunit --testdox || exit 1;			\
+		XDEBUG_MODE=off php$$version ./bin/phpunit --testdox || exit 1;	\
 	done
 
 unit-tests-coverage: ## execute unit tests with coverage
-	@./bin/phpunit --testdox --coverage-html=coverage
+	@XDEBUG_MODE=coverage ./bin/phpunit --testdox --coverage-html=coverage
 
 front-tests: ## execute front-end tests (Vitest)
 	@cd admin/theme && npm test --silent
