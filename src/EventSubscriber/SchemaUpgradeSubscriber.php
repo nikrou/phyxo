@@ -12,11 +12,15 @@
 namespace App\EventSubscriber;
 
 use App\Doctrine\Migrations\DatabaseMigrator;
+use App\Services\ThemeManager;
+use Closure;
+use Exception;
 use Override;
 use Phyxo\Conf;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\DependencyInjection\Attribute\WhenNot;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -43,6 +47,9 @@ class SchemaUpgradeSubscriber implements EventSubscriberInterface
         private readonly string $phyxoVersion,
         #[Autowire('%kernel.project_dir%/var/migrations.lock')]
         private readonly string $lockFile,
+        /** @var Closure(): ThemeManager */
+        #[AutowireServiceClosure(ThemeManager::class)]
+        private readonly Closure $themeManager,
     ) {
     }
 
@@ -83,6 +90,7 @@ class SchemaUpgradeSubscriber implements EventSubscriberInterface
             $applied = $this->databaseMigrator->migrate();
             // the migrations can add parameters that this request reads
             $this->conf->loadFromDB();
+            $this->publishThemeAssets();
             $this->conf->addOrUpdateParam(self::VERSION_PARAM, $this->phyxoVersion);
 
             if ($applied !== []) {
@@ -94,6 +102,16 @@ class SchemaUpgradeSubscriber implements EventSubscriberInterface
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock);
+        }
+    }
+
+    private function publishThemeAssets(): void
+    {
+        try {
+            ($this->themeManager)()->publishAssets();
+        } catch (Exception $exception) {
+            // the gallery works with the files already published
+            $this->logger->error('The assets of the themes cannot be published in public/themes: run phyxo:assets:install', ['exception' => $exception]);
         }
     }
 }

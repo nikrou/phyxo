@@ -13,6 +13,7 @@ namespace App\Tests\Update;
 
 use App\Enum\ExtensionCategory;
 use App\Repository\ThemeRepository;
+use App\Services\ThemeAssetsPublisher;
 use App\Update\ArchiveExtractor;
 use App\Update\ExtensionInstaller;
 use App\Update\ExtensionServer;
@@ -183,7 +184,7 @@ class ExtensionInstallerTest extends TestCase
             $this->themes->reveal(),
             $this->languages->reveal(),
             $this->themeRepository->reveal(),
-            new DirectoryManager(new Filesystem()),
+            new ThemeAssetsPublisher(new DirectoryManager(new Filesystem()), new Filesystem(), $this->workspace . '/themes', $this->workspace . '/public_themes'),
             $this->workspace . '/plugins',
             $this->workspace . '/themes',
             $this->workspace . '/translations',

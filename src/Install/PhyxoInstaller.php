@@ -13,6 +13,7 @@ namespace App\Install;
 
 use App\Doctrine\Migrations\DatabaseMigrator;
 use App\Doctrine\ProjectDirEnvVarProcessor;
+use App\Services\ThemeAssetsPublisher;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\DriverException;
@@ -72,6 +73,7 @@ class PhyxoInstaller
         private readonly string $defaultTheme,
         private readonly string $prefix,
         private readonly TranslatorInterface $translator,
+        private readonly ThemeAssetsPublisher $themeAssetsPublisher,
     ) {
         $this->localEnvFile = sprintf('%s/.env.local', $this->rootProjectDir);
     }
@@ -208,6 +210,9 @@ class PhyxoInstaller
         if ($conn->createSchemaManager()->tablesExist([$db_prefix . 'config'])) {
             throw new Exception($this->translator->trans('Tables prefixed with "{prefix}" already exist in database "{database}". Choose another prefix or empty the database.', ['prefix' => $db_prefix, 'database' => (string) $db_params['db_name']], 'install'));
         }
+
+        // before the tables: an installation that fails after their creation cannot be started again
+        $this->themeAssetsPublisher->publish($this->defaultTheme);
 
         new DatabaseMigrator($conn, $db_prefix, $this->rootProjectDir)->migrate();
 

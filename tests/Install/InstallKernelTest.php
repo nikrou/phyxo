@@ -14,6 +14,7 @@ namespace App\Tests\Install;
 use App\Controller\InstallController;
 use App\InstallKernel;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,9 +24,14 @@ class InstallKernelTest extends TestCase
 {
     private ?InstallKernel $kernel = null;
 
-    public function testContainerCompiles(): void
+    /**
+     * Some services are not registered in the test environment.
+     */
+    #[TestWith(['test'])]
+    #[TestWith(['prod'])]
+    public function testContainerCompiles(string $environment): void
     {
-        $this->kernel = new InstallKernel('test', true);
+        $this->kernel = new InstallKernel($environment, true);
         $this->kernel->boot();
 
         $this->assertTrue($this->kernel->getContainer()->has(InstallController::class));

@@ -22,6 +22,7 @@ use Override;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Session\SessionFactoryInterface;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -35,6 +36,7 @@ class ThemesPageTest extends WebTestCase
     private KernelBrowser $client;
 
     private string $themeDir;
+    private string $publicDir;
 
     #[Override]
     protected function setUp(): void
@@ -44,7 +46,10 @@ class ThemesPageTest extends WebTestCase
         $themesDir = static::getContainer()->getParameter('themes_dir');
         $this->assertIsString($themesDir);
         $this->themeDir = $themesDir . '/' . self::THEME;
-        // a theme without class nor assets changes neither the container nor the public directory
+        $publicThemesDir = static::getContainer()->getParameter('public_themes_dir');
+        $this->assertIsString($publicThemesDir);
+        $this->publicDir = $publicThemesDir . '/' . self::THEME;
+        // a theme without class does not change the container
         new Filesystem()->dumpFile($this->themeDir . '/config.yaml', "name: PHPUnit theme\nversion: 1.0.0\nauthor: Phyxo\nparent: treflez\n");
 
         $entityManager = $this->getEntityManager();
@@ -64,9 +69,51 @@ class ThemesPageTest extends WebTestCase
     #[Override]
     protected function tearDown(): void
     {
-        new Filesystem()->remove($this->themeDir);
+        new Filesystem()->remove([$this->publicDir, $this->themeDir]);
 
         parent::tearDown();
+    }
+
+    public function testOnlyAnActiveThemeHasItsAssetsInThePublicDirectory(): void
+    {
+        new Filesystem()->dumpFile($this->themeDir . '/build/theme.css', 'css');
+        $theme = '#theme-' . self::THEME;
+
+        $this->client->submit($this->client->request('GET', '/admin/themes')->filter($theme)->selectButton('Activate')->form());
+        $this->assertFileExists($this->publicDir . '/theme.css');
+
+        $this->client->submit($this->client->request('GET', '/admin/themes')->filter($theme)->selectButton('Deactivate')->form());
+        $this->assertFalse(file_exists($this->publicDir) || is_link($this->publicDir));
+        $this->assertFileExists($this->themeDir . '/build/theme.css');
+    }
+
+    public function testAVisitorSeesTheDefaultThemeOfTheGallery(): void
+    {
+        $this->getEntityManager()->persist(new Theme()->setId(self::THEME)->setName('PHPUnit theme'));
+        $this->getEntityManager()->getRepository(UserInfos::class)->findOneBy(['status' => UserStatusType::GUEST])?->setTheme(self::THEME);
+        $this->getEntityManager()->flush();
+        new Filesystem()->dumpFile($this->themeDir . '/template/about.html.twig', 'Page of the PHPUnit theme');
+        $this->client->getCookieJar()->clear();
+
+        $this->client->request('GET', '/about');
+
+        $this->assertSame('Page of the PHPUnit theme', $this->client->getResponse()->getContent());
+    }
+
+    public function testTheUserOfAnInactiveThemeSeesTheDefaultTheme(): void
+    {
+        new Filesystem()->dumpFile($this->themeDir . '/template/about.html.twig', 'Page of the PHPUnit theme');
+        /** @var SessionFactoryInterface $sessionFactory */
+        $sessionFactory = static::getContainer()->get('session.factory');
+        $session = $sessionFactory->createSession();
+        $session->setId((string) $this->client->getCookieJar()->get($session->getName())?->getValue());
+        $session->set('_theme', self::THEME);
+        $session->save();
+
+        $this->client->request('GET', '/about');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringNotContainsString('Page of the PHPUnit theme', (string) $this->client->getResponse()->getContent());
     }
 
     public function testAThemeIsActivatedSetAsDefaultDeactivatedThenDeleted(): void

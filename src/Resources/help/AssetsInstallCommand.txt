@@ -1,4 +1,4 @@
-The <info>%command.name%</info> command installs all themes web assets into a given
+The <info>%command.name%</info> command installs the web assets of the active themes into a given
 directory (e.g. the <comment>public</comment> directory).
 
   <info>php %command.full_name% public</info>
@@ -6,8 +6,9 @@ directory (e.g. the <comment>public</comment> directory).
 A "themes" directory will be created inside the target directory and the
 "build" directory of each theme will be copied into it.
 
-You can install assets for a theme by usign <comment>theme</comment> argument.
-By default installation applies for all themes
+Use the <comment>theme</comment> argument to install the assets of one theme only, active or not.
+By default, the command installs the assets of the active themes and of their parents,
+and removes the ones of the inactive themes from the target directory.
 
 To create a symlink to each theme instead of copying its assets, use the
 <info>--symlink</info> option (will fall back to hard copies when symbolic links aren't possible:

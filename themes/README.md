@@ -95,6 +95,7 @@ webpack and [webpack-assets-manifest](https://github.com/webdeveric/webpack-asse
 `treflez/webpack.config.js`). Paths in the manifest are relative to the root of the gallery: `themes/mytheme/…`.
 
 When the theme is activated, `build/` is linked (or copied when links are not possible) to `public/themes/mytheme`.
+The directory `public/themes/` only holds the active themes and their parents.
 In templates, get the URL of an asset from the manifest with `phyxo_asset()`:
 
 ```twig
@@ -283,7 +284,8 @@ These actions are done from the themes list of the admin area.
 - **Activation** records the theme in the database, so that it can be chosen as the default theme or by users.
   It is refused when the `parent` theme is missing. `build/` is then linked to `public/themes/<theme id>`
   (see "Assets").
-- **Deactivation** removes the theme from the database. The last active theme cannot be deactivated.
+- **Deactivation** removes the theme from the database, and `public/themes/<theme id>` unless the theme is the parent
+  of an active theme. The last active theme cannot be deactivated. The users who chose the theme get the default theme.
 - **Deletion** is only possible for an inactive theme that no other theme uses as `parent`. It removes the theme
   directory and the settings of the theme.
 

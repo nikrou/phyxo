@@ -9,6 +9,7 @@
 ;; tests
 /coverage
 /tests/media/
+/tests/public_themes/
 /tests/upload/
 
 ;; data

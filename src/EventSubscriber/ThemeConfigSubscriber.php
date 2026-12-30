@@ -12,6 +12,7 @@
 namespace App\EventSubscriber;
 
 use App\Enum\ExtensionType;
+use App\Services\CurrentTheme;
 use App\Services\ExtensionSettingsManager;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -23,7 +24,7 @@ class ThemeConfigSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly ExtensionSettingsManager $extensionSettingsManager,
         private readonly Environment $twig,
-        private readonly string $defaultTheme,
+        private readonly CurrentTheme $currentTheme,
     ) {
     }
 
@@ -33,8 +34,8 @@ class ThemeConfigSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $theme = $event->getRequest()->getSession()->get('_theme', $this->defaultTheme);
-        $settings = is_string($theme) ? $this->extensionSettingsManager->load(ExtensionType::THEME, $theme) : null;
+        $theme = $this->currentTheme->getId($event->getRequest());
+        $settings = $this->extensionSettingsManager->load(ExtensionType::THEME, $theme);
         if ($settings !== null) {
             $this->twig->addGlobal('theme_config', $settings);
         }

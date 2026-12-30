@@ -26,6 +26,9 @@ class DirectoryManager
     ) {
     }
 
+    /**
+     * @return self::METHOD_*
+     */
     public function relativeSymlinkWithFallback(string $originDir, string $targetDir): string
     {
         try {
@@ -38,6 +41,9 @@ class DirectoryManager
         return $method;
     }
 
+    /**
+     * @return self::METHOD_*
+     */
     public function absoluteSymlinkWithFallback(string $originDir, string $targetDir): string
     {
         try {
@@ -67,6 +73,9 @@ class DirectoryManager
         }
     }
 
+    /**
+     * @return self::METHOD_*
+     */
     public function hardCopy(string $originDir, string $targetDir): string
     {
         $this->fs->mkdir($targetDir, 0777);

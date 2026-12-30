@@ -11,6 +11,7 @@
 
 namespace App\EventSubscriber;
 
+use App\Services\CurrentTheme;
 use App\Twig\ThemeLoader;
 use Phyxo\Theme\Themes;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -22,7 +23,7 @@ class ThemePathSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly ThemeLoader $themeLoader,
         private readonly string $themesDir,
-        private readonly string $defaultTheme,
+        private readonly CurrentTheme $currentTheme,
     ) {
     }
 
@@ -45,7 +46,7 @@ class ThemePathSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $theme = $request->getSession()->get('_theme', $this->defaultTheme);
+        $theme = $this->currentTheme->getId($request);
         if (is_dir($this->themesDir . '/' . $theme . '/template')) {
             $request->attributes->set('_theme', $theme);
             $this->themeLoader->addPath($this->themesDir . '/' . $theme . '/template');

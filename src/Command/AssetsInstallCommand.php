@@ -11,8 +11,8 @@
 
 namespace App\Command;
 
-use App\DataMapper\UserMapper;
-use App\Repository\ThemeRepository;
+use App\Services\ThemeAssetsPublisher;
+use App\Services\ThemeManager;
 use App\Utils\DirectoryManager;
 use Exception;
 use InvalidArgumentException;
@@ -24,21 +24,18 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Filesystem\Filesystem;
 
 #[AsCommand(
     name: 'phyxo:assets:install',
-    description: 'Install themes web assets under a public directory',
+    description: 'Install the web assets of the active themes under a public directory',
 )]
 class AssetsInstallCommand extends Command
 {
     public function __construct(
         private readonly string $rootProjectDir,
-        private readonly string $themesDir,
-        private readonly ThemeRepository $themeRepository,
-        private readonly UserMapper $userMapper,
-        private readonly DirectoryManager $directoryManager,
-        private readonly Filesystem $fs,
+        private readonly Themes $themes,
+        private readonly ThemeManager $themeManager,
+        private readonly ThemeAssetsPublisher $assetsPublisher,
     ) {
         parent::__construct();
     }
@@ -67,8 +64,6 @@ class AssetsInstallCommand extends Command
             }
         }
 
-        $targetDir = $targetArg . '/themes';
-
         $io = new SymfonyStyle($input, $output);
         $io->newLine();
 
@@ -86,38 +81,25 @@ class AssetsInstallCommand extends Command
         $rows = [];
         $copyUsed = false;
         $exitCode = 0;
-        $validAssetDirs = [];
 
-        $themes = new Themes($this->themeRepository, $this->userMapper);
-        $themes->setRootPath($this->themesDir);
-        foreach ($themes->getFsThemes() as $theme) {
-            if ($input->getArgument('theme') && $theme['id'] !== $input->getArgument('theme')) {
+        $publicThemesDir = $targetArg . '/themes';
+        $onlyTheme = $input->getArgument('theme');
+        $themeIds = $onlyTheme ? [$onlyTheme] : $this->themeManager->getThemesInUse();
+        foreach ($this->themes->getFsThemes() as $theme) {
+            if (!in_array($theme['id'], $themeIds, true)) {
                 continue;
             }
-
-            if (!is_dir($originDir = $this->themesDir . '/' . $theme['id'] . '/build')) {
-                continue;
-            }
-
-            $assetDir = $theme['id'];
-            $targetDir = $targetDir . '/' . $assetDir;
-            $validAssetDirs[] = $assetDir;
 
             if ($output->getVerbosity() >= OutputInterface::VERBOSITY_VERBOSE) {
-                $message = sprintf("%s\n-> %s", $theme['name'], $targetDir);
+                $message = sprintf("%s\n-> %s", $theme['name'], $publicThemesDir . '/' . $theme['id']);
             } else {
                 $message = $theme['name'];
             }
 
             try {
-                $this->fs->remove($targetDir);
-
-                if ($expectedMethod === DirectoryManager::METHOD_RELATIVE_SYMLINK) {
-                    $method = $this->directoryManager->relativeSymlinkWithFallback($originDir, $targetDir);
-                } elseif ($expectedMethod === DirectoryManager::METHOD_ABSOLUTE_SYMLINK) {
-                    $method = $this->directoryManager->absoluteSymlinkWithFallback($originDir, $targetDir);
-                } else {
-                    $method = $this->directoryManager->hardCopy($originDir, $targetDir);
+                $method = $this->assetsPublisher->publish($theme['id'], $expectedMethod, $publicThemesDir);
+                if ($method === null) {
+                    continue;
                 }
 
                 if ($method === DirectoryManager::METHOD_COPY) {
@@ -133,6 +115,10 @@ class AssetsInstallCommand extends Command
                 $exitCode = Command::FAILURE;
                 $rows[] = [sprintf('<fg=red;options=bold>%s</>', '\\' === \DIRECTORY_SEPARATOR ? 'ERROR' : "\xE2\x9C\x98" /* HEAVY BALLOT X (U+2718) */), $message, $e->getMessage()];
             }
+        }
+
+        if (!$onlyTheme) {
+            $this->assetsPublisher->removeOthers($themeIds, $publicThemesDir);
         }
 
         $io->newLine();

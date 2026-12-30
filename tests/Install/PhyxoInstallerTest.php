@@ -12,6 +12,8 @@
 namespace App\Tests\Install;
 
 use App\Install\PhyxoInstaller;
+use App\Services\ThemeAssetsPublisher;
+use App\Utils\DirectoryManager;
 use Exception;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -96,7 +98,7 @@ class PhyxoInstallerTest extends TestCase
         $filesystem->symlink($projectDir . '/src', $rootDir . '/src');
 
         try {
-            $installer = new PhyxoInstaller('6.0.0', $rootDir, $projectDir . '/translations', 'treflez', 'phyxo_', $this->createStub(TranslatorInterface::class));
+            $installer = new PhyxoInstaller('6.0.0', $rootDir, $projectDir . '/translations', 'treflez', 'phyxo_', $this->createStub(TranslatorInterface::class), $this->createPublisher($rootDir));
             $installer->installDatabase(['db_layer' => 'sqlite', 'db_name' => $databaseName, 'db_user' => '', 'db_password' => '', 'db_host' => '', 'db_prefix' => 'gallery_']);
             $variables = new Dotenv()->parse((string) file_get_contents($rootDir . '/.env.local.tmp'));
         } finally {
@@ -106,8 +108,37 @@ class PhyxoInstallerTest extends TestCase
         $this->assertSame(['DATABASE_URL' => sprintf('sqlite:///%s/db/%s', $rootDir, $databaseName), 'DATABASE_PREFIX' => 'gallery_'], $variables);
     }
 
+    public function testTheAssetsOfTheDefaultThemeArePublished(): void
+    {
+        $projectDir = dirname(__DIR__, 2);
+        $rootDir = sprintf('%s/phyxo_installer_%s', sys_get_temp_dir(), bin2hex(random_bytes(6)));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($rootDir . '/db');
+        $filesystem->symlink($projectDir . '/install', $rootDir . '/install');
+        $filesystem->symlink($projectDir . '/src', $rootDir . '/src');
+        $filesystem->dumpFile($rootDir . '/themes/treflez/build/manifest.json', '{}');
+        $filesystem->dumpFile($rootDir . '/themes/other/build/manifest.json', '{}');
+
+        try {
+            $installer = new PhyxoInstaller('6.0.0', $rootDir, $projectDir . '/translations', 'treflez', 'phyxo_', $this->createStub(TranslatorInterface::class), $this->createPublisher($rootDir));
+            $installer->installDatabase(['db_layer' => 'sqlite', 'db_name' => 'phyxo.db', 'db_user' => '', 'db_password' => '', 'db_host' => '', 'db_prefix' => 'phyxo_']);
+
+            $this->assertFileExists($rootDir . '/public/themes/treflez/manifest.json');
+            $this->assertFileDoesNotExist($rootDir . '/public/themes/other');
+        } finally {
+            $filesystem->remove($rootDir);
+        }
+    }
+
     private function createInstaller(): PhyxoInstaller
     {
-        return new PhyxoInstaller('6.0.0', self::ROOT_PROJECT_DIR, self::ROOT_PROJECT_DIR . '/translations', 'treflez', 'phyxo_', $this->prophesize(TranslatorInterface::class)->reveal());
+        return new PhyxoInstaller('6.0.0', self::ROOT_PROJECT_DIR, self::ROOT_PROJECT_DIR . '/translations', 'treflez', 'phyxo_', $this->prophesize(TranslatorInterface::class)->reveal(), $this->createPublisher(self::ROOT_PROJECT_DIR));
+    }
+
+    private function createPublisher(string $rootDir): ThemeAssetsPublisher
+    {
+        $filesystem = new Filesystem();
+
+        return new ThemeAssetsPublisher(new DirectoryManager($filesystem), $filesystem, $rootDir . '/themes', $rootDir . '/public/themes');
     }
 }

@@ -4,6 +4,8 @@ parameters:
 
   upload_dir: '%kernel.project_dir%/tests/upload'
   media_cache_dir: '%kernel.project_dir%/tests/media'
+  # the tests activate and deactivate themes: not in the public directory of the developer
+  public_themes_dir: '%kernel.project_dir%/tests/public_themes'
   default_date_type: 'created'
 
   # the tests must not call the extensions and versions sites: a closed local port fails at once

@@ -25,6 +25,17 @@ class ThemeRepository extends ServiceEntityRepository
         parent::__construct($registry, Theme::class);
     }
 
+    /**
+     * @return list<string>
+     */
+    public function findIds(): array
+    {
+        /** @var list<string> $ids */
+        $ids = $this->createQueryBuilder('t')->select('t.id')->orderBy('t.id')->getQuery()->getSingleColumnResult();
+
+        return $ids;
+    }
+
     public function addTheme(Theme $theme): void
     {
         $this->getEntityManager()->persist($theme);

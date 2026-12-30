@@ -12,6 +12,7 @@
 namespace App\EventSubscriber;
 
 use App\Services\ActivePlugins;
+use App\Services\CurrentTheme;
 use App\Utils\RuntimeTranslator;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -25,7 +26,7 @@ class ExtensionTranslationSubscriber implements EventSubscriberInterface
         private readonly string $pluginsDir,
         private readonly string $themesDir,
         private readonly string $defaultLanguage,
-        private readonly string $defaultTheme,
+        private readonly CurrentTheme $currentTheme,
     ) {
     }
 
@@ -45,7 +46,7 @@ class ExtensionTranslationSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         // a visitor who never logged in has neither in session: same defaults as LocaleSubscriber and ThemePathSubscriber
         $locale = $request->getSession()->get('_locale', $this->defaultLanguage);
-        $theme = $request->getSession()->get('_theme', $this->defaultTheme);
+        $theme = $this->currentTheme->getId($request);
 
         // the last catalogue added wins: the theme can replace the texts of the plugins
         foreach ($this->activePlugins->getIds() as $pluginId) {

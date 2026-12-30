@@ -83,12 +83,12 @@ config: clean ## prepare environment for building archive
 
 	# empty dirs
 	mkdir -p $(DIST)/$(APP_NAME)/upload $(DIST)/$(APP_NAME)/media							\
-	$(DIST)/$(APP_NAME)/themes $(DIST)/$(APP_NAME)/plugins								\
+	$(DIST)/$(APP_NAME)/themes $(DIST)/$(APP_NAME)/plugins $(DIST)/$(APP_NAME)/public/themes			\
 	$(DIST)/$(APP_NAME)/var/cache/prod $(DIST)/$(APP_NAME)/var/cache/install/prod $(DIST)/$(APP_NAME)/var/log
 
 	# add empty files in emty dirs
 	touch $(DIST)/$(APP_NAME)/upload/.gitkeep $(DIST)/$(APP_NAME)/media/.gitkeep								\
-	$(DIST)/$(APP_NAME)/themes/.gitkeep $(DIST)/$(APP_NAME)/plugins/.gitkeep								\
+	$(DIST)/$(APP_NAME)/themes/.gitkeep $(DIST)/$(APP_NAME)/plugins/.gitkeep $(DIST)/$(APP_NAME)/public/themes/.gitkeep	\
 	$(DIST)/$(APP_NAME)/var/cache/prod/.gitkeep $(DIST)/$(APP_NAME)/var/cache/install/prod/.gitkeep $(DIST)/$(APP_NAME)/var/log/.gitkeep
 
 	find $(DIST) -name '*~' -exec rm \{\} \;
@@ -102,8 +102,6 @@ config: clean ## prepare environment for building archive
 config_assets:
 	# copy only distrib plugins and themes
 	cp -pr themes/treflez $(DIST)/$(APP_NAME)/themes/
-	mkdir -p $(DEV_PATH)/public/themes
-	cp -pr themes/treflez/build $(DEV_PATH)/public/themes/treflez
 
 	# copy admin theme
 	cp -pr admin $(DIST)/$(APP_NAME)/
@@ -119,10 +117,13 @@ config_assets:
 	 	$(DIST)/$(APP_NAME)/admin/theme/package-lock.json $(DIST)/$(APP_NAME)/admin/theme/postcss.config.js
 
 	# without these files the pages have no style and the web installer fails
-	@for manifest in admin/theme/build/manifest.json themes/treflez/manifest.json; do				\
-		test -s "$(DEV_PATH)/public/$$manifest" || { echo "Missing in the archive: public/$$manifest"; exit 1; };	\
-		sed -n 's/.*": "\([^"?]*\).*/\1/p' "$(DEV_PATH)/public/$$manifest" | while read -r asset; do		\
-			test -f "$(DEV_PATH)/public/$$asset" || { echo "Missing in the archive: public/$$asset"; exit 1; };	\
+	# (the installation links public/themes/treflez to themes/treflez/build)
+	@for assets in 'public/admin/theme/build admin/theme/build' 'themes/treflez/build themes/treflez'; do			\
+		set -- $$assets; dir="$(DEV_PATH)/$$1"; url="$$2";								\
+		test -s "$$dir/manifest.json" || { echo "Missing in the archive: $$1/manifest.json"; exit 1; };			\
+		sed -n 's/.*": "\([^"?]*\).*/\1/p' "$$dir/manifest.json" | while read -r asset; do				\
+			file="$${asset#./}"; file="$${file#$$url/}";								\
+			test -f "$$dir/$$file" || { echo "Missing in the archive: $$1/$$file"; exit 1; };			\
 		done || exit 1;												\
 	done
 

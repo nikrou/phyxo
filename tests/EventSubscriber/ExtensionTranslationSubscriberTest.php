@@ -13,7 +13,9 @@ namespace App\Tests\EventSubscriber;
 
 use App\EventSubscriber\ExtensionTranslationSubscriber;
 use App\Services\ActivePlugins;
+use App\Services\CurrentTheme;
 use App\Utils\RuntimeTranslator;
+use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,7 +64,10 @@ class ExtensionTranslationSubscriberTest extends KernelTestCase
         $plugins = $this->prophesize(ActivePlugins::class);
         $plugins->getIds()->willReturn($activePlugins);
 
-        $subscriber = new ExtensionTranslationSubscriber($translator, $plugins->reveal(), self::EXTENSIONS_DIR . '/plugins', self::EXTENSIONS_DIR . '/themes', 'en_GB', $theme);
+        $currentTheme = $this->prophesize(CurrentTheme::class);
+        $currentTheme->getId(Argument::type(Request::class))->willReturn($theme);
+
+        $subscriber = new ExtensionTranslationSubscriber($translator, $plugins->reveal(), self::EXTENSIONS_DIR . '/plugins', self::EXTENSIONS_DIR . '/themes', 'en_GB', $currentTheme->reveal());
 
         $request = new Request();
         $request->setSession(new Session(new MockArraySessionStorage()));

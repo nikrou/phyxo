@@ -56,6 +56,7 @@ class InstallController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly string $rootProjectDir,
         private readonly string $varDir,
+        private readonly string $publicThemesDir,
         private readonly string $prefix,
     ) {
         $this->localEnvFile = sprintf('%s/.env.local', $this->rootProjectDir);
@@ -161,6 +162,12 @@ class InstallController extends AbstractController
                 'readable' => false,
                 'writable' => false,
                 'path' => $this->uploadDir,
+            ],
+            'public/themes' => [
+                'readable' => false,
+                'writable' => false,
+                // created by the installation if it is missing
+                'path' => is_dir($this->publicThemesDir) ? $this->publicThemesDir : dirname($this->publicThemesDir),
             ],
             'var' => [
                 'readable' => false,

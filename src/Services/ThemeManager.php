@@ -14,12 +14,10 @@ namespace App\Services;
 use App\DataMapper\UserMapper;
 use App\Enum\ExtensionType;
 use App\Repository\UserInfosRepository;
-use App\Utils\DirectoryManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use Phyxo\Conf;
 use Phyxo\Theme\Themes;
-use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Shared by the admin themes page and the API.
@@ -32,12 +30,9 @@ class ThemeManager
         private readonly Themes $themes,
         private readonly UserMapper $userMapper,
         private readonly UserInfosRepository $userInfosRepository,
-        private readonly DirectoryManager $directoryManager,
-        private readonly Filesystem $filesystem,
+        private readonly ThemeAssetsPublisher $assetsPublisher,
         private readonly EntityManagerInterface $entityManager,
         private readonly Conf $conf,
-        private readonly string $themesDir,
-        private readonly string $publicThemesDir,
     ) {
     }
 
@@ -48,9 +43,8 @@ class ThemeManager
     {
         return match ($action) {
             'set_default' => $this->setDefault($themeId),
-            'activate' => $this->activate($themeId),
+            'activate', 'deactivate' => $this->changeState($action, $themeId),
             'delete' => $this->delete($themeId),
-            'deactivate' => $this->themes->performAction($action, $themeId),
             default => sprintf('Unknown action "%s".', $action),
         };
     }
@@ -77,19 +71,40 @@ class ThemeManager
         return null;
     }
 
-    private function activate(string $themeId): ?string
+    /**
+     * The active themes, with their parents: a child theme displays templates of its parent, which use its assets.
+     *
+     * @return list<string>
+     */
+    public function getThemesInUse(): array
     {
-        $error = $this->themes->performAction('activate', $themeId);
-        if ($error !== null || !is_dir($originDir = $this->themesDir . '/' . $themeId . '/build')) {
+        $fsThemes = $this->themes->getFsThemes();
+        $themesInUse = [];
+        foreach (array_keys($this->themes->getDbThemes()) as $themeId) {
+            for ($id = (string) $themeId; $id !== null && !in_array($id, $themesInUse, true); $id = $fsThemes[$id]['parent'] ?? null) {
+                $themesInUse[] = $id;
+            }
+        }
+
+        return $themesInUse;
+    }
+
+    public function publishAssets(): void
+    {
+        $this->assetsPublisher->synchronize($this->getThemesInUse());
+    }
+
+    private function changeState(string $action, string $themeId): ?string
+    {
+        $error = $this->themes->performAction($action, $themeId);
+        if ($error !== null) {
             return $error;
         }
 
         try {
-            $targetDir = $this->publicThemesDir . '/' . $themeId;
-            $this->filesystem->remove($targetDir);
-            $this->directoryManager->relativeSymlinkWithFallback($originDir, $targetDir);
+            $this->publishAssets();
         } catch (Exception $exception) {
-            return 'Cannot copy web theme assets: ' . $exception->getMessage();
+            return 'Cannot publish the assets of the themes: ' . $exception->getMessage();
         }
 
         return null;

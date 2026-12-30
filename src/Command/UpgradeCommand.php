@@ -12,6 +12,7 @@
 namespace App\Command;
 
 use App\Doctrine\Migrations\DatabaseMigrator;
+use App\Services\ThemeManager;
 use Override;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -27,7 +28,7 @@ class UpgradeCommand extends Command
 {
     private string $localEnvFile = '';
 
-    public function __construct(private readonly DatabaseMigrator $databaseMigrator, private readonly string $rootProjectDir)
+    public function __construct(private readonly DatabaseMigrator $databaseMigrator, private readonly ThemeManager $themeManager, private readonly string $rootProjectDir)
     {
         parent::__construct();
         $this->localEnvFile = sprintf('%s/.env.local', $this->rootProjectDir);
@@ -42,7 +43,8 @@ class UpgradeCommand extends Command
     protected function configure(): void
     {
         $this->setHelp(<<<'HELP'
-            The <info>%command.name%</info> command applies the database migrations not applied yet.
+            The <info>%command.name%</info> command applies the database migrations not applied yet,
+            then publishes the assets of the active themes in public/themes.
 
             An installation of Phyxo 5.0 is upgraded too: its schema is recognized as the initial one.
             Older releases must be upgraded to Phyxo 5.0 first.
@@ -60,6 +62,8 @@ class UpgradeCommand extends Command
             $io->listing($applied);
             $io->success(sprintf('%d migration(s) applied.', count($applied)));
         }
+
+        $this->themeManager->publishAssets();
 
         return Command::SUCCESS;
     }

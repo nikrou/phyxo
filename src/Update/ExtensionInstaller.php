@@ -13,7 +13,7 @@ namespace App\Update;
 
 use App\Enum\ExtensionCategory;
 use App\Repository\ThemeRepository;
-use App\Utils\DirectoryManager;
+use App\Services\ThemeAssetsPublisher;
 use Phyxo\Language\LanguageActionException;
 use Phyxo\Language\Languages;
 use Phyxo\Plugin\Plugins;
@@ -34,7 +34,7 @@ class ExtensionInstaller
         private readonly Themes $themes,
         private readonly Languages $languages,
         private readonly ThemeRepository $themeRepository,
-        private readonly DirectoryManager $directoryManager,
+        private readonly ThemeAssetsPublisher $themeAssetsPublisher,
         private readonly string $pluginsDir,
         private readonly string $themesDir,
         private readonly string $translationsDir,
@@ -120,11 +120,8 @@ class ExtensionInstaller
 
     private function republishAssetsOfActiveTheme(string $themeId): void
     {
-        $buildDir = $this->themesDir . '/' . $themeId . '/build';
-        $publishedDir = $this->publicThemesDir . '/' . $themeId;
-        if (is_dir($buildDir) && file_exists($publishedDir)) {
-            new Filesystem()->remove($publishedDir);
-            $this->directoryManager->relativeSymlinkWithFallback($buildDir, $publishedDir);
+        if (file_exists($this->publicThemesDir . '/' . $themeId)) {
+            $this->themeAssetsPublisher->publish($themeId);
         }
     }
 
