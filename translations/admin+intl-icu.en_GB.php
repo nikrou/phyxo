@@ -852,4 +852,9 @@ return [
     'Invalid file extension:' => 'Invalid file extension:',
     'File too large:' => 'File too large:',
     'tb' => 'tb',
+    'Address of the gallery' => 'Address of the gallery',
+    'The address of the gallery is not configured: the links of the password reset and comment emails use the host name sent by the browser, which can be forged. Check the address below and save it.' => 'The address of the gallery is not configured: the links of the password reset and comment emails use the host name sent by the browser, which can be forged. Check the address below and save it.',
+    'Save the address' => 'Save the address',
+    'The address of the gallery has been saved.' => 'The address of the gallery has been saved.',
+    'The address of the gallery is not valid.' => 'The address of the gallery is not valid.',
 ];

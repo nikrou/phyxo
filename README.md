@@ -62,8 +62,9 @@ Then install from the browser as above, or from the command line:
 ./bin/console phyxo:user:create   # first user
 ```
 
-Set the public address of the gallery in `.env.local`. The password reset emails use it for their links, instead of the
-host name sent by the browser. The web installer writes it, change it when the address of the gallery changes:
+Set the public address of the gallery in `.env.local`. The password reset and comment emails use it for their links, instead
+of the host name sent by the browser. The web installer writes it, change it when the address of the gallery changes. When it is
+not set, a webmaster can save the address on the dashboard of the administration instead:
 
 ```sh
 DEFAULT_URI=https://photos.example.com

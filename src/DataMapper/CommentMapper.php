@@ -23,8 +23,10 @@ use App\Security\AppUserService;
 use DateInterval;
 use DateTime;
 use Phyxo\Conf;
+use Psr\Log\LoggerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Throwable;
 
 class CommentMapper
 {
@@ -36,6 +38,7 @@ class CommentMapper
         private readonly UserCacheRepository $userCacheRepository,
         private readonly CommentRepository $commentRepository,
         private readonly AppUserService $appUserService,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -147,7 +150,7 @@ class CommentMapper
 
         $action = $validated ? 'validate' : 'moderate';
         if (($this->conf['email_admin_on_comment'] && $validated) || ($this->conf['email_admin_on_comment_validation'] && !$validated)) {
-            $this->eventDispatcher->dispatch(new CommentEvent([
+            $this->notifyWebmaster(new CommentEvent([
                 'id' => $comment->getId(),
                 'author' => $author,
                 'content' => $content,
@@ -158,5 +161,15 @@ class CommentMapper
         }
 
         return $comment;
+    }
+
+    private function notifyWebmaster(CommentEvent $commentEvent): void
+    {
+        // the comment is already saved: a gallery that cannot send emails must not show an error to its author
+        try {
+            $this->eventDispatcher->dispatch($commentEvent);
+        } catch (Throwable $throwable) {
+            $this->logger->error('Unable to notify the webmaster of a comment', ['exception' => $throwable]);
+        }
     }
 }

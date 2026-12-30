@@ -26,6 +26,24 @@
       </ul>
     </dd>
 
+    {% if is_granted('ROLE_WEBMASTER') %}
+      <dt>{{'Address of the gallery'|trans}}</dt>
+      <dd>
+        {% if GALLERY_ADDRESS_FROM_ENV %}
+          {{GALLERY_ADDRESS}} (DEFAULT_URI)
+        {% else %}
+          {% if GALLERY_ADDRESS is null %}
+            <div class="alert alert-warning mt-2">{{'The address of the gallery is not configured: the links of the password reset and comment emails use the host name sent by the browser, which can be forged. Check the address below and save it.'|trans}}</div>
+          {% endif %}
+          <form method="post" action="{{path('admin_gallery_address')}}">
+            <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminDashboardController::ADDRESS_CSRF_TOKEN_ID')) }}">
+            <input type="url" name="address" class="form-control mb-2" value="{{GALLERY_ADDRESS ?? DETECTED_ADDRESS}}" aria-label="{{'Address of the gallery'|trans}}" required>
+            <input type="submit" class="btn btn-submit" value="{{'Save the address'|trans}}">
+          </form>
+        {% endif %}
+      </dd>
+    {% endif %}
+
     <dt>{{'Environment'|trans}}</dt>
     <dd>
       <ul>

@@ -23,22 +23,27 @@ use App\Repository\RateRepository;
 use App\Repository\TagProposalRepository;
 use App\Repository\TagRepository;
 use App\Repository\UserRepository;
+use App\Services\GalleryUrlGenerator;
 use App\Update\CoreUpdater;
 use App\Update\ExtensionCatalog;
 use App\Update\ExtensionUpdate;
 use App\Update\UpdateException;
 use Doctrine\DBAL\Connection;
 use IntlDateFormatter;
+use InvalidArgumentException;
 use PDO;
 use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminDashboardController extends AbstractController
 {
+    public const string ADDRESS_CSRF_TOKEN_ID = 'admin_gallery_address';
+
     #[Route('/admin/', name: 'admin_home', defaults: ['check_upgrade' => false])]
     #[Route('/admin/check_upgrade', name: 'admin_check_upgrade', defaults: ['check_upgrade' => true])]
     public function index(
@@ -58,6 +63,7 @@ class AdminDashboardController extends AbstractController
         ImageTagRepository $imageTagRepository,
         TagProposalRepository $tagProposalRepository,
         Connection $connection,
+        GalleryUrlGenerator $galleryUrlGenerator,
         bool $check_upgrade = false,
     ): Response {
         $tpl_params = [];
@@ -111,11 +117,35 @@ class AdminDashboardController extends AbstractController
             $tpl_params['first_added'] = $translator->trans('first photo added on {date}', ['date' => $fmt->format($min_date_available)], 'admin');
         }
 
+        $tpl_params['GALLERY_ADDRESS'] = $galleryUrlGenerator->getAddress();
+        $tpl_params['GALLERY_ADDRESS_FROM_ENV'] = $galleryUrlGenerator->isDefinedByEnvironment();
+        $tpl_params['DETECTED_ADDRESS'] = $request->getSchemeAndHttpHost() . $request->getBasePath();
+
         $tpl_params['U_UPDATE_EXTENSIONS'] = $this->generateUrl('admin_update_extensions');
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_home');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
 
         return $this->render('dashboard.html.twig', $tpl_params);
+    }
+
+    #[Route('/admin/gallery_address', name: 'admin_gallery_address', methods: ['POST'])]
+    #[IsGranted('ROLE_WEBMASTER')]
+    public function saveGalleryAddress(Request $request, GalleryUrlGenerator $galleryUrlGenerator, TranslatorInterface $translator): Response
+    {
+        if (!$this->isCsrfTokenValid(self::ADDRESS_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_home');
+        }
+
+        try {
+            $galleryUrlGenerator->saveAddress($request->request->getString('address'));
+            $this->addFlash('success', $translator->trans('The address of the gallery has been saved.', [], 'admin'));
+        } catch (InvalidArgumentException) {
+            $this->addFlash('error', $translator->trans('The address of the gallery is not valid.', [], 'admin'));
+        }
+
+        return $this->redirectToRoute('admin_home');
     }
 
     /**

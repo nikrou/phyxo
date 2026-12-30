@@ -20,6 +20,7 @@ use App\Enum\ConfEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Repository\CommentRepository;
+use App\Services\GalleryUrlGenerator;
 use App\Tests\Factory\UserFactory;
 use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -103,6 +104,28 @@ class PictureCommentTest extends WebTestCase
         $this->assertEmailTextBodyNotContains($email, 'This comment requires validation');
     }
 
+    public function testTheLinksOfTheNotificationUseTheAddressOfTheGallery(): void
+    {
+        $this->createWebmaster();
+        $this->setConf('email_admin_on_comment', true);
+        /** @var GalleryUrlGenerator $galleryUrlGenerator */
+        $galleryUrlGenerator = static::getContainer()->get(GalleryUrlGenerator::class);
+        $galleryUrlGenerator->saveAddress('https://photos.example.com/gallery');
+        $this->client->setServerParameter('HTTP_HOST', 'attacker.example');
+
+        $this->postComment('Nice beach');
+
+        $comment = $this->getCommentRepository()->findOneBy(['image' => $this->image->getId()]);
+        $this->assertNotNull($comment);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $commentUrl = sprintf('https://photos.example.com/gallery/comments/0/edit/%d', $comment->getId());
+        $this->assertEmailTextBodyContains($email, $commentUrl);
+        $this->assertEmailHtmlBodyContains($email, $commentUrl);
+        $this->assertEmailTextBodyNotContains($email, 'attacker.example');
+        $this->assertEmailHtmlBodyNotContains($email, 'attacker.example');
+    }
+
     public function testWebmasterIsAskedToValidateAComment(): void
     {
         $this->createWebmaster();
@@ -117,6 +140,18 @@ class PictureCommentTest extends WebTestCase
         $this->assertEmailAddressContains($email, 'to', 'admin@example.com');
         $this->assertEmailTextBodyContains($email, 'Nice beach');
         $this->assertEmailTextBodyContains($email, 'This comment requires validation');
+    }
+
+    public function testACommentIsAcceptedWhenTheNotificationCannotBeSent(): void
+    {
+        $this->setConf('email_admin_on_comment', true);
+        // no webmaster: the notification has no recipient
+
+        $this->postComment('Nice beach');
+
+        $this->assertResponseRedirects($this->getPictureUrl());
+        $this->assertEmailCount(0);
+        $this->assertCount(1, $this->getCommentRepository()->findBy(['image' => $this->image->getId()]));
     }
 
     public function testWebmasterIsNotNotifiedWhenNotificationIsOff(): void

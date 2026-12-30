@@ -852,4 +852,9 @@ return [
     'OpenAPI description' => 'Description OpenAPI',
     'User {username} [{mail_address}] added.' => 'L\'utilisateur {username} [{mail_address}] a été ajouté.',
     'Image cache for size "{type}" has been cleared.' => 'Le cache des images de taille « {type} » a été vidé.',
+    'Address of the gallery' => 'Adresse de la galerie',
+    'The address of the gallery is not configured: the links of the password reset and comment emails use the host name sent by the browser, which can be forged. Check the address below and save it.' => 'L\'adresse de la galerie n\'est pas configurée : les liens des e-mails de réinitialisation du mot de passe et de commentaire utilisent le nom de site envoyé par le navigateur, qui peut être falsifié. Vérifiez l\'adresse ci-dessous et enregistrez-la.',
+    'Save the address' => 'Enregistrer l\'adresse',
+    'The address of the gallery has been saved.' => 'L\'adresse de la galerie a été enregistrée.',
+    'The address of the gallery is not valid.' => 'L\'adresse de la galerie n\'est pas valide.',
 ];

@@ -16,6 +16,7 @@ use App\Entity\Theme;
 use App\Entity\User;
 use App\Enum\UserStatusType;
 use App\Repository\UserRepository;
+use App\Services\GalleryUrlGenerator;
 use App\Tests\Factory\UserFactory;
 use DateTime;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -87,6 +88,23 @@ class ForgotPasswordTest extends WebTestCase
                 $_ENV['DEFAULT_URI'] = $defaultUri;
             }
         }
+
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertEmailTextBodyContains($email, 'https://photos.example.com/gallery/password/' . $this->getActivationKey('john'));
+        $this->assertEmailTextBodyNotContains($email, 'attacker.example');
+        $this->assertEmailHtmlBodyNotContains($email, 'attacker.example');
+    }
+
+    public function testResetLinkUsesTheAddressSavedByTheWebmaster(): void
+    {
+        $this->createUserWithMail('john', UserStatusType::NORMAL, 'john@example.com');
+        /** @var GalleryUrlGenerator $galleryUrlGenerator */
+        $galleryUrlGenerator = static::getContainer()->get(GalleryUrlGenerator::class);
+        $galleryUrlGenerator->saveAddress('https://photos.example.com/gallery/');
+        $this->client->setServerParameter('HTTP_HOST', 'attacker.example');
+
+        $this->askForANewPassword('john');
 
         $email = $this->getMailerMessage();
         $this->assertInstanceOf(Email::class, $email);

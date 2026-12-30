@@ -13,13 +13,12 @@ namespace App\EventSubscriber;
 
 use App\DataMapper\UserMapper;
 use App\Events\CommentEvent;
+use App\Services\GalleryUrlGenerator;
 use Phyxo\Conf;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class CommentNotificationSubscriber implements EventSubscriberInterface
@@ -27,7 +26,7 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly MailerInterface $mailer,
         private Conf $conf,
-        private readonly RouterInterface $router,
+        private readonly GalleryUrlGenerator $galleryUrlGenerator,
         private readonly UserMapper $userMapper,
         private readonly TranslatorInterface $translator,
     ) {
@@ -63,11 +62,11 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
             'MAIL_THEME' => $this->conf['mail_theme'],
             'comment' => $comment,
             'comment_action' => $event->getAction(),
-            'GALLERY_URL' => $this->router->generate('homepage', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            'GALLERY_URL' => $this->galleryUrlGenerator->generate('homepage'),
         ];
 
         if (!empty($comment['id'])) {
-            $params['comment_url'] = $this->router->generate('comment_edit', ['comment_id' => $comment['id']], UrlGeneratorInterface::ABSOLUTE_URL);
+            $params['comment_url'] = $this->galleryUrlGenerator->generate('comment_edit', ['comment_id' => $comment['id']]);
         }
 
         if (!empty($this->conf['mail_sender_email'])) {

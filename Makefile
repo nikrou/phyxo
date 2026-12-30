@@ -104,6 +104,8 @@ config: clean ## prepare environment for building archive
 config_assets:
 	# copy only distrib plugins and themes
 	cp -pr themes/treflez $(DIST)/$(APP_NAME)/themes/
+	mkdir -p $(DEV_PATH)/public/themes
+	cp -pr themes/treflez/build $(DEV_PATH)/public/themes/treflez
 
 	# copy admin theme
 	cp -pr admin $(DIST)/$(APP_NAME)/
@@ -117,6 +119,14 @@ config_assets:
 	 	$(DIST)/$(APP_NAME)/admin/theme/src $(DIST)/$(APP_NAME)/admin/theme/node_modules \
 	 	$(DIST)/$(APP_NAME)/admin/theme/webpack.config.js $(DIST)/$(APP_NAME)/admin/theme/package.json \
 	 	$(DIST)/$(APP_NAME)/admin/theme/package-lock.json $(DIST)/$(APP_NAME)/admin/theme/postcss.config.js
+
+	# without these files the pages have no style and the web installer fails
+	@for manifest in admin/theme/build/manifest.json themes/treflez/manifest.json; do				\
+		test -s "$(DEV_PATH)/public/$$manifest" || { echo "Missing in the archive: public/$$manifest"; exit 1; };	\
+		sed -n 's/.*": "\([^"?]*\).*/\1/p' "$(DEV_PATH)/public/$$manifest" | while read -r asset; do		\
+			test -f "$(DEV_PATH)/public/$$asset" || { echo "Missing in the archive: public/$$asset"; exit 1; };	\
+		done || exit 1;												\
+	done
 
 
 build: config $(ADMIN_MANIFEST) $(PUBLIC_MANIFEST) config_assets ## build/prepare archives for Phyxo
