@@ -155,17 +155,6 @@
   }
 }
 
-// Video
-#thePicturePage {
-  .embed-responsive-16by9 video[poster] {
-    object-fit: cover;
-  }
-  // additional aspect ratios
-  .embed-responsive-9by16 {
-    padding-bottom: 177.78%;
-  }
-}
-
 // EXIF icons
 .exif-icon {
   width: 25%;
