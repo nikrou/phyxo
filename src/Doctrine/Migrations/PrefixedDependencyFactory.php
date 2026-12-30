@@ -26,7 +26,7 @@ final class PrefixedDependencyFactory
     /**
      * @param non-empty-string $versionsTable without the table prefix
      */
-    public static function create(Connection $connection, string $prefix, LoggerInterface $logger, string $namespace, string $directory, string $versionsTable): DependencyFactory
+    public static function create(Connection $connection, string $prefix, LoggerInterface $logger, string $namespace, string $directory, string $versionsTable, ?string $rootProjectDir = null): DependencyFactory
     {
         $configuration = new Configuration();
         $configuration->addMigrationsDirectory($namespace, $directory);
@@ -37,7 +37,7 @@ final class PrefixedDependencyFactory
         $dependencyFactory = DependencyFactory::fromConnection(new ExistingConfiguration($configuration), new ExistingConnection($connection), $logger);
         $dependencyFactory->setDefinition(
             MigrationFactory::class,
-            static fn (): MigrationFactory => new PrefixedMigrationFactory(new DbalMigrationFactory($connection, $logger), $prefix)
+            static fn (): MigrationFactory => new PrefixedMigrationFactory(new DbalMigrationFactory($connection, $logger), $prefix, $rootProjectDir)
         );
 
         return $dependencyFactory;

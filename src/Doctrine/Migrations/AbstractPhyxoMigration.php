@@ -23,10 +23,21 @@ use Override;
 abstract class AbstractPhyxoMigration extends AbstractMigration
 {
     private ?string $prefix = null;
+    private ?string $rootProjectDir = null;
 
     public function setPrefix(string $prefix): void
     {
         $this->prefix = $prefix;
+    }
+
+    public function setRootProjectDir(string $rootProjectDir): void
+    {
+        $this->rootProjectDir = $rootProjectDir;
+    }
+
+    protected function getRootProjectDir(): string
+    {
+        return $this->rootProjectDir ?? throw new LogicException(sprintf('No root directory given to migration "%s": migrations must be created by %s.', static::class, PrefixedMigrationFactory::class));
     }
 
     /**

@@ -23,6 +23,8 @@ use App\Migrations\Version20261221164554;
 use App\Migrations\Version20261223170000;
 use App\Migrations\Version20261224104804;
 use App\Migrations\Version20261224164535;
+use App\Migrations\Version20261230120000;
+use App\Migrations\Version20261230160000;
 use DAMA\DoctrineTestBundle\PHPUnit\SkipDatabaseRollback;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -42,8 +44,11 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Phyxo\Image\WatermarkParams;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Filesystem\Filesystem;
+use Zenstruck\Foundry\Test\ResetDatabase;
 
 /**
  * Migrations create the schema of a new installation and upgrade an existing one, whatever the table prefix.
@@ -54,6 +59,9 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 #[SkipDatabaseRollback]
 class DatabaseMigratorTest extends KernelTestCase
 {
+    // the first test class resets the database for all of them: without this trait, the classes that follow would not have ConfigurationStory
+    use ResetDatabase;
+
     private const string NEW_INSTALL = 'mig_';
     private const string OLD_INSTALL = 'old_';
     private const string DROP_UPGRADE_TABLE = Version20261215000001::class;
@@ -67,9 +75,12 @@ class DatabaseMigratorTest extends KernelTestCase
     private const string TAG_PROPOSALS = Version20261223170000::class;
     private const string OLD_TAG_MODERATION_KEYS = Version20261224104804::class;
     private const string IMAGE_TAG_INDEX = Version20261224164535::class;
+    private const string CONFIGURATION_FILES = Version20261230120000::class;
+    private const string WATERMARKS_IN_UPLOAD = Version20261230160000::class;
 
     private Connection $connection;
     private string $rootProjectDir;
+    private string $installationDir;
 
     protected function setUp(): void
     {
@@ -79,6 +90,9 @@ class DatabaseMigratorTest extends KernelTestCase
         $rootProjectDir = static::getContainer()->getParameter('root_project_dir');
         $this->assertIsString($rootProjectDir);
         $this->rootProjectDir = $rootProjectDir;
+        // not the directory of the developer: the migrations read its configuration file and copy its watermarks
+        $this->installationDir = sys_get_temp_dir() . '/phyxo-installation-' . bin2hex(random_bytes(6));
+        new Filesystem()->symlink($rootProjectDir . '/src/Migrations', $this->installationDir . '/src/Migrations');
 
         $this->dropTables(self::NEW_INSTALL);
         $this->dropTables(self::OLD_INSTALL);
@@ -88,6 +102,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $this->dropTables(self::NEW_INSTALL);
         $this->dropTables(self::OLD_INSTALL);
+        new Filesystem()->remove($this->installationDir);
 
         parent::tearDown();
     }
@@ -96,7 +111,7 @@ class DatabaseMigratorTest extends KernelTestCase
     {
         $applied = $this->createMigrator(self::NEW_INSTALL)->migrate();
 
-        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX], $applied);
+        $this->assertSame([DatabaseMigrator::BASELINE, self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX, self::CONFIGURATION_FILES, self::WATERMARKS_IN_UPLOAD], $applied);
         $tables = $this->getTableNames(self::NEW_INSTALL);
         $this->assertContains('config', $tables);
         $this->assertContains('images', $tables);
@@ -154,7 +169,7 @@ class DatabaseMigratorTest extends KernelTestCase
         $applied = $this->createMigrator(self::OLD_INSTALL)->migrate();
 
         // the baseline is recognized, not run again: its tables already exist
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX], $applied);
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX, self::CONFIGURATION_FILES, self::WATERMARKS_IN_UPLOAD], $applied);
         $executed = $this->createMigrator(self::OLD_INSTALL)->createDependencyFactory()->getMetadataStorage()->getExecutedMigrations();
         $this->assertTrue($executed->hasMigration(new Version(DatabaseMigrator::BASELINE)));
         $this->assertNotContains('upgrade', $this->getTableNames(self::OLD_INSTALL));
@@ -287,7 +302,7 @@ class DatabaseMigratorTest extends KernelTestCase
                 'tags_who_can_add' => 'normal',
                 'tags_who_can_delete' => '',
             ],
-            $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE 'tags!_%%' ESCAPE '!' ORDER BY param", self::OLD_INSTALL))
+            $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE 'tags!_%%' ESCAPE '!' AND param <> 'tags_default_display_mode' ORDER BY param", self::OLD_INSTALL))
         );
     }
 
@@ -308,11 +323,11 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertSame(
             $expected,
-            $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE '%%tags%%' ORDER BY param", self::OLD_INSTALL))
+            $this->connection->fetchAllKeyValue(sprintf("SELECT param, value FROM %sconfig WHERE param LIKE '%%tags%%' AND param <> 'tags_default_display_mode' ORDER BY param", self::OLD_INSTALL))
         );
         $this->assertSame(
             $expected === [] ? [] : ['boolean'],
-            $this->connection->fetchFirstColumn(sprintf("SELECT DISTINCT type FROM %sconfig WHERE param LIKE '%%tags%%'", self::OLD_INSTALL))
+            $this->connection->fetchFirstColumn(sprintf("SELECT DISTINCT type FROM %sconfig WHERE param LIKE '%%tags%%' AND param <> 'tags_default_display_mode'", self::OLD_INSTALL))
         );
     }
 
@@ -401,6 +416,96 @@ class DatabaseMigratorTest extends KernelTestCase
         $this->assertCount($isMySQL ? 1 : 0, $this->getIndexesOnTagOfImages(self::OLD_INSTALL));
     }
 
+    public function testTheParametersOfTheConfigurationFilesAreMovedToTheDatabase(): void
+    {
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->executeStatement($this->connection->getDatabasePlatform()->getDropTableSQL(self::OLD_INSTALL . 'migration_versions'));
+        $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => 'top_number', 'value' => '30', 'type' => 'integer']);
+        new Filesystem()->dumpFile($this->installationDir . '/local/config/config.inc.php', <<<'PHP'
+            <?php
+            $conf['top_number'] = 50;
+            $conf['anti-flood_time'] = 100;
+            $conf['guest_access'] = false;
+            $conf['level_separator'] = ' > ';
+            $conf['picture_ext'] = ['jpg', 'rw2'];
+            $conf['file_ext'] = array_merge($conf['picture_ext'], ['pdf']);
+            $conf['rate_items'] = 'not a list';
+            $conf['nbm_max_treatment_timeout_percent'] = 0.5;
+            $conf['never_delete_originals'] = true;
+            $conf['smtp_host'] = 'localhost:1025';
+            ?>
+            Not a part of the configuration
+            PHP);
+
+        $this->expectOutputString('');
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $config = $this->connection->fetchAllAssociativeIndexed(sprintf('SELECT param, value, type FROM %sconfig', self::OLD_INSTALL));
+        $this->assertSame(['value' => '30', 'type' => 'integer'], $config['top_number'], 'The database had priority over the files.');
+        $this->assertSame(['value' => '100', 'type' => 'integer'], $config['anti-flood_time']);
+        $this->assertSame(['value' => 'false', 'type' => 'boolean'], $config['guest_access']);
+        $this->assertSame(['value' => ' > ', 'type' => 'string'], $config['level_separator']);
+        $this->assertSame(['value' => '["jpg","rw2","pdf"]', 'type' => 'json'], $config['file_ext']);
+        $this->assertSame(['value' => '[0,1,2,3,4,5]', 'type' => 'json'], $config['rate_items'], 'The default value replaces a value that is not valid.');
+        $this->assertSame(['value' => '0.5', 'type' => 'json'], $config['nbm_max_treatment_timeout_percent']);
+        $this->assertSame(['value' => 'true', 'type' => 'boolean'], $config['never_delete_originals']);
+        $this->assertSame(['value' => 'medium', 'type' => 'string'], $config['derivative_default_size'], 'A parameter that is not in the local file gets its default value.');
+        $this->assertArrayNotHasKey('smtp_host', $config);
+        $this->assertArrayNotHasKey('mail_sender_email', $config);
+    }
+
+    public function testANewInstallationHasTheParametersOfAnUpgradedOne(): void
+    {
+        $this->createMigrator(self::NEW_INSTALL)->migrate();
+        $this->assertSame([], $this->connection->fetchFirstColumn(sprintf('SELECT param FROM %sconfig', self::NEW_INSTALL)));
+        $sql = (string) preg_replace('/^--.*$/m', '', (string) file_get_contents($this->rootProjectDir . '/install/config.sql'));
+        foreach (array_filter(array_map(trim(...), explode(";\n", $sql))) as $query) {
+            $this->connection->executeStatement(str_replace('phyxo_config', self::NEW_INSTALL . 'config', $query));
+        }
+
+        $this->installBaseline(self::OLD_INSTALL);
+        $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => 'gallery_title', 'type' => 'string', 'value' => 'My gallery']);
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $installed = $this->connection->fetchAllAssociativeIndexed(sprintf('SELECT param, value, type FROM %sconfig', self::NEW_INSTALL));
+        $upgraded = $this->connection->fetchAllAssociativeIndexed(sprintf('SELECT param, value, type FROM %sconfig', self::OLD_INSTALL));
+        foreach (array_keys(Version20261230120000::PARAMETERS) as $param) {
+            $this->assertSame($installed[$param] ?? null, $upgraded[$param], $param);
+        }
+    }
+
+    public function testTheWatermarksAreMovedToTheUploadDirectory(): void
+    {
+        $this->installBaseline(self::OLD_INSTALL);
+        $watermark = new WatermarkParams()->setFile('local/watermarks/été "2026".png')->setOpacity(40);
+        $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => 'derivatives', 'type' => 'base64', 'value' => base64_encode(serialize(['w' => $watermark, 'q' => 80]))]);
+        $fs = new Filesystem();
+        $fs->dumpFile($this->installationDir . '/local/watermarks/été "2026".png', 'used');
+        $fs->dumpFile($this->installationDir . '/local/watermarks/other.png', 'other');
+        $fs->dumpFile($this->installationDir . '/upload/watermarks/other.png', 'already there');
+
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $this->assertStringEqualsFile($this->installationDir . '/upload/watermarks/été "2026".png', 'used');
+        $this->assertStringEqualsFile($this->installationDir . '/upload/watermarks/other.png', 'already there');
+        $this->assertFileExists($this->installationDir . '/local/watermarks/été "2026".png');
+        $value = $this->connection->fetchOne(sprintf("SELECT value FROM %sconfig WHERE param = 'derivatives'", self::OLD_INSTALL));
+        $this->assertIsString($value);
+        $this->assertEquals(['w' => $watermark->setFile('upload/watermarks/été "2026".png'), 'q' => 80], unserialize((string) base64_decode($value, true)));
+    }
+
+    public function testAThemeWatermarkIsKept(): void
+    {
+        $this->installBaseline(self::OLD_INSTALL);
+        $derivatives = base64_encode(serialize(['w' => new WatermarkParams()->setFile('themes/treflez/watermarks/logo.png')]));
+        $this->connection->insert(self::OLD_INSTALL . 'config', ['param' => 'derivatives', 'type' => 'base64', 'value' => $derivatives]);
+
+        $this->createMigrator(self::OLD_INSTALL)->migrate();
+
+        $this->assertSame($derivatives, $this->connection->fetchOne(sprintf("SELECT value FROM %sconfig WHERE param = 'derivatives'", self::OLD_INSTALL)));
+        $this->assertDirectoryDoesNotExist($this->installationDir . '/upload/watermarks');
+    }
+
     public function testLegacyForeignKeysArePrefixed(): void
     {
         if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
@@ -421,7 +526,7 @@ class DatabaseMigratorTest extends KernelTestCase
 
         $this->assertNotEmpty($expected);
 
-        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX], $this->createMigrator(self::OLD_INSTALL)->migrate());
+        $this->assertSame([self::DROP_UPGRADE_TABLE, self::PREFIX_FOREIGN_KEYS, self::SQLITE_FEED_UUID, self::NAME_SHIPPED_LANGUAGES, self::FEED_UUID, self::API_TOKENS, self::FORGET_MENU_COUNTERS, self::RENAME_TAG_PERMISSION_KEYS, self::TAG_PROPOSALS, self::OLD_TAG_MODERATION_KEYS, self::IMAGE_TAG_INDEX, self::CONFIGURATION_FILES, self::WATERMARKS_IN_UPLOAD], $this->createMigrator(self::OLD_INSTALL)->migrate());
 
         // and the tables created after 5.0 get prefixed names from their migrations
         $expected[] = self::OLD_INSTALL . 'fk_api_tokens_user_id';
@@ -452,7 +557,7 @@ class DatabaseMigratorTest extends KernelTestCase
 
     private function createMigrator(string $prefix): DatabaseMigrator
     {
-        return new DatabaseMigrator($this->connection, $prefix, $this->rootProjectDir);
+        return new DatabaseMigrator($this->connection, $prefix, $this->installationDir);
     }
 
     /**

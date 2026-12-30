@@ -74,6 +74,7 @@ class SchemaUpgradeSubscriberTest extends TestCase
         // a Phyxo 5.0 installation kept the branch only
         $this->conf->offsetGet(SchemaUpgradeSubscriber::VERSION_PARAM)->willReturn('5.0');
         $this->databaseMigrator->migrate()->shouldBeCalledOnce()->willReturn([Version20261215000001::class]);
+        $this->conf->loadFromDB()->shouldBeCalledOnce();
         $this->conf->addOrUpdateParam(SchemaUpgradeSubscriber::VERSION_PARAM, self::VERSION)->shouldBeCalledOnce();
         $this->logger->notice(Argument::type('string'), [
             'version' => self::VERSION,
@@ -88,6 +89,7 @@ class SchemaUpgradeSubscriberTest extends TestCase
         // another request already migrated, or the update had no migration
         $this->conf->offsetGet(SchemaUpgradeSubscriber::VERSION_PARAM)->willReturn('6.0.0-dev');
         $this->databaseMigrator->migrate()->shouldBeCalledOnce()->willReturn([]);
+        $this->conf->loadFromDB()->shouldBeCalledOnce();
         $this->conf->addOrUpdateParam(SchemaUpgradeSubscriber::VERSION_PARAM, self::VERSION)->shouldBeCalledOnce();
         $this->logger->notice(Argument::cetera())->shouldNotBeCalled();
 
@@ -105,6 +107,7 @@ class SchemaUpgradeSubscriberTest extends TestCase
 
             return [];
         });
+        $this->conf->loadFromDB()->shouldBeCalledOnce();
         $this->conf->addOrUpdateParam(SchemaUpgradeSubscriber::VERSION_PARAM, self::VERSION)->shouldBeCalledOnce();
 
         $this->createSubscriber()->onKernelRequest($this->createEvent());

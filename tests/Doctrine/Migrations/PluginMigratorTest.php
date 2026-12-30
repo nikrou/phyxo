@@ -22,6 +22,7 @@ use Phyxo\Plugin\Plugins;
 use Plugins\RoutedPlugin\Migrations\Version20261222000000;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Zenstruck\Foundry\Test\ResetDatabase;
 
 /**
  * The migrations of a plugin follow its life cycle. Tables have their own prefix, as in DatabaseMigratorTest.
@@ -29,6 +30,9 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 #[SkipDatabaseRollback]
 class PluginMigratorTest extends KernelTestCase
 {
+    // the first test class resets the database for all of them: without this trait, the classes that follow would not have ConfigurationStory
+    use ResetDatabase;
+
     private const string PLUGINS_DIR = __DIR__ . '/../../fixtures/routed-plugin';
     private const string PLUGIN = 'RoutedPlugin';
     private const string PREFIX = 'plm_';

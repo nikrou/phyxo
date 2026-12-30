@@ -20,8 +20,10 @@ use App\Entity\TagProposal;
 use App\Entity\User;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
+use App\Migrations\Version20261230120000;
 use App\Tests\Factory\UserFactory;
 use DateTime;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -52,6 +54,8 @@ trait GalleryFixturesTrait
         $projectDir = static::getContainer()->getParameter('kernel.project_dir');
         $sql = (string) file_get_contents($projectDir . '/install/config.sql');
         $sql = preg_replace('/^--.*$/m', '', $sql);
+        // ConfigurationStory inserted some of them
+        $connection->executeStatement(sprintf('DELETE FROM %sconfig WHERE param IN (?)', $prefix), [array_keys(Version20261230120000::PARAMETERS)], [ArrayParameterType::STRING]);
         foreach (array_filter(array_map(trim(...), explode(";\n", (string) $sql))) as $query) {
             $connection->executeStatement(str_replace('phyxo_', $prefix, rtrim($query, ';')));
         }

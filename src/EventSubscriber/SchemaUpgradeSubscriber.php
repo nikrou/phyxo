@@ -81,6 +81,8 @@ class SchemaUpgradeSubscriber implements EventSubscriberInterface
             }
 
             $applied = $this->databaseMigrator->migrate();
+            // the migrations can add parameters that this request reads
+            $this->conf->loadFromDB();
             $this->conf->addOrUpdateParam(self::VERSION_PARAM, $this->phyxoVersion);
 
             if ($applied !== []) {

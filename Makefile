@@ -28,7 +28,7 @@ PUBLIC_MANIFEST=$(PUBLIC_THEME_PATH)/build/manifest.json
 
 config: clean ## prepare environment for building archive
 	mkdir -p $(DIST)/$(APP_NAME)/bin
-	cp -pr .env include install templates translations config src \
+	cp -pr .env install templates translations config src \
 	CHANGELOG.md LICENSE README.md $(DIST)/$(APP_NAME)/
 	# only the files of public/ that belong to the release: a working copy also holds old builds and symlinks
 	mkdir -p $(DIST)/$(APP_NAME)/public
@@ -83,13 +83,11 @@ config: clean ## prepare environment for building archive
 
 	# empty dirs
 	mkdir -p $(DIST)/$(APP_NAME)/upload $(DIST)/$(APP_NAME)/media							\
-	$(DIST)/$(APP_NAME)/local/config										\
 	$(DIST)/$(APP_NAME)/themes $(DIST)/$(APP_NAME)/plugins								\
 	$(DIST)/$(APP_NAME)/var/cache/prod $(DIST)/$(APP_NAME)/var/cache/install/prod $(DIST)/$(APP_NAME)/var/log
 
 	# add empty files in emty dirs
 	touch $(DIST)/$(APP_NAME)/upload/.gitkeep $(DIST)/$(APP_NAME)/media/.gitkeep								\
-	$(DIST)/$(APP_NAME)/local/config/.gitkeep												\
 	$(DIST)/$(APP_NAME)/themes/.gitkeep $(DIST)/$(APP_NAME)/plugins/.gitkeep								\
 	$(DIST)/$(APP_NAME)/var/cache/prod/.gitkeep $(DIST)/$(APP_NAME)/var/cache/install/prod/.gitkeep $(DIST)/$(APP_NAME)/var/log/.gitkeep
 

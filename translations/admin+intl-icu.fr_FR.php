@@ -760,7 +760,6 @@ return [
     'This is a minor update, with only bug corrections.' => 'C\'est une mise à jour mineure qui ne contient que des corrections de bugs.',
     'This is a major update, with <a href="%s">new exciting features</a>.' => 'C\'est une mise à jour majeure, avec <a href="%s">de nouvelles fonctionnalités</a>.',
     'Some themes and plugins may be not available yet.' => 'Des thèmes et extensions peuvent ne pas être encore disponibles.',
-    'You can\'t define a default photo order because you have a custom setting in your local configuration.' => 'Vous ne pouvez pas définir un ordre par défaut pour les photos car vous avez ce paramètre dans votre configuration locale',
     'Albums to move' => 'Albums à supprimer',
     'Anyway only webmasters can see this tab and never administrators.' => 'Cet onglet n\'est visible que pour les administrateurs et les webmasters',
     'Error! This plugin is missing but it is installed! Uninstall it now.' => 'Erreur ! Cet extension est manquante mais est installée ! Désinstaller cette extension.',

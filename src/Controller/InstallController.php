@@ -56,7 +56,6 @@ class InstallController extends AbstractController
         private readonly TranslatorInterface $translator,
         private readonly string $rootProjectDir,
         private readonly string $varDir,
-        private readonly string $localDir,
         private readonly string $prefix,
     ) {
         $this->localEnvFile = sprintf('%s/.env.local', $this->rootProjectDir);
@@ -157,11 +156,6 @@ class InstallController extends AbstractController
                 'readable' => false,
                 'writable' => false,
                 'path' => $this->mediaCacheDir,
-            ],
-            'local' => [
-                'readable' => false,
-                'writable' => false,
-                'path' => $this->localDir,
             ],
             'upload' => [
                 'readable' => false,

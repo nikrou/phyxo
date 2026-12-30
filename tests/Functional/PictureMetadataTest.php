@@ -29,7 +29,7 @@ class PictureMetadataTest extends WebTestCase
         $client = static::createClient();
         $this->getEntityManager()->persist(new Theme()->setId('treflez')->setName('Treflez'));
         $this->getEntityManager()->persist(new Language()->setId('en_GB')->setName('English'));
-        // without it the picture page cannot be displayed; show_exif and its fields come from include/config_default.inc.php
+        // without it the picture page cannot be displayed; show_exif and its fields come from install/config.sql
         $this->insertInstallationConfiguration();
         $this->createUser('guest', UserStatusType::GUEST);
         $album = $this->createAlbum('Travels');

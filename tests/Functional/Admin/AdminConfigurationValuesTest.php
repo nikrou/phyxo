@@ -23,6 +23,8 @@ use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
+use Symfony\Component\DomCrawler\Field\FileFormField;
+use Symfony\Component\Filesystem\Filesystem;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
@@ -64,6 +66,31 @@ class AdminConfigurationValuesTest extends WebTestCase
 
         $this->saveSizes(false);
         $this->assertFalse($this->savedValue('original_resize'));
+    }
+
+    public function testAWatermarkIsSavedInTheUploadDirectory(): void
+    {
+        $uploadDir = static::getContainer()->getParameter('upload_dir');
+        $this->assertIsString($uploadDir);
+        $name = 'watermark-' . bin2hex(random_bytes(6)) . '.png';
+        $source = sys_get_temp_dir() . '/' . $name;
+        imagepng(imagecreatetruecolor(10, 10), $source);
+
+        try {
+            $form = $this->client->request('GET', '/admin/configuration/watermark')->filter('form.watermark')->form();
+            $field = $form['watermarkImage'];
+            $this->assertInstanceOf(FileFormField::class, $field);
+            $field->upload($source);
+            $this->client->submit($form);
+
+            $this->assertResponseRedirects('/admin/configuration/watermark');
+            $this->assertFileExists($uploadDir . '/watermarks/' . $name);
+            $crawler = $this->client->followRedirect();
+            $this->assertSelectorNotExists('.alert-error');
+            $this->assertCount(1, $crawler->filter(sprintf('option[value="upload/watermarks/%s"]', $name)));
+        } finally {
+            new Filesystem()->remove([$source, $uploadDir . '/watermarks/' . $name]);
+        }
     }
 
     public function testCommentsOfAPhotoFollowTheChosenOrder(): void

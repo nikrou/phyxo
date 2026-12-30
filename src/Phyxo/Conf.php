@@ -19,61 +19,23 @@ use Doctrine\DBAL\Exception\TableNotFoundException;
 use Exception;
 
 /**
- *  Manage configuration of Phyxo in two ways :
- *  - in php files (throught include/config_default.inc.php override by local/config/config.inc.php)
- *  - in database : can be update throught admin area.
+ * The configuration of Phyxo, kept in database.
  *
- *  Add prefix file_ or db_ to configuration keys to know if database update is needed
+ * Do not allow direct save via ArrayAccess::offsetSet because type cannot be retrieved
  *
- *  Do not allow direct save vi ArrayAccess::offsetSet because type cannot be retrieved
- *
- *  @implements ArrayAccess<string, mixed>
+ * @implements ArrayAccess<string, mixed>
  */
 class Conf implements ArrayAccess
 {
     /** @var array<string, mixed> */
-    private array $keys = [];
-    final public const string FILE_PREFIX = 'file_';
-    final public const string DB_PREFIX = 'db_';
+    private array $values = [];
 
     public function __construct(private readonly ConfigRepository $configRepository)
     {
     }
 
-    public function init(string $default_config_file, string $user_config_file = ''): void
-    {
-        $this->loadFromFile($default_config_file);
-        if ($user_config_file !== '') {
-            $this->loadFromFile($user_config_file);
-        }
-
-        $this->loadFromDB();
-    }
-
-    public function loadFromFile(string $conf_file): void
-    {
-        if (!is_readable($conf_file)) {
-            return;
-        }
-
-        $conf = [];
-        // in case of unwanted output
-        ob_start();
-        require $conf_file;
-        ob_end_clean();
-
-        /* @phpstan-ignore-next-line */
-        if ($conf !== []) {
-            foreach ($conf as $key => $value) {
-                $this->keys[self::FILE_PREFIX . $key] = ['value' => $value, 'type' => ConfEnum::STRING];
-            }
-
-            unset($conf);
-        }
-    }
-
     /**
-     * Add configuration parameters from database to global $conf array.
+     * Replaces the values in memory with the ones in database.
      */
     public function loadFromDB(): void
     {
@@ -84,11 +46,9 @@ class Conf implements ArrayAccess
             return;
         }
 
+        $this->values = [];
         foreach ($configs as $config) {
-            $this->keys[self::DB_PREFIX . $config->getParam()] = [
-                'value' => $this->dbToConf($config->getValue(), $config->getType()),
-                'type' => $config->getType(),
-            ];
+            $this->values[$config->getParam()] = $this->dbToConf($config->getValue(), $config->getType());
         }
     }
 
@@ -108,7 +68,7 @@ class Conf implements ArrayAccess
 
         $this->configRepository->addOrUpdateConfig($config);
 
-        $this->keys[self::DB_PREFIX . $param]['value'] = $value;
+        $this->values[$param] = $value;
     }
 
     public function dbToConf(?string $value, ConfEnum $type = ConfEnum::STRING): mixed
@@ -145,22 +105,12 @@ class Conf implements ArrayAccess
 
     public function offsetExists(mixed $param): bool
     {
-        return isset($this->keys[self::FILE_PREFIX . $param]) || isset($this->keys[self::DB_PREFIX . $param]);
+        return array_key_exists($param, $this->values);
     }
 
     public function offsetGet(mixed $param): mixed
     {
-        $value = null;
-
-        if (isset($this->keys[self::FILE_PREFIX . $param]['value'])) {
-            $value = $this->keys[self::FILE_PREFIX . $param]['value'];
-        }
-
-        if (isset($this->keys[self::DB_PREFIX . $param]['value'])) {
-            $value = $this->keys[self::DB_PREFIX . $param]['value'];
-        }
-
-        return $value;
+        return $this->values[$param] ?? null;
     }
 
     public function offsetSet(mixed $param, mixed $value): void
@@ -170,11 +120,8 @@ class Conf implements ArrayAccess
 
     public function offsetUnset(mixed $param): void
     {
-        if (isset($this->keys[self::DB_PREFIX . $param])) {
-            unset($this->keys[self::DB_PREFIX . $param]);
+        if (isset($this[$param])) {
             $this->deleteParam($param);
-        } elseif (isset($this->keys[self::FILE_PREFIX . $param])) {
-            unset($this->keys[self::FILE_PREFIX . $param]);
         }
     }
 
@@ -196,7 +143,7 @@ class Conf implements ArrayAccess
         $this->configRepository->delete($params);
 
         foreach ($params as $param) {
-            unset($this->keys[self::DB_PREFIX . $param]);
+            unset($this->values[$param]);
         }
     }
 }

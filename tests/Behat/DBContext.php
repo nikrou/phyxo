@@ -291,6 +291,7 @@ class DBContext implements Context
             $this->executeSqlFile($emptyingSqlFile);
             $this->executeSqlFile($this->sqlConfigFile);
             $this->forgetEntities();
+            $this->conf->loadFromDB();
             $this->createGuest();
         });
     }

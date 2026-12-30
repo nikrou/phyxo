@@ -150,9 +150,9 @@ class AdminConfigurationController extends AbstractController
 
             case 'watermark':
                 $themesDir = $params->get('themes_dir');
-                $localDir = $params->get('local_dir');
-                assert(is_string($themesDir) && is_string($localDir));
-                $tpl_params = array_merge($tpl_params, $this->watermarkConfiguration($themesDir, $localDir, $image_std_params));
+                $uploadDir = $params->get('upload_dir');
+                assert(is_string($themesDir) && is_string($uploadDir));
+                $tpl_params = array_merge($tpl_params, $this->watermarkConfiguration($themesDir, $uploadDir, $image_std_params));
                 break;
 
             default:
@@ -186,13 +186,6 @@ class AdminConfigurationController extends AbstractController
     {
         $tpl_params = [];
 
-        if (!empty($conf['order_by_custom']) || !empty($conf['order_by_inside_category_custom'])) {
-            $order_by = [''];
-            $tpl_params['ORDER_BY_IS_CUSTOM'] = true;
-        } else {
-            $order_by = $conf['order_by_inside_category'];
-        }
-
         $tpl_params['main'] = [
             'CONF_GALLERY_TITLE' => $conf['gallery_title'],
             'CONF_PAGE_BANNER' => $conf['page_banner'],
@@ -200,7 +193,7 @@ class AdminConfigurationController extends AbstractController
             'week_starts_on_options_selected' => $conf['week_starts_on'],
             'mail_theme' => $conf['mail_theme'],
             'mail_theme_options' => $this->mail_themes,
-            'order_by' => $order_by,
+            'order_by' => $conf['order_by_inside_category'],
             'order_by_options' => $this->sort_fields,
         ];
 
@@ -318,7 +311,7 @@ class AdminConfigurationController extends AbstractController
     /**
      * @return array<string, mixed>
      */
-    protected function watermarkConfiguration(string $themesDir, string $localDir, ImageStandardParams $image_std_params): array
+    protected function watermarkConfiguration(string $themesDir, string $uploadDir, ImageStandardParams $image_std_params): array
     {
         $tpl_params = [];
 
@@ -328,9 +321,9 @@ class AdminConfigurationController extends AbstractController
             $watermark_files[] = 'themes' . substr($file, strlen($themesDir));
         }
 
-        if (($glob = glob($localDir . '/watermarks/*.png')) !== false) {
+        if (($glob = glob($uploadDir . '/watermarks/*.png')) !== false) {
             foreach ($glob as $file) {
-                $watermark_files[] = 'local' . substr($file, strlen($localDir));
+                $watermark_files[] = 'upload' . substr($file, strlen($uploadDir));
             }
         }
 
@@ -412,7 +405,7 @@ class AdminConfigurationController extends AbstractController
         Request $request,
         string $section,
         Conf $conf,
-        string $localDir,
+        string $uploadDir,
         ImageStandardParams $image_std_params,
         DerivativeService $derivativeService,
     ): Response {
@@ -446,36 +439,34 @@ class AdminConfigurationController extends AbstractController
                     $conf->addOrUpdateParam('week_starts_on', $request->request->get('week_starts_on'), ConfEnum::STRING);
                 }
 
-                if (empty($conf['order_by_custom']) && empty($conf['order_by_inside_category_custom'])) {
-                    if ($new_order_by = $request->request->all('order_by')) {
-                        $order_by = [];
-                        foreach ($new_order_by as $order) {
-                            $order_by[] = explode(' ', (string) $order);
-                        }
-
-                        // limit to the number of available parameters
-                        $order_by = array_slice($order_by, 0, (int) ceil(count($this->sort_fields) / 2));
-                        $order_by_inside_category = $order_by;
-
-                        // must define a default order_by if user want to order by rank only
-                        if ($order_by === []) {
-                            $order_by = ['id', 'ASC'];
-                        }
-
-                        // there is no rank outside categories
-                        $order_by = array_filter($order_by, fn ($order): bool => json_encode($order) !== json_encode(['rank', 'ASC']));
-                        if (json_encode($conf['order_by']) !== json_encode($order_by)) {
-                            $conf->addOrUpdateParam('order_by', $order_by, ConfEnum::JSON);
-                            $conf_updated = true;
-                        }
-
-                        if (json_encode($conf['order_by_inside_category']) !== json_encode($order_by_inside_category)) {
-                            $conf->addOrUpdateParam('order_by_inside_category', $order_by_inside_category, ConfEnum::JSON);
-                            $conf_updated = true;
-                        }
-                    } else {
-                        $this->addFlash('error', $this->translator->trans('No order field selected', [], 'admin'));
+                if ($new_order_by = $request->request->all('order_by')) {
+                    $order_by = [];
+                    foreach ($new_order_by as $order) {
+                        $order_by[] = explode(' ', (string) $order);
                     }
+
+                    // limit to the number of available parameters
+                    $order_by = array_slice($order_by, 0, (int) ceil(count($this->sort_fields) / 2));
+                    $order_by_inside_category = $order_by;
+
+                    // must define a default order_by if user want to order by rank only
+                    if ($order_by === []) {
+                        $order_by = ['id', 'ASC'];
+                    }
+
+                    // there is no rank outside categories
+                    $order_by = array_filter($order_by, fn ($order): bool => json_encode($order) !== json_encode(['rank', 'ASC']));
+                    if (json_encode($conf['order_by']) !== json_encode($order_by)) {
+                        $conf->addOrUpdateParam('order_by', $order_by, ConfEnum::JSON);
+                        $conf_updated = true;
+                    }
+
+                    if (json_encode($conf['order_by_inside_category']) !== json_encode($order_by_inside_category)) {
+                        $conf->addOrUpdateParam('order_by_inside_category', $order_by_inside_category, ConfEnum::JSON);
+                        $conf_updated = true;
+                    }
+                } else {
+                    $this->addFlash('error', $this->translator->trans('No order field selected', [], 'admin'));
                 }
 
                 foreach ($this->main_checkboxes as $name_checkbox) {
@@ -529,17 +520,17 @@ class AdminConfigurationController extends AbstractController
                         $this->addFlash('error', $this->translator->trans('Allowed file types: {type}.', ['type' => 'PNG'], 'admin'));
                         $error = true;
                     } else {
-                        $upload_dir = $localDir . '/watermarks';
+                        $watermarks_dir = $uploadDir . '/watermarks';
 
                         try {
                             $fs = new Filesystem();
-                            $fs->mkdir($upload_dir);
+                            $fs->mkdir($watermarks_dir);
 
                             $watermark_filename = Utils::getFilenameWithoutExtension($watermarkImage->getClientOriginalName()) . '.png';
-                            $watermarkImage->move($upload_dir, $watermark_filename);
-                            $watermark['file'] = 'local/watermarks/' . $watermark_filename;
+                            $watermarkImage->move($watermarks_dir, $watermark_filename);
+                            $watermark['file'] = 'upload/watermarks/' . $watermark_filename;
                         } catch (Exception) {
-                            $this->addFlash('error', $this->translator->trans('Add write access to the "{directory}" directory', ['directory' => $upload_dir], 'admin'));
+                            $this->addFlash('error', $this->translator->trans('Add write access to the "{directory}" directory', ['directory' => $watermarks_dir], 'admin'));
                             $error = true;
                         }
                     }

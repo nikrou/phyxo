@@ -19,6 +19,7 @@ src/Phyxo/Template/TemplateAdapter.php
 admin/index.php
 include/cache.class.php
 include/common.inc.php
+include/config_default.inc.php
 include/derivative.inc.php
 include/derivative_params.inc.php
 include/derivative_std_params.inc.php

@@ -20,7 +20,7 @@ use Override;
  */
 final readonly class PrefixedMigrationFactory implements MigrationFactory
 {
-    public function __construct(private MigrationFactory $migrationFactory, private string $prefix)
+    public function __construct(private MigrationFactory $migrationFactory, private string $prefix, private ?string $rootProjectDir = null)
     {
     }
 
@@ -30,6 +30,9 @@ final readonly class PrefixedMigrationFactory implements MigrationFactory
         $migration = $this->migrationFactory->createVersion($migrationClassName);
         if ($migration instanceof AbstractPhyxoMigration) {
             $migration->setPrefix($this->prefix);
+            if ($this->rootProjectDir !== null) {
+                $migration->setRootProjectDir($this->rootProjectDir);
+            }
         }
 
         return $migration;

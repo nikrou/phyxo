@@ -5,8 +5,6 @@
 ;; config
 /config/services_dev.yaml
 /config/parameters_dev.yaml
-/local/config/config.inc.php
-/local/watermarks/
 
 ;; tests
 /coverage

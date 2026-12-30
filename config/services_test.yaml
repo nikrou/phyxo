@@ -25,6 +25,9 @@ services:
   App\Tests\Behat\:
     resource: '../tests/Behat/*'
 
+  App\Tests\Story\:
+    resource: '../tests/Story/'
+
   App\Security\UserProvider:
     public: true
 

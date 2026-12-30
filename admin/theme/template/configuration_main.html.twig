@@ -24,8 +24,8 @@
 	    <div id="order_filters">
 		<h4>{{'Default photos order'|trans}}</h4>
 		{% for order in main.order_by %}
-		    <div class="input-group filter {% if ORDER_BY_IS_CUSTOM is defined %}transparent{% endif %}">
-			<select class="form-select" name="order_by[]" {% if ORDER_BY_IS_CUSTOM is defined %}disabled{% endif %}>
+		    <div class="input-group filter">
+			<select class="form-select" name="order_by[]">
 			    {% for id, option in main.order_by_options %}
 				<option value="{{id}}"{% if id == order[0] ~ ' ' ~ order[1] %} selected="selected"{% endif %}>{{option|raw('html')}}</option>
 			    {% endfor %}
@@ -36,10 +36,6 @@
 			    </button>
 		    </div>
 		{% endfor %}
-
-		{% if ORDER_BY_IS_CUSTOM is defined %}
-		    <p class="order_by_is_custom">{{'You can\'t define a default photo order because you have a custom setting in your local configuration.'|trans}}</p>
-		{% endif %}
 	    </div>
 	</div>
 

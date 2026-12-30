@@ -726,7 +726,6 @@ return [
     'This is a minor update, with only bug corrections.' => 'This is a minor update, with only bug corrections.',
     'This is a major update, with <a href="%s">new exciting features</a>.' => 'This is a major update, with <a href="%s">new exciting features</a>.',
     'Some themes and plugins may be not available yet.' => 'Some themes and plugins may be not available yet.',
-    'You can\'t define a default photo order because you have a custom setting in your local configuration.' => 'You can\'t define a default photo order because you have a custom setting in your local configuration.',
     'New version' => 'New version',
     'Albums to move' => 'Albums to move',
     'Anyway only webmasters can see this tab and never administrators.' => 'Anyway only webmasters can see this tab and never administrators.',

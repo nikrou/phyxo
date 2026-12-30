@@ -14,7 +14,6 @@ namespace App\Tests\Functional;
 use App\Entity\Config;
 use App\Entity\Language;
 use App\Entity\Theme;
-use App\Enum\ConfEnum;
 use App\Enum\UserStatusType;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Zenstruck\Foundry\Test\Factories;
@@ -40,7 +39,9 @@ class MenubarLinksTest extends WebTestCase
             'https://example.org/new' => ['label' => 'New window', 'new_window' => true],
             '/about' => ['label' => 'Same window', 'new_window' => false],
         ];
-        $this->getEntityManager()->persist(new Config()->setParam('links')->setType(ConfEnum::JSON)->setValue(json_encode($links, JSON_THROW_ON_ERROR)));
+        $config = $this->getEntityManager()->find(Config::class, 'links');
+        $this->assertInstanceOf(Config::class, $config);
+        $config->setValue(json_encode($links, JSON_THROW_ON_ERROR));
         $this->createUser('guest', UserStatusType::GUEST);
 
         $crawler = $client->request('GET', '/about');

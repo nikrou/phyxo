@@ -22,3 +22,8 @@ when@dev:
   #        resource: '%kernel.project_dir%/tests/Factory/'
   #        autowire: true
   #        autoconfigure: true
+
+when@test:
+  zenstruck_foundry:
+    global_state:
+      - App\Tests\Story\ConfigurationStory

@@ -11,30 +11,34 @@
 
 namespace App\Tests\Phyxo;
 
+use App\Entity\Config;
 use App\Enum\ConfEnum;
 use App\Repository\ConfigRepository;
 use Doctrine\DBAL\Driver\Exception as DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use PHPUnit\Framework\TestCase;
 use Phyxo\Conf;
+use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 
 class ConfTest extends TestCase
 {
     use ProphecyTrait;
-    final public const string TESTS_CONFIG_PATH = __DIR__ . '/../fixtures/config';
 
-    public function testLoadFile(): void
+    public function testLoadFromDB(): void
     {
-        $configRepository = $this->prophesize(ConfigRepository::class);
-        $conf = new Conf($configRepository->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+        $conf = $this->createConf();
 
-        $this->assertEquals('value', $conf['simple_value']);
+        $this->assertSame('value', $conf['simple_value']);
         $this->assertTrue($conf['boolean_true']);
         $this->assertFalse($conf['boolean_false']);
-        $this->assertEquals($conf['array'], ['one', 'two', 'three']);
-        $this->assertEquals($conf['hash'], ['key1' => 'value1', 'key2' => 'value2']);
+        $this->assertSame(15, $conf['integer']);
+        $this->assertSame(0.8, $conf['float']);
+        $this->assertSame(['one', 'two', 'three'], $conf['array']);
+        $this->assertSame(['key1' => 'value1', 'key2' => 'value2'], $conf['hash']);
+        $this->assertTrue(isset($conf['simple_value']));
+        $this->assertFalse(isset($conf['unknown']));
+        $this->assertNull($conf['unknown']);
     }
 
     public function testLoadFromDBWithoutTable(): void
@@ -42,18 +46,15 @@ class ConfTest extends TestCase
         $configRepository = $this->prophesize(ConfigRepository::class);
         $configRepository->findAll()->willThrow(new TableNotFoundException($this->prophesize(DriverException::class)->reveal(), null));
         $conf = new Conf($configRepository->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
 
         $conf->loadFromDB();
 
-        $this->assertEquals('value', $conf['simple_value']);
+        $this->assertNull($conf['simple_value']);
     }
 
     public function testUpdateConfValue(): void
     {
-        $conn = $this->prophesize(ConfigRepository::class);
-        $conf = new Conf($conn->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+        $conf = $this->createConf();
 
         $conf->addOrUpdateParam('simple_value', 'another value', ConfEnum::STRING);
 
@@ -66,9 +67,7 @@ class ConfTest extends TestCase
 
     public function testDeleteConfParam(): void
     {
-        $conn = $this->prophesize(ConfigRepository::class);
-        $conf = new Conf($conn->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+        $conf = $this->createConf();
 
         unset($conf['simple_value']);
 
@@ -81,9 +80,7 @@ class ConfTest extends TestCase
 
     public function testDeleteMultipleConfParams(): void
     {
-        $conn = $this->prophesize(ConfigRepository::class);
-        $conf = new Conf($conn->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+        $conf = $this->createConf();
 
         unset($conf['simple_value'], $conf['boolean_true']);
 
@@ -96,9 +93,7 @@ class ConfTest extends TestCase
 
     public function testAddNewKey(): void
     {
-        $conn = $this->prophesize(ConfigRepository::class);
-        $conf = new Conf($conn->reveal());
-        $conf->loadFromFile(self::TESTS_CONFIG_PATH . '/config_default.inc.php');
+        $conf = $this->createConf();
 
         $conf->addOrUpdateParam('new_key', 'new value', ConfEnum::STRING);
 
@@ -108,5 +103,26 @@ class ConfTest extends TestCase
         $this->assertFalse($conf['boolean_false']);
         $this->assertEquals(['one', 'two', 'three'], $conf['array']);
         $this->assertEquals(['key1' => 'value1', 'key2' => 'value2'], $conf['hash']);
+    }
+
+    private function createConf(): Conf
+    {
+        $configRepository = $this->prophesize(ConfigRepository::class);
+        $configRepository->findOneBy(Argument::any())->willReturn(null);
+        $configRepository->addOrUpdateConfig(Argument::any())->will(static function (): void {});
+        $configRepository->delete(Argument::any())->will(static function (): void {});
+        $configRepository->findAll()->willReturn([
+            new Config()->setParam('simple_value')->setValue('value'),
+            new Config()->setParam('boolean_true')->setValue('true')->setType(ConfEnum::BOOLEAN),
+            new Config()->setParam('boolean_false')->setValue('false')->setType(ConfEnum::BOOLEAN),
+            new Config()->setParam('integer')->setValue('15')->setType(ConfEnum::INTEGER),
+            new Config()->setParam('float')->setValue('0.8')->setType(ConfEnum::JSON),
+            new Config()->setParam('array')->setValue('["one","two","three"]')->setType(ConfEnum::JSON),
+            new Config()->setParam('hash')->setValue('{"key1":"value1","key2":"value2"}')->setType(ConfEnum::JSON),
+        ]);
+        $conf = new Conf($configRepository->reveal());
+        $conf->loadFromDB();
+
+        return $conf;
     }
 }

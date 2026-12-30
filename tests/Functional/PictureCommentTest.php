@@ -49,7 +49,7 @@ class PictureCommentTest extends WebTestCase
         $entityManager = $this->getEntityManager();
         $entityManager->persist(new Theme()->setId('treflez')->setName('Treflez'));
         $entityManager->persist(new Language()->setId('en_GB')->setName('English'));
-        // comments are activated and not moderated there, with an anti-flood time of 60 seconds (include/config_default.inc.php)
+        // comments are activated and not moderated there, with an anti-flood time of 60 seconds (install/config.sql)
         $this->insertInstallationConfiguration();
         $entityManager->flush();
 

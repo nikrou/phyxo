@@ -64,7 +64,7 @@ class AdminConfigurationTokenTest extends WebTestCase
         yield 'sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/update', []];
         yield 'default sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/restore', []];
         yield 'watermark' => ['/admin/configuration/watermark', '/admin/configuration/watermark/update', [
-            'watermark' => ['file' => 'local/watermarks/forged.png', 'position' => 'middle', 'opacity' => '50', 'xrepeat' => '0', 'minw' => '10', 'minh' => '10'],
+            'watermark' => ['file' => 'upload/watermarks/forged.png', 'position' => 'middle', 'opacity' => '50', 'xrepeat' => '0', 'minw' => '10', 'minh' => '10'],
         ]];
         yield 'menus' => ['/admin/menubar', '/admin/menubar/update', ['hide_mbMenu' => '1', 'pos_mbMenu' => '9']];
     }

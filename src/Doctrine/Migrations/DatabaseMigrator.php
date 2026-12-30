@@ -83,7 +83,7 @@ class DatabaseMigrator
      */
     public function createDependencyFactory(): DependencyFactory
     {
-        return PrefixedDependencyFactory::create($this->connection, $this->prefix, $this->logger, 'App\Migrations', $this->rootProjectDir . '/src/Migrations', 'migration_versions');
+        return PrefixedDependencyFactory::create($this->connection, $this->prefix, $this->logger, 'App\Migrations', $this->rootProjectDir . '/src/Migrations', 'migration_versions', $this->rootProjectDir);
     }
 
     private function isInstalled(): bool
