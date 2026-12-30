@@ -15,11 +15,13 @@ use App\Entity\Comment;
 use App\Entity\Language;
 use App\Entity\Theme;
 use App\Entity\User;
+use App\Enum\ConfEnum;
 use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
 use DateTime;
 use Override;
 use Phyxo\Conf;
+use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
@@ -66,6 +68,31 @@ class AdminConfigurationValuesTest extends WebTestCase
 
         $this->saveSizes(false);
         $this->assertFalse($this->savedValue('original_resize'));
+    }
+
+    public function testTheLastHitOfACustomSizeIsDisplayed(): void
+    {
+        /** @var Conf $conf */
+        $conf = static::getContainer()->get(Conf::class);
+        /** @var ImageStandardParams $imageStandardParams */
+        $imageStandardParams = static::getContainer()->get(ImageStandardParams::class);
+        $conf->addOrUpdateParam('derivatives', [
+            'd' => $imageStandardParams->getDefaultSizes(),
+            'c' => ['e100x100' => time(), 'e200x200' => (int) strtotime('2026-01-15 12:00')],
+        ], ConfEnum::BASE64);
+        // in English, PHP can read the word "today" as a date
+        $this->getEntityManager()->persist(new Language()->setId('fr_FR')->setName('Français'));
+        $this->getEntityManager()->flush();
+        static::ensureKernelShutdown();
+        $this->client = static::createClient();
+        $this->client->loginUser($this->admin);
+        $this->client->request('GET', '/?_locale=fr_FR');
+
+        $crawler = $this->client->request('GET', '/admin/configuration/sizes');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString("aujourd'hui", $crawler->filter('label:contains("e100x100")')->text());
+        $this->assertStringContainsString('15 janvier 2026', $crawler->filter('label:contains("e200x200")')->text());
     }
 
     public function testAWatermarkIsSavedInTheUploadDirectory(): void

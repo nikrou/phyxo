@@ -801,7 +801,7 @@ return [
     'Album added' => 'L\'album a été ajouté',
     'Album deleted' => 'L\'album a été supprimé',
     'This theme was not designed to be directly activated' => 'Ce thème est conçu pour être activé directement',
-    'today' => 'aujourd\'ui',
+    'today' => 'aujourd\'hui',
     'No order field selected' => 'Aucun champ pour trié de sélectionner',
     'The number of comments a page must be between 5 and 50 included.' => 'Le nombre de commentaire par page doit être compris entre 5 et 50 inclus.',
     'Allowed file types: {type}.' => 'Types de fichier autorisés : {type}.',

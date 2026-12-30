@@ -297,13 +297,7 @@ class AdminConfigurationController extends AbstractController
 
         $tpl_params['resize_quality'] = $image_std_params->getQuality();
 
-        $tpl_vars = [];
-        $now = time();
-        foreach ($image_std_params->getCustoms() as $custom => $time) {
-            $tpl_vars[$custom] = ($now - $time >= 24 * 3600) ? $this->translator->trans('today', [], 'admin') : $time;
-        }
-
-        $tpl_params['custom_derivatives'] = $tpl_vars;
+        $tpl_params['custom_derivatives'] = $image_std_params->getCustoms();
 
         return $tpl_params;
     }

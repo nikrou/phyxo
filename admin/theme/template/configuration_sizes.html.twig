@@ -138,7 +138,7 @@
 			<label class="font-checkbox">
 			    <i class="fa fa-check-square"></i>
 			    <input type="checkbox" name="delete_custom_derivative_{{custom}}"> {{'Delete'|trans}} {{custom}}
-			    ({{'Last hit'|trans}}: {{time|date}})
+			    ({{'Last hit'|trans}}: {{time > date('-1 day').timestamp ? 'today'|trans : time|format_date('long')}})
 			</label>
 		    </p>
 		{% endfor %}
