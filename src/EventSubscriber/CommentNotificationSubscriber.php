@@ -12,7 +12,9 @@
 namespace App\EventSubscriber;
 
 use App\DataMapper\UserMapper;
+use App\Entity\User;
 use App\Events\CommentEvent;
+use App\Repository\UserRepository;
 use App\Services\GalleryUrlGenerator;
 use Phyxo\Conf;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -28,6 +30,7 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
         private Conf $conf,
         private readonly GalleryUrlGenerator $galleryUrlGenerator,
         private readonly UserMapper $userMapper,
+        private readonly UserRepository $userRepository,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -41,6 +44,14 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
 
     public function onCommentAction(CommentEvent $event): void
     {
+        $recipients = array_map(
+            static fn (User $user): Address => new Address((string) $user->getMailAddress(), $user->getUserIdentifier()),
+            $this->userRepository->findAdministratorsWithMailAddress()
+        );
+        if ($recipients === []) {
+            return;
+        }
+
         $from = [];
         $webmaster = $this->userMapper->getWebmaster();
 
@@ -78,7 +89,7 @@ class CommentNotificationSubscriber implements EventSubscriberInterface
 
         $message = new TemplatedEmail()
             ->subject($subject)
-            ->to(new Address($from['email'], $from['name']))
+            ->to(...$recipients)
             ->textTemplate('mail/text/new_comment.text.twig')
             ->htmlTemplate('mail/html/new_comment.html.twig')
             ->context($params);

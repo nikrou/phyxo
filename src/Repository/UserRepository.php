@@ -49,8 +49,25 @@ class UserRepository extends ServiceEntityRepository
         $qb->leftJoin('u.userInfos', 'ui');
         $qb->where('ui.status = :status');
         $qb->setParameter('status', $status);
+        $qb->orderBy('u.id', 'ASC');
+        $qb->setMaxResults(1);
 
         return $qb->getQuery()->getOneOrNullResult();
+    }
+
+    /**
+     * @return User[]
+     */
+    public function findAdministratorsWithMailAddress(): array
+    {
+        $qb = $this->createQueryBuilder('u');
+        $qb->join('u.userInfos', 'ui');
+        $qb->where('ui.status IN (:statuses)');
+        $qb->andWhere("u.mail_address <> ''");
+        $qb->setParameter('statuses', [UserStatusType::ADMIN->value, UserStatusType::WEBMASTER->value]);
+        $qb->orderBy('u.id', 'ASC');
+
+        return $qb->getQuery()->getResult();
     }
 
     public function isEmailExistsExceptUser(string $mail_address, int $user_id): bool

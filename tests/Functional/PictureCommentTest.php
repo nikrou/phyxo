@@ -12,6 +12,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Album;
+use App\Entity\Comment;
 use App\Entity\Image;
 use App\Entity\Language;
 use App\Entity\Theme;
@@ -22,9 +23,11 @@ use App\Enum\UserStatusType;
 use App\Repository\CommentRepository;
 use App\Services\GalleryUrlGenerator;
 use App\Tests\Factory\UserFactory;
+use PHPUnit\Framework\Attributes\TestWith;
 use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
@@ -165,6 +168,114 @@ class PictureCommentTest extends WebTestCase
         $this->assertEmailCount(0);
     }
 
+    public function testAllTheAdministratorsAndWebmastersAreNotified(): void
+    {
+        $this->createWebmaster();
+        $this->createManager('second-webmaster', 'webmaster@example.com', UserStatusType::WEBMASTER);
+        $this->createManager('moderator', 'moderator@example.com', UserStatusType::ADMIN);
+        $this->createManager('without-address', null, UserStatusType::ADMIN);
+        $this->setConf('email_admin_on_comment', true);
+        /** @var Conf $conf */
+        $conf = static::getContainer()->get(Conf::class);
+        $conf->addOrUpdateParam('mail_sender_email', 'no-reply@example.com');
+
+        $this->postComment('Nice beach');
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $recipients = array_map(static fn (Address $address): string => $address->getAddress(), $email->getTo());
+        $this->assertEqualsCanonicalizing(['admin@example.com', 'webmaster@example.com', 'moderator@example.com'], $recipients);
+        $this->assertEmailAddressContains($email, 'from', 'no-reply@example.com');
+    }
+
+    public function testTheNotificationOfAnEditedCommentFollowsTheSetting(): void
+    {
+        $this->createWebmaster();
+        $this->setConf('user_can_edit_comment', true);
+        $this->postComment('Nice beach');
+
+        $this->editComment('Nice sea');
+        $this->assertEmailCount(0);
+
+        $this->setConf('email_admin_on_comment_edition', true);
+        $this->editComment('Nice sunset');
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertEmailAddressContains($email, 'to', 'admin@example.com');
+        $this->assertEmailSubjectContains($email, 'A comment has been edited');
+        $this->assertEmailTextBodyContains($email, 'Author: john');
+        $this->assertEmailTextBodyContains($email, 'Nice sunset');
+        $this->assertSame('Nice sunset', $this->getOnlyComment()->getContent());
+    }
+
+    #[TestWith([true, 1])]
+    #[TestWith([false, 0])]
+    public function testTheNotificationOfADeletedCommentFollowsTheSetting(bool $notify, int $emails): void
+    {
+        $this->createWebmaster();
+        $this->setConf('user_can_delete_comment', true);
+        $this->setConf('email_admin_on_comment_deletion', $notify);
+        $this->postComment('Nice beach');
+        $commentId = $this->getOnlyComment()->getId();
+
+        $this->deleteComment();
+
+        $this->assertEmailCount($emails);
+        $this->assertCount(0, $this->getCommentRepository()->findBy(['image' => $this->image->getId()]));
+        if ($notify) {
+            $email = $this->getMailerMessage();
+            $this->assertInstanceOf(Email::class, $email);
+            $this->assertEmailSubjectContains($email, 'one user comment deleted');
+            $this->assertEmailTextBodyContains($email, 'Author: john');
+            $this->assertEmailTextBodyContains($email, sprintf('This author removed the comment with id %d', $commentId));
+        }
+    }
+
+    public function testAnAdministratorIsNotNotifiedOfTheirOwnChanges(): void
+    {
+        $webmaster = $this->createWebmaster();
+        $this->setConf('email_admin_on_comment_edition', true);
+        $this->setConf('email_admin_on_comment_deletion', true);
+        $this->postComment('Nice beach');
+        $this->client->loginUser($webmaster);
+
+        $this->editComment('Moderated');
+        $this->assertEmailCount(0);
+        $this->assertSame('Moderated', $this->getOnlyComment()->getContent());
+
+        $this->deleteComment();
+        $this->assertEmailCount(0);
+        $this->assertCount(0, $this->getCommentRepository()->findBy(['image' => $this->image->getId()]));
+    }
+
+    private function editComment(string $content): void
+    {
+        $crawler = $this->client->request('GET', sprintf('/comments/0/edit/%d', $this->getOnlyComment()->getId()));
+        $this->assertResponseIsSuccessful();
+        $this->client->submit($crawler->filter('form[name="edit_comment"]')->form(), ['edit_comment[content]' => $content]);
+        $this->assertResponseRedirects();
+    }
+
+    private function deleteComment(): void
+    {
+        $crawler = $this->client->request('GET', '/comments');
+        $this->assertResponseIsSuccessful();
+        $this->client->submit($crawler->filter('form[name="delete_comment"]')->form());
+        $this->assertResponseRedirects();
+    }
+
+    private function getOnlyComment(): Comment
+    {
+        $this->getEntityManager()->clear();
+        $comments = $this->getCommentRepository()->findBy(['image' => $this->image->getId()]);
+        $this->assertCount(1, $comments);
+
+        return $comments[0];
+    }
+
     private function postComment(string $content): void
     {
         $crawler = $this->client->request('GET', $this->getPictureUrl());
@@ -185,11 +296,16 @@ class PictureCommentTest extends WebTestCase
         $conf->addOrUpdateParam($param, $value, ConfEnum::BOOLEAN);
     }
 
-    private function createWebmaster(): void
+    private function createWebmaster(): User
     {
-        UserFactory::new(['username' => 'admin', 'mail_address' => 'admin@example.com'])
-            ->withUserInfos(['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7, 'status' => UserStatusType::WEBMASTER])
-            ->afterInstantiate(static fn (User $user) => $user->addRole('ROLE_WEBMASTER'))
+        return $this->createManager('admin', 'admin@example.com', UserStatusType::WEBMASTER);
+    }
+
+    private function createManager(string $username, ?string $mailAddress, UserStatusType $status): User
+    {
+        return UserFactory::new(['username' => $username, 'mail_address' => $mailAddress])
+            ->withUserInfos(['theme' => 'treflez', 'language' => 'en_GB', 'nb_image_page' => 15, 'recent_period' => 7, 'status' => $status])
+            ->afterInstantiate(static fn (User $user) => $user->addRole(User::getRoleFromStatus($status)))
             ->create();
     }
 

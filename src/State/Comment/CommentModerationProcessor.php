@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use App\ApiResource\Comment;
 use App\ApiResource\Input\UpdateCommentInput;
+use App\DataMapper\CommentMapper;
 use App\Entity\Comment as CommentEntity;
 use App\Repository\CommentRepository;
 use App\Repository\UserCacheRepository;
@@ -34,6 +35,7 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 final readonly class CommentModerationProcessor implements ProcessorInterface
 {
     public function __construct(
+        private CommentMapper $commentMapper,
         private CommentRepository $commentRepository,
         private UserCacheRepository $userCacheRepository,
         private AppUserService $appUserService,
@@ -54,8 +56,7 @@ final readonly class CommentModerationProcessor implements ProcessorInterface
 
         if ($operation instanceof DeleteOperationInterface) {
             $this->denyUnless('delete', $authorId);
-            $this->commentRepository->deleteByIds([(int) $comment->getId()]);
-            $this->userCacheRepository->invalidateNumberAvailableComments();
+            $this->commentMapper->deleteComment($comment);
 
             return null;
         }
@@ -81,8 +82,12 @@ final readonly class CommentModerationProcessor implements ProcessorInterface
             $comment->setValidationDate($data->validated ? new DateTime() : null);
         }
 
-        $this->commentRepository->addOrUpdateComment($comment);
-        $this->userCacheRepository->invalidateNumberAvailableComments();
+        if ($data->content !== null) {
+            $this->commentMapper->editComment($comment);
+        } else {
+            $this->commentRepository->addOrUpdateComment($comment);
+            $this->userCacheRepository->invalidateNumberAvailableComments();
+        }
 
         return Comment::fromEntity($comment);
     }

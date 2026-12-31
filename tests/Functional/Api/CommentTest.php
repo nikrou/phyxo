@@ -14,6 +14,7 @@ namespace App\Tests\Functional\Api;
 use App\Entity\Comment;
 use App\Entity\Image;
 use App\Entity\User;
+use App\Enum\ConfEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use DateTime;
@@ -203,6 +204,29 @@ class CommentTest extends ApiTestCase
         $commentId = $pending->getId();
         $this->getEntityManager()->clear();
         $this->assertNull($this->getEntityManager()->getRepository(Comment::class)->find($commentId));
+    }
+
+    public function testTheWebmasterIsNotifiedOfTheChangesOfAnAuthor(): void
+    {
+        $this->createUser('webmaster', UserStatusType::WEBMASTER)->setMailAddress('webmaster@example.org');
+        $this->getEntityManager()->flush();
+        $this->setConf('mail_theme', 'clear', ConfEnum::STRING);
+        $this->setConf('gallery_title', 'My gallery', ConfEnum::STRING);
+        $url = sprintf('/api/comments/%d', $this->createComment($this->sunset, $this->john, 'First', true, '2026-01-02')->getId());
+        foreach (['user_can_edit_comment', 'user_can_delete_comment', 'email_admin_on_comment_edition', 'email_admin_on_comment_deletion'] as $param) {
+            $this->setConf($param, true);
+        }
+
+        $this->jsonRequest('PATCH', $url, $this->adminToken, ['validated' => true]);
+        $this->assertEmailCount(0);
+
+        $this->jsonRequest('PATCH', $url, $this->johnToken, ['content' => 'Edited']);
+        $this->assertResponseIsSuccessful();
+        $this->assertEmailCount(1);
+
+        $this->jsonRequest('DELETE', $url, $this->johnToken);
+        $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
+        $this->assertEmailCount(1);
     }
 
     /**

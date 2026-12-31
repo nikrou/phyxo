@@ -12,6 +12,8 @@
 namespace App\Controller;
 
 use App\DataMapper\AlbumMapper;
+use App\DataMapper\CommentMapper;
+use App\Entity\Comment;
 use App\Enum\ImageSizeType;
 use App\Enum\PictureSectionType;
 use App\Form\CommentFilterType;
@@ -202,16 +204,15 @@ class CommentController extends AbstractController
     }
 
     #[Route('/comments/update/{comment_id}', name: 'comment_update', requirements: ['comment_id' => '\d+'])]
-    public function updateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository, AppUserService $appUserService): Response
+    public function updateComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentMapper $commentMapper, CommentRepository $commentRepository, AppUserService $appUserService): Response
     {
-        $this->denyUnlessCanManage('edit', $comment_id, $commentRepository, $appUserService);
+        $comment = $this->denyUnlessCanManage('edit', $comment_id, $commentRepository, $appUserService);
 
-        $editForm = $this->createForm(EditCommentType::class, $commentRepository->find($comment_id));
+        $editForm = $this->createForm(EditCommentType::class, $comment);
         $editForm->handleRequest($request);
 
         if ($editForm->isSubmitted() && $editForm->isValid()) {
-            $comment = $editForm->getData();
-            $commentRepository->addOrUpdateComment($comment);
+            $commentMapper->editComment($comment);
 
             $this->addFlash('success', $translator->trans('The comment has been updated'));
         }
@@ -238,15 +239,15 @@ class CommentController extends AbstractController
     }
 
     #[Route('/comments/delete/{comment_id}', name: 'comment_delete', requirements: ['comment_id' => '\d+'])]
-    public function deleteComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentRepository $commentRepository, AppUserService $appUserService): Response
+    public function deleteComment(Request $request, int $comment_id, TranslatorInterface $translator, CommentMapper $commentMapper, CommentRepository $commentRepository, AppUserService $appUserService): Response
     {
-        $this->denyUnlessCanManage('delete', $comment_id, $commentRepository, $appUserService);
+        $comment = $this->denyUnlessCanManage('delete', $comment_id, $commentRepository, $appUserService);
 
         $deleteForm = $this->createForm(DeleteCommentType::class, null, ['id' => $comment_id]);
         $deleteForm->handleRequest($request);
 
         if ($deleteForm->isSubmitted() && $deleteForm->isValid()) {
-            $commentRepository->deleteByIds([$comment_id]);
+            $commentMapper->deleteComment($comment);
             $this->addFlash('success', $translator->trans('The comment has been deleted'));
         }
 
@@ -256,7 +257,7 @@ class CommentController extends AbstractController
     /**
      * Only administrators, and authors when the gallery allows it, can change a comment.
      */
-    private function denyUnlessCanManage(string $action, int $comment_id, CommentRepository $commentRepository, AppUserService $appUserService): void
+    private function denyUnlessCanManage(string $action, int $comment_id, CommentRepository $commentRepository, AppUserService $appUserService): Comment
     {
         $comment = $commentRepository->find($comment_id);
         if (is_null($comment)) {
@@ -266,5 +267,7 @@ class CommentController extends AbstractController
         if (!$appUserService->canManageComment($action, (int) $comment->getUser()?->getId())) {
             throw $this->createAccessDeniedException('You are not allowed to ' . $action . ' this comment.');
         }
+
+        return $comment;
     }
 }

@@ -150,7 +150,7 @@ class CommentMapper
 
         $action = $validated ? 'validate' : 'moderate';
         if (($this->conf['email_admin_on_comment'] && $validated) || ($this->conf['email_admin_on_comment_validation'] && !$validated)) {
-            $this->notifyWebmaster(new CommentEvent([
+            $this->notifyAdministrators(new CommentEvent([
                 'id' => $comment->getId(),
                 'author' => $author,
                 'content' => $content,
@@ -163,13 +163,44 @@ class CommentMapper
         return $comment;
     }
 
-    private function notifyWebmaster(CommentEvent $commentEvent): void
+    /**
+     * Whether the user may edit the comment must be checked by the caller.
+     */
+    public function editComment(Comment $comment): void
+    {
+        $this->commentRepository->addOrUpdateComment($comment);
+        $this->userCacheRepository->invalidateNumberAvailableComments();
+
+        if ($this->conf['email_admin_on_comment_edition'] && !$this->appUserService->isAdmin()) {
+            $this->notifyAdministrators(new CommentEvent([
+                'id' => $comment->getId(),
+                'author' => $comment->getAuthor(),
+                'content' => $comment->getContent(),
+            ], 'edit'));
+        }
+    }
+
+    /**
+     * Whether the user may delete the comment must be checked by the caller.
+     */
+    public function deleteComment(Comment $comment): void
+    {
+        $id = (int) $comment->getId();
+        $this->commentRepository->deleteByIds([$id]);
+        $this->userCacheRepository->invalidateNumberAvailableComments();
+
+        if ($this->conf['email_admin_on_comment_deletion'] && !$this->appUserService->isAdmin()) {
+            $this->notifyAdministrators(new CommentEvent(['ids' => [$id], 'author' => $comment->getAuthor()], 'delete'));
+        }
+    }
+
+    private function notifyAdministrators(CommentEvent $commentEvent): void
     {
         // the comment is already saved: a gallery that cannot send emails must not show an error to its author
         try {
             $this->eventDispatcher->dispatch($commentEvent);
         } catch (Throwable $throwable) {
-            $this->logger->error('Unable to notify the webmaster of a comment', ['exception' => $throwable]);
+            $this->logger->error('Unable to notify the administrators of a comment', ['exception' => $throwable]);
         }
     }
 }
