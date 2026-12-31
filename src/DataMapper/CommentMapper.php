@@ -168,16 +168,35 @@ class CommentMapper
      */
     public function editComment(Comment $comment): void
     {
+        $isAdmin = $this->appUserService->isAdmin();
+        $toValidate = $this->conf['comments_validation'] && !$isAdmin;
+        if ($toValidate) {
+            $comment->setValidated(false);
+            $comment->setValidationDate(null);
+        }
+
         $this->commentRepository->addOrUpdateComment($comment);
         $this->userCacheRepository->invalidateNumberAvailableComments();
 
-        if ($this->conf['email_admin_on_comment_edition'] && !$this->appUserService->isAdmin()) {
-            $this->notifyAdministrators(new CommentEvent([
-                'id' => $comment->getId(),
-                'author' => $comment->getAuthor(),
-                'content' => $comment->getContent(),
-            ], 'edit'));
+        if ($isAdmin) {
+            return;
         }
+
+        // one email only: the one that asks for the validation also gives the new text
+        if ($toValidate && $this->conf['email_admin_on_comment_validation']) {
+            $action = 'moderate';
+        } elseif ($this->conf['email_admin_on_comment_edition']) {
+            $action = 'edit';
+        } else {
+            return;
+        }
+
+        $this->notifyAdministrators(new CommentEvent([
+            'id' => $comment->getId(),
+            'author' => $comment->getAuthor(),
+            'content' => $comment->getContent(),
+            'email' => $comment->getEmail(),
+        ], $action));
     }
 
     /**

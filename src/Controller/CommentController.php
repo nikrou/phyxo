@@ -214,7 +214,11 @@ class CommentController extends AbstractController
         if ($editForm->isSubmitted() && $editForm->isValid()) {
             $commentMapper->editComment($comment);
 
-            $this->addFlash('success', $translator->trans('The comment has been updated'));
+            $this->addFlash('success', $translator->trans(
+                $comment->isValidated() || $appUserService->isAdmin()
+                    ? 'The comment has been updated'
+                    : 'An administrator must authorize your comment before it is visible.'
+            ));
         }
 
         return $this->redirect($editForm['redirect']->getData());

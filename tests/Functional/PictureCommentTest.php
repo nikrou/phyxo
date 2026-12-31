@@ -211,6 +211,33 @@ class PictureCommentTest extends WebTestCase
         $this->assertSame('Nice sunset', $this->getOnlyComment()->getContent());
     }
 
+    public function testACommentEditedByItsAuthorIsValidatedAgain(): void
+    {
+        $webmaster = $this->createWebmaster();
+        $this->setConf('user_can_edit_comment', true);
+        $this->setConf('email_admin_on_comment_validation', true);
+        $this->setConf('email_admin_on_comment_edition', true);
+        $this->postComment('Nice beach');
+        $this->setConf('comments_validation', true);
+
+        $this->editComment('Buy my watches');
+
+        $this->assertEmailCount(1);
+        $email = $this->getMailerMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertEmailTextBodyContains($email, 'Buy my watches');
+        $this->assertEmailTextBodyContains($email, 'This comment requires validation');
+        $this->assertFalse($this->getOnlyComment()->isValidated());
+        $this->client->followRedirect();
+        $this->assertSelectorTextContains('.alert-success', 'An administrator must authorize your comment before it is visible.');
+
+        $comment = $this->getOnlyComment()->setValidated(true);
+        $this->getCommentRepository()->addOrUpdateComment($comment);
+        $this->client->loginUser($webmaster);
+        $this->editComment('Moderated');
+        $this->assertTrue($this->getOnlyComment()->isValidated());
+    }
+
     #[TestWith([true, 1])]
     #[TestWith([false, 0])]
     public function testTheNotificationOfADeletedCommentFollowsTheSetting(bool $notify, int $emails): void

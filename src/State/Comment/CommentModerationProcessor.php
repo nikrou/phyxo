@@ -23,7 +23,6 @@ use App\Repository\UserCacheRepository;
 use App\Security\AppUserService;
 use DateTime;
 use Override;
-use Phyxo\Conf;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -39,7 +38,6 @@ final readonly class CommentModerationProcessor implements ProcessorInterface
         private CommentRepository $commentRepository,
         private UserCacheRepository $userCacheRepository,
         private AppUserService $appUserService,
-        private Conf $conf,
     ) {
     }
 
@@ -68,12 +66,6 @@ final readonly class CommentModerationProcessor implements ProcessorInterface
         if ($data->content !== null) {
             $this->denyUnless('edit', $authorId);
             $comment->setContent(trim($data->content));
-
-            // an edited comment has to be checked again
-            if ($this->conf['comments_validation'] && !$this->appUserService->isAdmin()) {
-                $comment->setValidated(false);
-                $comment->setValidationDate(null);
-            }
         }
 
         if ($data->validated !== null) {
