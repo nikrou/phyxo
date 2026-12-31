@@ -18,7 +18,10 @@ use App\Repository\ImageRepository;
 use App\Security\UserProvider;
 use App\Tests\Factory\UserFactory;
 use DateTime;
+use GdImage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Phyxo\Image\ImageStandardParams;
+use Phyxo\Image\WatermarkParams;
 use Prophecy\Argument;
 use Prophecy\PhpUnit\ProphecyTrait;
 use Prophecy\Prophecy\ObjectProphecy;
@@ -166,6 +169,34 @@ class MediaControllerTest extends WebTestCase
 
         $this->client->request(Request::METHOD_GET, sprintf('/media/%s', $this->image_paths['custom']));
         self::assertEquals(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+    }
+
+    #[TestWith(['upload/watermarks/mark.png', 100, true])]
+    #[TestWith(['upload/watermarks/mark.png', 500, false])]
+    #[TestWith(['upload/watermarks/deleted.png', 100, false])]
+    public function testTheWatermarkIsDrawnOnTheLargeSizes(string $file, int $minSize, bool $marked): void
+    {
+        $container = static::getContainer();
+        $container->set(ImageRepository::class, $this->imageRepository->reveal());
+        /** @var string $uploadDir */
+        $uploadDir = $container->getParameter('upload_dir');
+        new Filesystem()->mkdir($uploadDir . '/watermarks');
+        $watermark = imagecreatetruecolor(60, 60);
+        imagefill($watermark, 0, 0, 0xFF0000);
+        imagepng($watermark, $uploadDir . '/watermarks/mark.png');
+
+        /** @var ImageStandardParams $imageStandardParams */
+        $imageStandardParams = $container->get(ImageStandardParams::class);
+        $imageStandardParams->setWatermark(new WatermarkParams()->setFile($file)->setMinSize([$minSize, $minSize]));
+        $imageStandardParams->setAndSave($imageStandardParams->getDefinedTypeMap());
+
+        $this->client->request(Request::METHOD_GET, sprintf('/media/%s', $this->image_paths['sq']));
+
+        self::assertResponseIsSuccessful();
+        $image = imagecreatefromjpeg($this->derivative_path);
+        self::assertInstanceOf(GdImage::class, $image);
+        $color = imagecolorsforindex($image, (int) imagecolorat($image, 60, 60));
+        self::assertSame($marked, $color['red'] > 240 && $color['green'] < 15 && $color['blue'] < 15);
     }
 
     public function testRotateImageBasedOnExifOrientation(): void

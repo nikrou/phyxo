@@ -30,3 +30,8 @@
 	{{ form_errors(form) }}
     </div>
 {% endblock %}
+
+{% block file_widget %}
+    {% set type = 'file' %}
+    {{ block('form_widget_simple') }}
+{% endblock %}

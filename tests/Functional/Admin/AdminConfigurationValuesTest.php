@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Phyxo\Conf;
 use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageStandardParams;
+use Phyxo\Image\WatermarkParams;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
@@ -219,29 +220,210 @@ class AdminConfigurationValuesTest extends WebTestCase
         $this->client->loginUser($this->admin);
     }
 
-    public function testAWatermarkIsSavedInTheUploadDirectory(): void
+    public function testAnAddedWatermarkIsSavedAndSelected(): void
+    {
+        $name = $this->createWatermark(false);
+
+        try {
+            $this->saveWatermark(['[placement][position]' => 'bottomright', '[placement][opacity]' => '60', '[marked_sizes][min_width]' => '300'], $this->temporaryFile($name));
+
+            $this->assertResponseRedirects('/admin/configuration/watermark');
+            $this->assertFileExists($this->watermarksDirectory() . $name);
+            $watermark = $this->savedWatermark();
+            $this->assertSame('upload/watermarks/' . $name, $watermark->getFile());
+            $this->assertSame([100, 100, 60, [300, 500]], [$watermark->getXpos(), $watermark->getYpos(), $watermark->getOpacity(), $watermark->getMinSize()]);
+
+            $crawler = $this->client->followRedirect();
+            $this->assertSelectorExists('.alert-success');
+            $selected = $crawler->filter('#watermark_configuration_image_file option[selected]');
+            $this->assertSame('upload/watermarks/' . $name, $selected->attr('value'));
+
+            $this->client->request('GET', (string) $selected->attr('data-preview'));
+            $this->assertResponseIsSuccessful();
+            $this->assertResponseHeaderSame('Content-Type', 'image/png');
+        } finally {
+            $this->deleteWatermark($name);
+        }
+    }
+
+    public function testTheWatermarkCanBeRemoved(): void
+    {
+        $name = $this->createWatermark();
+
+        try {
+            $this->saveWatermark(['[image][file]' => 'upload/watermarks/' . $name]);
+            $this->assertSame('upload/watermarks/' . $name, $this->savedWatermark()->getFile());
+
+            $this->saveWatermark(['[image][file]' => '']);
+
+            $this->assertResponseRedirects('/admin/configuration/watermark');
+            $this->assertSame('', $this->savedWatermark()->getFile());
+            $this->assertFileExists($this->watermarksDirectory() . $name);
+        } finally {
+            $this->deleteWatermark($name);
+        }
+    }
+
+    public function testTheCoordinatesAreSavedForACustomPosition(): void
+    {
+        $this->saveWatermark(['[placement][position]' => 'custom', '[placement][xpos]' => '10', '[placement][ypos]' => '90', '[placement][xrepeat]' => '2']);
+
+        $this->assertResponseRedirects('/admin/configuration/watermark');
+        $watermark = $this->savedWatermark();
+        $this->assertSame([10, 90, 2], [$watermark->getXpos(), $watermark->getYpos(), $watermark->getXrepeat()]);
+        $this->client->followRedirect();
+        $this->assertSelectorExists('.collapse.show #watermark_configuration_placement_xpos');
+    }
+
+    public function testOnlyTheImagesMarkedBeforeOrAfterTheChangeAreDeleted(): void
+    {
+        $name = $this->createWatermark();
+        $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
+        $this->assertIsString($mediaCacheDir);
+        $image = $mediaCacheDir . '/watermark-' . bin2hex(random_bytes(6));
+        $files = ['th' => $image . '-th.jpg', 'la' => $image . '-la.jpg', 'custom' => $image . '-cue900x900.jpg'];
+        $filesystem = new Filesystem();
+
+        try {
+            foreach ([['[image][file]' => 'upload/watermarks/' . $name], ['[image][file]' => '']] as $values) {
+                array_walk($files, static fn (string $file) => $filesystem->dumpFile($file, ''));
+
+                $this->saveWatermark($values);
+
+                $this->assertFileExists($files['th']);
+                $this->assertFileDoesNotExist($files['la']);
+                $this->assertFileDoesNotExist($files['custom']);
+            }
+        } finally {
+            $filesystem->remove($files);
+            $this->deleteWatermark($name);
+        }
+    }
+
+    public function testReplacingTheFileOfTheWatermarkDeletesTheMarkedImages(): void
+    {
+        $name = $this->createWatermark();
+        $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
+        $this->assertIsString($mediaCacheDir);
+        $file = $mediaCacheDir . '/watermark-' . bin2hex(random_bytes(6)) . '-la.jpg';
+
+        try {
+            $this->saveWatermark(['[image][file]' => 'upload/watermarks/' . $name]);
+            new Filesystem()->dumpFile($file, '');
+
+            $this->saveWatermark([], $this->temporaryFile($name));
+
+            $this->assertFileDoesNotExist($file);
+        } finally {
+            new Filesystem()->remove($file);
+            $this->deleteWatermark($name);
+        }
+    }
+
+    #[TestWith(['[placement][opacity]', '0'])]
+    #[TestWith(['[placement][opacity]', '101'])]
+    #[TestWith(['[placement][xpos]', '101'])]
+    #[TestWith(['[placement][ypos]', ''])]
+    #[TestWith(['[placement][xrepeat]', '-1'])]
+    #[TestWith(['[marked_sizes][min_width]', ''])]
+    #[TestWith(['[marked_sizes][min_height]', 'large'])]
+    public function testAnInvalidSettingOfTheWatermarkIsShownAndNotSaved(string $field, string $value): void
+    {
+        $this->client->request('GET', '/admin/configuration/watermark');
+        $before = $this->savedParameters();
+
+        $this->saveWatermark([$field => $value]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSelectorCount(1, '.settings-group .invalid-feedback');
+        $this->assertSelectorNotExists('.collapse:not(.show) .invalid-feedback');
+        $this->assertSame($before, $this->savedParameters());
+    }
+
+    public function testAFileThatIsNotAPngIsRefused(): void
+    {
+        $name = 'watermark-' . bin2hex(random_bytes(6)) . '.png';
+        $source = sys_get_temp_dir() . '/' . $name;
+        file_put_contents($source, '<?php echo 1;');
+
+        try {
+            $this->saveWatermark([], $source);
+
+            $this->assertResponseStatusCodeSame(422);
+            $this->assertSelectorExists('.settings-group .invalid-feedback');
+            $this->assertFileDoesNotExist($this->watermarksDirectory() . $name);
+        } finally {
+            new Filesystem()->remove($source);
+        }
+    }
+
+    #[TestWith(['.env'])]
+    #[TestWith(['upload/watermarks/%2e%2e/%2e%2e/.env'])]
+    #[TestWith(['upload/watermarks/unknown.png'])]
+    public function testOnlyTheWatermarksArePreviewed(string $file): void
+    {
+        $this->client->request('GET', '/admin/configuration/watermark/image/' . $file);
+
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    private function watermarksDirectory(): string
     {
         $uploadDir = static::getContainer()->getParameter('upload_dir');
         $this->assertIsString($uploadDir);
+
+        return $uploadDir . '/watermarks/';
+    }
+
+    private function temporaryFile(string $name): string
+    {
+        $path = sys_get_temp_dir() . '/' . $name;
+        imagepng(imagecreatetruecolor(10, 10), $path);
+
+        return $path;
+    }
+
+    private function createWatermark(bool $stored = true): string
+    {
         $name = 'watermark-' . bin2hex(random_bytes(6)) . '.png';
-        $source = sys_get_temp_dir() . '/' . $name;
-        imagepng(imagecreatetruecolor(10, 10), $source);
-
-        try {
-            $form = $this->client->request('GET', '/admin/configuration/watermark')->filter('form.watermark')->form();
-            $field = $form['watermarkImage'];
-            $this->assertInstanceOf(FileFormField::class, $field);
-            $field->upload($source);
-            $this->client->submit($form);
-
-            $this->assertResponseRedirects('/admin/configuration/watermark');
-            $this->assertFileExists($uploadDir . '/watermarks/' . $name);
-            $crawler = $this->client->followRedirect();
-            $this->assertSelectorNotExists('.alert-error');
-            $this->assertCount(1, $crawler->filter(sprintf('option[value="upload/watermarks/%s"]', $name)));
-        } finally {
-            new Filesystem()->remove([$source, $uploadDir . '/watermarks/' . $name]);
+        if ($stored) {
+            new Filesystem()->copy($this->temporaryFile($name), $this->watermarksDirectory() . $name);
         }
+
+        return $name;
+    }
+
+    private function deleteWatermark(string $name): void
+    {
+        new Filesystem()->remove([sys_get_temp_dir() . '/' . $name, $this->watermarksDirectory() . $name]);
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function saveWatermark(array $values, ?string $newFile = null): void
+    {
+        $form = $this->client->request('GET', '/admin/configuration/watermark')->selectButton('Save Settings')->form();
+        foreach ($values as $field => $value) {
+            $form->setValues(['watermark_configuration' . $field => $value]);
+        }
+
+        if ($newFile !== null) {
+            $field = $form['watermark_configuration[image][new_file]'];
+            $this->assertInstanceOf(FileFormField::class, $field);
+            $field->upload($newFile);
+        }
+
+        $this->client->submit($form);
+    }
+
+    private function savedWatermark(): WatermarkParams
+    {
+        $derivatives = $this->savedValue('derivatives');
+        $this->assertIsArray($derivatives);
+        $this->assertInstanceOf(WatermarkParams::class, $derivatives['w']);
+
+        return $derivatives['w'];
     }
 
     public function testCommentsOfAPhotoFollowTheChosenOrder(): void
@@ -349,6 +531,7 @@ class AdminConfigurationValuesTest extends WebTestCase
     #[TestWith(['/admin/configuration', 'general_configuration'])]
     #[TestWith(['/admin/configuration/display', 'display_configuration'])]
     #[TestWith(['/admin/configuration/sizes', 'sizes_configuration'])]
+    #[TestWith(['/admin/configuration/watermark', 'watermark_configuration'])]
     public function testSavingAPageWithoutAChangeKeepsTheValues(string $url, string $formName): void
     {
         $this->setGalleryTitle();

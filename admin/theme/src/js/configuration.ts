@@ -67,30 +67,51 @@ function initPhotosOrderCriteria(): void {
   })
 }
 
-function initWatermark(): void {
-  onClick('#addWatermark, #newWatermark', () =>
-    findAll('#new-watermark, #add-watermark').forEach((element) =>
-      element.classList.toggle('d-none')
-    )
+function initWatermarkImage(): void {
+  const select = find<HTMLSelectElement>('#watermark_configuration_image_file')
+  const upload = find<HTMLInputElement>(
+    '#watermark_configuration_image_new_file'
   )
+  const preview = find<HTMLImageElement>('.watermark-preview')
+  if (select === null || upload === null || preview === null) {
+    return
+  }
 
-  findAll<HTMLInputElement>('input[name="watermark[position]"]').forEach(
-    (input) =>
-      input.addEventListener('change', () =>
-        find('#positionCustomDetails')?.classList.toggle(
-          'd-none',
-          input.value !== 'custom'
-        )
-      )
-  )
+  const showPreview = () => {
+    if (preview.src.startsWith('blob:')) {
+      URL.revokeObjectURL(preview.src)
+    }
+    const file = upload.files?.[0]
+    const url = file
+      ? URL.createObjectURL(file)
+      : select.selectedOptions[0]?.dataset.preview
+    preview.hidden = url === undefined
+    if (url === undefined) {
+      preview.removeAttribute('src')
+    } else {
+      preview.src = url
+    }
+  }
 
-  const fileSelect = find<HTMLSelectElement>('select[name="watermark[file]"]')
-  fileSelect?.addEventListener('change', () => {
-    find('#seleted-watermark-file')?.setAttribute(
-      'src',
-      `${window.phyxo_root_url ?? '/'}${fileSelect.value}`
-    )
+  showPreview()
+  upload.addEventListener('change', showPreview)
+  select.addEventListener('change', () => {
+    upload.value = ''
+    showPreview()
   })
+}
+
+function initWatermarkPosition(): void {
+  const position = find<HTMLSelectElement>(
+    '#watermark_configuration_placement_position'
+  )
+  position?.addEventListener('change', () =>
+    ['xpos', 'ypos'].forEach((field) =>
+      find(`#watermark_configuration_placement_${field}`)
+        ?.closest('.collapse')
+        ?.classList.toggle('show', position.value === 'custom')
+    )
+  )
 }
 
 function initMailNotification(): void {
@@ -108,6 +129,7 @@ function initMailNotification(): void {
 export function initConfiguration(): void {
   initFontCheckboxes()
   initPhotosOrderCriteria()
-  initWatermark()
+  initWatermarkImage()
+  initWatermarkPosition()
   initMailNotification()
 }

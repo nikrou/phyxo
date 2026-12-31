@@ -16,6 +16,7 @@ use App\ImageLibraryGuesser;
 use App\Repository\Criteria\VisibleImageCriteria;
 use App\Repository\ImageRepository;
 use App\Security\AppUserService;
+use App\Services\WatermarkFiles;
 use DateTime;
 use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageOptimizer;
@@ -34,6 +35,10 @@ class MediaController extends AbstractController
 {
     protected ImageStandardParams $image_std_params;
     private bool $forAdmin = false;
+
+    public function __construct(private readonly WatermarkFiles $watermarkFiles)
+    {
+    }
 
     #[Route(
         '/media/{path}-{derivative}.{image_extension}',
@@ -297,7 +302,11 @@ class MediaController extends AbstractController
         }
 
         if ($derivative_params->willWatermark($d_size, $image_std_params)) {
-            $imageOptimizer->addWatermak($image_std_params->getWatermark());
+            $watermark = $image_std_params->getWatermark();
+            $watermarkPath = $this->watermarkFiles->getPath($watermark->getFile());
+            if ($watermarkPath !== null) {
+                $imageOptimizer->addWatermark($watermarkPath, $watermark);
+            }
         }
     }
 

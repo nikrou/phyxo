@@ -35,28 +35,6 @@ section[role='main'] {
       display: none;
     }
 
-    #watermarkPositionBox {
-      border: 2px solid #ccc;
-      width: 500px;
-      padding: 5px;
-      background-color: #e5e5e5;
-
-      label {
-        font-weight: normal;
-        display: block;
-        color: #444;
-
-        &.middle {
-          margin: 50px;
-          text-align: center;
-        }
-
-        &.right {
-          float: right;
-        }
-      }
-    }
-
     .album {
       border: 1px solid $border-color;
       border-radius: $border-radius;

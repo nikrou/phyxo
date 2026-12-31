@@ -20,6 +20,8 @@ use Imagine\Image\Point;
 
 class ImageOptimizer
 {
+    private const int MIN_SPACE_BETWEEN_WATERMARKS = 30;
+
     private readonly ImageInterface $image;
 
     public function __construct(private readonly string $sourceFilePath, private readonly ImagineInterface $imagine)
@@ -69,43 +71,26 @@ class ImageOptimizer
         return $this->image;
     }
 
-    public function compose(ImageInterface $overlay, float $x, float $y, int $opacity): bool
+    public function addWatermark(string $watermarkPath, WatermarkParams $params): void
     {
-        return false;
-    }
+        $photoSize = $this->image->getSize();
+        $watermark = $this->imagine->open($watermarkPath);
+        $size = $watermark->getSize();
+        $ratio = min($photoSize->getWidth() / $size->getWidth(), $photoSize->getHeight() / $size->getHeight());
+        if ($ratio < 1) {
+            $size = new Box(max(1, (int) floor($size->getWidth() * $ratio)), max(1, (int) floor($size->getHeight() * $ratio)));
+            $watermark->resize($size);
+        }
 
-    public function addWatermak(WatermarkParams $watermark): void
-    {
-        // $wm = $image_std_params->getWatermark();
-        // $wm_image = new ImageOptimizer(__DIR__ . '/../../' . $wm->file, $imageLibraryGuesser->getLibrary());
-        // $wm_size = [$wm_image->getWidth(), $wm_image->getHeight()];
-        // if ($d_size[0] < $wm_size[0] or $d_size[1] < $wm_size[1]) {
-        //     $wm_scaling_params = SizingParams::classic($d_size[0], $d_size[1]);
-        //     $wm_scaling_params->compute($wm_size, '', $tmp, $wm_scaled_size);
-        //     $wm_size = $wm_scaled_size;
-        //     $wm_image->resize($wm_scaled_size[0], $wm_scaled_size[1]);
-        // }
-        // $x = round(($wm->xpos / 100) * ($d_size[0] - $wm_size[0]));
-        // $y = round(($wm->ypos / 100) * ($d_size[1] - $wm_size[1]));
-
-        // if ($imageOptimizer->compose($wm_image->getImage(), $x, $y, $wm->opacity)) {
-        //     if ($wm->xrepeat) {
-        //         // todo
-        //         $pad = $wm_size[0] + max(30, round($wm_size[0] / 4));
-        //         for ($i = -$wm->xrepeat; $i <= $wm->xrepeat; $i++) {
-        //             if (!$i) {
-        //                 continue;
-        //             }
-        //             $x2 = $x + $i * $pad;
-        //             if ($x2 >= 0 && $x2 + $wm_size[0] < $d_size[0]) {
-        //                 if (!$imageOptimizer->compose($wm_image->getImage(), $x2, $y, $wm->opacity)) {
-        //                     break;
-        //                 }
-        //             }
-        //         }
-        //     }
-        // }
-        // $wm_image->destroy();
+        $x = (int) round($params->getXpos() / 100 * ($photoSize->getWidth() - $size->getWidth()));
+        $y = (int) round($params->getYpos() / 100 * ($photoSize->getHeight() - $size->getHeight()));
+        $step = $size->getWidth() + max(self::MIN_SPACE_BETWEEN_WATERMARKS, (int) round($size->getWidth() / 4));
+        for ($i = -$params->getXrepeat(); $i <= $params->getXrepeat(); $i++) {
+            $left = $x + $i * $step;
+            if ($left >= 0 && $left + $size->getWidth() <= $photoSize->getWidth()) {
+                $this->image->paste($watermark, new Point($left, $y), $params->getOpacity());
+            }
+        }
     }
 
     public function getRotationCode(): int
