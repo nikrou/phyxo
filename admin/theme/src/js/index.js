@@ -126,9 +126,6 @@ $(function () {
   const TARGETS = {
     'input[name="rate"]': '#rate_anonymous',
     'input[name="allow_user_registration"]': '#email_admin_on_new_user',
-    'input[name="comments_validation"]': '#email_admin_on_comment_validation',
-    'input[name="user_can_edit_comment"]': '#email_admin_on_comment_edition',
-    'input[name="user_can_delete_comment"]': '#email_admin_on_comment_deletion',
   }
 
   for (let selector in TARGETS) {

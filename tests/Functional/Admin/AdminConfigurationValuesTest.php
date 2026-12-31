@@ -20,6 +20,7 @@ use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
 use DateTime;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
 use Phyxo\Conf;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -148,6 +149,46 @@ class AdminConfigurationValuesTest extends WebTestCase
         $this->assertSame('ASC', $this->savedValue('comments_order'));
     }
 
+    public function testTheSettingsOfTheCommentsAreSaved(): void
+    {
+        $form = $this->client->request('GET', '/admin/configuration/comments')->selectButton('Save Settings')->form();
+        $values = $form->getPhpValues()['comments_configuration'];
+        $this->assertSame('10', $values['display']['comments_page_nb_comments']);
+        $this->assertSame('60', $values['rules']['anti_flood_time']);
+        $this->assertArrayHasKey('comments_enable_website', $values['rules']);
+        $this->assertArrayNotHasKey('comments_forall', $values['rules']);
+
+        unset($values['rules']['comments_enable_website']);
+        $values['rules']['comments_forall'] = '1';
+        $values['rules']['anti_flood_time'] = '0';
+        $values['display']['comments_page_nb_comments'] = '25';
+        $this->client->request('POST', $form->getUri(), ['comments_configuration' => $values]);
+
+        $this->assertResponseRedirects('/admin/configuration/comments');
+        $this->assertFalse($this->savedValue('comments_enable_website'));
+        $this->assertTrue($this->savedValue('comments_forall'));
+        $this->assertSame(0, $this->savedValue('anti-flood_time'));
+        $this->assertSame(25, $this->savedValue('comments_page_nb_comments'));
+    }
+
+    #[TestWith(['display', 'nb_comment_page', '4'])]
+    #[TestWith(['display', 'nb_comment_page', '51'])]
+    #[TestWith(['display', 'nb_comment_page', ''])]
+    #[TestWith(['display', 'comments_page_nb_comments', '0'])]
+    #[TestWith(['rules', 'anti_flood_time', '-1'])]
+    public function testAnInvalidSettingOfTheCommentsIsShownAndNotSaved(string $group, string $field, string $value): void
+    {
+        $form = $this->client->request('GET', '/admin/configuration/comments')->selectButton('Save Settings')->form();
+        $checkbox = $form['comments_configuration[activation][activate_comments]'];
+        $this->assertInstanceOf(ChoiceFormField::class, $checkbox);
+        $checkbox->untick();
+        $this->client->submit($form, [sprintf('comments_configuration[%s][%s]', $group, $field) => $value]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSelectorExists('.comments-settings.show .invalid-feedback');
+        $this->assertTrue($this->savedValue('activate_comments'));
+    }
+
     private function saveSizes(bool $resizeOriginals): void
     {
         $form = $this->client->request('GET', '/admin/configuration/sizes')->selectButton('Save Settings')->form();
@@ -166,7 +207,10 @@ class AdminConfigurationValuesTest extends WebTestCase
     private function saveCommentsOrder(string $order): void
     {
         $form = $this->client->request('GET', '/admin/configuration/comments')->selectButton('Save Settings')->form();
-        $this->client->submit($form, ['comments_order' => $order, 'nb_comment_page' => '5']);
+        $this->client->submit($form, [
+            'comments_configuration[display][comments_order]' => $order,
+            'comments_configuration[display][nb_comment_page]' => '5',
+        ]);
         $this->assertResponseRedirects('/admin/configuration/comments');
     }
 

@@ -14,6 +14,7 @@ namespace App\Controller\Admin;
 use App\DataMapper\UserMapper;
 use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
+use App\Form\CommentsConfigurationType;
 use App\Form\DisplayConfigurationType;
 use App\Form\UserInfosType;
 use App\Repository\UserInfosRepository;
@@ -52,25 +53,8 @@ class AdminConfigurationController extends AbstractController
     ];
     /** @var array<string> */
     private array $sizes_checkboxes = ['original_resize'];
-    /** @var array<string> */
-    private array $comments_checkboxes = [
-        'activate_comments',
-        'comments_forall',
-        'comments_validation',
-        'email_admin_on_comment',
-        'email_admin_on_comment_validation',
-        'user_can_delete_comment',
-        'user_can_edit_comment',
-        'email_admin_on_comment_edition',
-        'email_admin_on_comment_deletion',
-        'comments_author_mandatory',
-        'comments_email_mandatory',
-        'comments_enable_website',
-    ];
     /** @var array<string, string> */
     private readonly array $sort_fields;
-    /** @var array<string, string> */
-    private readonly array $comments_order;
     /** @var array<string, string> */
     private array $mail_themes;
 
@@ -95,11 +79,6 @@ class AdminConfigurationController extends AbstractController
             'rank ASC' => $this->translator->trans('Manual sort order', [], 'admin'),
         ];
 
-        $this->comments_order = [
-            'ASC' => $this->translator->trans('Show oldest comments first', [], 'admin'),
-            'DESC' => $this->translator->trans('Show latest comments first', [], 'admin'),
-        ];
-
         $this->mail_themes = [
             'clear' => $this->translator->trans('Clear', [], 'admin'),
             'dark' => $this->translator->trans('Dark', [], 'admin'),
@@ -113,14 +92,14 @@ class AdminConfigurationController extends AbstractController
         $tabsheet->add('sizes', $this->translator->trans('Photo sizes', [], 'admin'), $this->generateUrl('admin_configuration', ['section' => 'sizes']));
         $tabsheet->add('watermark', $this->translator->trans('Watermark', [], 'admin'), $this->generateUrl('admin_configuration', ['section' => 'watermark']));
         $tabsheet->add('display', $this->translator->trans('Display', [], 'admin'), $this->generateUrl('admin_configuration_display'));
-        $tabsheet->add('comments', $this->translator->trans('Comments', [], 'admin'), $this->generateUrl('admin_configuration', ['section' => 'comments']));
+        $tabsheet->add('comments', $this->translator->trans('Comments', [], 'admin'), $this->generateUrl('admin_configuration_comments'));
         $tabsheet->add('default', $this->translator->trans('Guest Settings', [], 'admin'), $this->generateUrl('admin_configuration_default'));
         $tabsheet->select($section);
 
         return $tabsheet;
     }
 
-    #[Route('/admin/configuration/{section}', name: 'admin_configuration', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark|comments'])]
+    #[Route('/admin/configuration/{section}', name: 'admin_configuration', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark'])]
     public function index(
         string $section,
         Conf $conf,
@@ -138,10 +117,6 @@ class AdminConfigurationController extends AbstractController
         switch ($section) {
             case 'main':
                 $tpl_params = array_merge($tpl_params, $this->mainConfiguration($conf));
-                break;
-
-            case 'comments':
-                $tpl_params = array_merge($tpl_params, $this->commentsConfiguration($conf));
                 break;
 
             case 'sizes':
@@ -204,24 +179,29 @@ class AdminConfigurationController extends AbstractController
         return $tpl_params;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    protected function commentsConfiguration(Conf $conf): array
+    #[Route('/admin/configuration/comments', 'admin_configuration_comments')]
+    public function commentsConfiguration(Request $request, Conf $conf, TranslatorInterface $translator): Response
     {
         $tpl_params = [];
+        $tpl_params['tabsheet'] = $this->setTabsheet('comments');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration');
 
-        $tpl_params['comments'] = [
-            'NB_COMMENTS_PAGE' => $conf['nb_comment_page'],
-            'comments_order' => $conf['comments_order'],
-            'comments_order_options' => $this->comments_order,
-        ];
+        $form = $this->createForm(CommentsConfigurationType::class, $conf);
+        $form->handleRequest($request);
 
-        foreach ($this->comments_checkboxes as $checkbox) {
-            $tpl_params['comments'][$checkbox] = $conf[$checkbox];
+        if ($form->isSubmitted() && $form->isValid()) {
+            foreach ($form->getData() as $confKey => $confParam) {
+                $conf->addOrUpdateParam($confKey, $confParam['value'], $confParam['type']);
+            }
+
+            $this->addFlash('success', $translator->trans('Your configuration settings have been updated', [], 'admin'));
+
+            return $this->redirectToRoute('admin_configuration_comments');
         }
 
-        return $tpl_params;
+        $tpl_params['form'] = $form;
+
+        return $this->render('configuration_comments.html.twig', $tpl_params);
     }
 
     #[Route('/admin/configuration/display', 'admin_configuration_display')]
@@ -394,7 +374,7 @@ class AdminConfigurationController extends AbstractController
         return $this->render('configuration_default.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark|comments'])]
+    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark'])]
     public function update(
         Request $request,
         string $section,
@@ -475,34 +455,6 @@ class AdminConfigurationController extends AbstractController
                 if (($mail_theme = $request->request->getString('mail_theme')) && isset($this->mail_themes[$mail_theme]) && $conf['mail_theme'] !== $mail_theme) {
                     $conf_updated = true;
                     $conf->addOrUpdateParam('mail_theme', $mail_theme, ConfEnum::STRING);
-                }
-            } elseif ($section === 'comments') {
-                if ($request->request->get('nb_comment_page')) {
-                    $nb_comments = (int) $request->request->get('nb_comment_page');
-                    if ($nb_comments < 5 || $nb_comments > 50) {
-                        $this->addFlash('error', $this->translator->trans('The number of comments a page must be between 5 and 50 included.', [], 'admin'));
-                        $error = true;
-                    } elseif ($conf['nb_comment_page'] !== $nb_comments) {
-                        $conf_updated = true;
-                        $conf->addOrUpdateParam('nb_comment_page', $nb_comments, ConfEnum::INTEGER);
-                    }
-                }
-
-                if ($request->request->get('comments_order')) {
-                    $comments_order = $request->request->getString('comments_order');
-                    if (isset($this->comments_order[$comments_order]) && $conf['comments_order'] !== $comments_order) {
-                        $conf_updated = true;
-                        $conf->addOrUpdateParam('comments_order', $comments_order, ConfEnum::STRING);
-                    }
-                }
-
-                foreach ($this->comments_checkboxes as $name_checkbox) {
-                    $new_value = !empty($request->request->get($name_checkbox));
-
-                    if ($conf[$name_checkbox] !== $new_value) {
-                        $conf_updated = true;
-                        $conf->addOrUpdateParam($name_checkbox, $new_value, ConfEnum::BOOLEAN);
-                    }
                 }
             } elseif ($section === 'watermark') {
                 $watermark = ['file' => '', 'xpos' => 0, 'ypos' => 0, 'xrepeat' => 0, 'opacity' => 0, 'minh' => 0, 'minw' => 0];

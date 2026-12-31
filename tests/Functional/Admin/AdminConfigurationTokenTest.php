@@ -17,6 +17,7 @@ use App\Enum\UserStatusType;
 use App\Tests\Functional\GalleryFixturesTrait;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -60,7 +61,6 @@ class AdminConfigurationTokenTest extends WebTestCase
     public static function forgedForms(): iterable
     {
         yield 'main' => ['/admin/configuration', '/admin/configuration/main/update', ['gallery_title' => 'Forged', 'order_by' => ['id ASC']]];
-        yield 'comments' => ['/admin/configuration/comments', '/admin/configuration/comments/update', ['nb_comment_page' => '42', 'comments_forall' => '1']];
         yield 'sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/update', []];
         yield 'default sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/restore', []];
         yield 'watermark' => ['/admin/configuration/watermark', '/admin/configuration/watermark/update', [
@@ -95,9 +95,11 @@ class AdminConfigurationTokenTest extends WebTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
 
-    public function testTheDisplayConfigurationNeedsAToken(): void
+    #[TestWith(['/admin/configuration/display'])]
+    #[TestWith(['/admin/configuration/comments'])]
+    public function testASymfonyFormNeedsAToken(string $page): void
     {
-        $crawler = $this->client->request('GET', '/admin/configuration/display');
+        $crawler = $this->client->request('GET', $page);
         $configuration = $this->savedConfiguration();
         $form = $crawler->selectButton('Save Settings')->form();
         $data = $form->getPhpValues();
@@ -116,7 +118,7 @@ class AdminConfigurationTokenTest extends WebTestCase
     public static function pages(): iterable
     {
         yield 'main' => ['/admin/configuration', 'Save Settings', ['gallery_title' => 'My gallery'], 'gallery_title'];
-        yield 'comments' => ['/admin/configuration/comments', 'Save Settings', ['nb_comment_page' => '42'], 'nb_comment_page'];
+        yield 'comments' => ['/admin/configuration/comments', 'Save Settings', ['comments_configuration[display][nb_comment_page]' => '42'], 'nb_comment_page'];
         yield 'sizes' => ['/admin/configuration/sizes', 'Save Settings', ['resize_quality' => '77'], 'derivatives'];
         yield 'menus' => ['/admin/menubar', 'Submit', ['pos_mbMenu' => '9'], 'blk_menubar'];
     }

@@ -1,138 +1,17 @@
 {% trans_default_domain 'admin' %}
 {% extends "__layout.html.twig" %}
+{% form_theme form '_form_theme.html.twig' %}
 
 {% block breadcrumb_items %}
-    <li class="breadcrumb-item"><a href="{{U_PAGE}}">{{'Configuration'|trans}}</a></li>
+    <li class="breadcrumb-item"><a href="{{ path('admin_configuration') }}">{{'Configuration'|trans}}</a></li>
     <li class="breadcrumb-item">{{'Comments'|trans}}</li>
 {% endblock %}
 
 {% block content %}
-    <form method="post" action="{{F_ACTION}}" class="properties">
-	<input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminConfigurationController::CSRF_TOKEN_ID')) }}">
-	<div class="fieldset">
-	    <p>
-		<label class="font-checkbox">
-		    <i class="fa fa-check-square"></i>
-		    <input type="checkbox" name="activate_comments" id="activate_comments"{% if comments.activate_comments %} checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#comments-params">
-		    {{'Activate comments'|trans}}
-		</label>
-	    </p>
-
-	    <div id="comments-params" class="collapse{% if comments.activate_comments %} show{% endif %}">
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_forall" {% if comments.comments_forall %}checked="checked"{% endif %}>
-			{{'Comments for all'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label>
-			{{'Number of comments per page'|trans}}
-			<input class="form-control" type="text" size="3" maxlength="4" name="nb_comment_page" id="nb_comment_page" value="{{comments.NB_COMMENTS_PAGE}}">
-		    </label>
-		</p>
-
-		<p>
-		    <label>
-			{{'Default comments order'|trans}}
-			<select name="comments_order" class="form-select">
-			    {% for value, label in comments.comments_order_options %}
-				<option value="{{value}}" {% if value == comments.comments_order %}selected="selected"{% endif %}>{{label}}</option>
-			    {% endfor %}
-			</select>
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_validation" {% if comments.comments_validation %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-comment-validation">
-			{{'Validation'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_author_mandatory" {% if comments.comments_author_mandatory %}checked="checked"{% endif %}>
-			{{'Username is mandatory'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_email_mandatory" {% if comments.comments_email_mandatory %}checked="checked"{% endif %}>
-			{{'Email address is mandatory'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="comments_enable_website" {% if comments.comments_enable_website %}checked="checked"{% endif %}>
-			{{'Allow users to add a link to their website'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="user_can_edit_comment" {% if comments.user_can_edit_comment %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-edit-comment">
-			{{'Allow users to edit their own comments'|trans}}
-		    </label>
-		</p>
-
-		<p>
-		    <label class="font-checkbox">
-			<i class="fa fa-check-square"></i>
-			<input type="checkbox" name="user_can_delete_comment" {% if comments.user_can_delete_comment %}checked="checked"{% endif %} data-bs-toggle="collapse" data-bs-target="#admin-delete-comment">
-			{{'Allow users to delete their own comments'|trans}}
-		    </label>
-		</p>
-
-		<p>{{'Notify administrators when a comment is'|trans}}</p>
-		<ul>
-		    <li id="admin-comment-validation" class="form-check-inline collapse{% if comments.comments_validation %} show{% endif %}">
-			<label id="admin-comment-validation" class="font-checkbox">
-			    <i class="fa fa-check-square"></i>
-			    <input type="checkbox" name="email_admin_on_comment_validation" {% if comments.email_admin_on_comment_validation %}checked="checked"{% endif %}>
-			    {{'pending validation'|trans}}
-			</label>
-		    </li>
-
-		    <li>
-			<label class="font-checkbox">
-			    <i class="fa fa-check-square"></i>
-			    <input type="checkbox" name="email_admin_on_comment" {% if comments.email_admin_on_comment %}checked="checked"{% endif %}>
-			    {{'added'|trans}}
-			</label>
-		    </li>
-
-		    <li id="admin-edit-comment" class="collapse{% if comments.user_can_edit_comment %} show{% endif %}">
-			<label id="admin-edit-comment" class="font-checkbox">
-			    <i class="fa fa-check-square"></i>
-			    <input type="checkbox" name="email_admin_on_comment_edition" {% if comments.email_admin_on_comment_edition %}checked="checked"{% endif %}>
-			    {{'modified'|trans}}
-			</label>
-		    </li>
-
-		    <li id="admin-delete-comment" class="collapse{% if comments.user_can_delete_comment %} show{% endif %}">
-			<label class="font-checkbox">
-			    <i class="fa fa-check-square"></i>
-			    <input type="checkbox" name="email_admin_on_comment_deletion" {% if comments.email_admin_on_comment_deletion %}checked="checked"{% endif %}>
-			    {{'deleted'|trans}}
-			</label>
-		    </li>
-		</ul>
-	    </div
-	</div>
-
+    {{form_start(form)}}
+	{{form_rest(form)}}
 	<p>
-	    <input type="submit" name="submit" value="{{'Save Settings'|trans}}" class="btn btn-submit">
+	    <input type="submit" class="btn btn-submit" name="submit" value="{{'Save Settings'|trans}}">
 	</p>
-
-    </form>
+    {{form_end(form)}}
 {% endblock %}
