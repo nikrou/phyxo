@@ -32,4 +32,15 @@
     {{form_buttons}}
   </div>
   {{form_end(form)}}
+
+  {% if webmaster_candidate is defined %}
+    <form method="post" action="{{ path('admin_user_make_webmaster', {'user_id': webmaster_candidate.id}) }}" class="card mb-3" onsubmit="return confirm('{{'Are you sure?'|trans|e('js')}}');">
+      <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminUsersController::WEBMASTER_CSRF_TOKEN_ID')) }}">
+      <h4 class="card-header">{{'Webmaster'|trans}}</h4>
+      <div class="card-body">
+        <p>{{'A gallery has only one webmaster. If you give this status to {username}, you become an administrator and you have to log in again.'|trans({'username': webmaster_candidate.username})}}</p>
+        <button type="submit" class="btn btn-danger">{{'Make this user the webmaster'|trans}}</button>
+      </div>
+    </form>
+  {% endif %}
 {% endblock %}

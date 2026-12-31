@@ -34,6 +34,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 class UserInfosType extends AbstractType
 {
     final public const string IN_ADMIN_OPTION = 'in_admin';
+    final public const string IS_WEBMASTER_OPTION = 'is_webmaster';
     final public const string TITLE_OPTION = 'title';
     final public const string FORM_GROUP_OPTION = 'form_group';
     final public const string WITH_SUBMIT_BUTTONS_OPTION = 'with_submit_buttons';
@@ -84,7 +85,15 @@ class UserInfosType extends AbstractType
         );
 
         if ($options[self::IN_ADMIN_OPTION]) {
-            $fields->add('status', EnumType::class, ['label' => 'Status', 'class' => UserStatusType::class, 'expanded' => false]);
+            $fields->add('status', EnumType::class, [
+                'label' => 'Status',
+                'class' => UserStatusType::class,
+                'choices' => array_filter(
+                    UserStatusType::cases(),
+                    static fn (UserStatusType $status): bool => $status !== UserStatusType::WEBMASTER || $options[self::IS_WEBMASTER_OPTION]
+                ),
+                'expanded' => false,
+            ]);
             $fields->add('level', EnumType::class, ['label' => 'Privacy level', 'class' => UserPrivacyLevelType::class, 'expanded' => false]);
         }
 
@@ -157,6 +166,7 @@ class UserInfosType extends AbstractType
             self::FORM_GROUP_OPTION => true,
             self::WITH_SUBMIT_BUTTONS_OPTION => true,
             self::IN_ADMIN_OPTION => false,
+            self::IS_WEBMASTER_OPTION => false,
             'data_class' => UserInfosModel::class,
             'attr' => ['novalidate' => 'novalidate'],
             'translation_domain' => 'admin',

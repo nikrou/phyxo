@@ -29,7 +29,7 @@ final class CreateUserInput
     #[Assert\Length(max: 255)]
     public ?string $email = null;
 
-    #[ApiProperty(description: 'normal, admin or webmaster; only webmasters can create administrators and webmasters.')]
-    #[Assert\Choice(choices: ['normal', 'admin', 'webmaster'])]
+    #[ApiProperty(description: 'normal or admin; only the webmaster can create administrators.')]
+    #[Assert\Choice(choices: ['normal', 'admin'])]
     public string $status = 'normal';
 }

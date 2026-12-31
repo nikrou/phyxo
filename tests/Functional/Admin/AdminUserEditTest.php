@@ -52,13 +52,11 @@ class AdminUserEditTest extends WebTestCase
         $client->request('GET', sprintf('/admin/users/%d/edit', $webmaster->getId()));
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        foreach ([[$admin, 'webmaster'], [$john, 'admin']] as [$user, $status]) {
-            $crawler = $client->request('GET', sprintf('/admin/users/%d/edit', $user->getId()));
-            $this->assertResponseIsSuccessful();
-            $statusField = (string) $crawler->filter('select[name$="[status]"]')->attr('name');
-            $client->submitForm('user_profile[validate]', [$statusField => $status]);
-            $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN, $status);
-        }
+        $crawler = $client->request('GET', sprintf('/admin/users/%d/edit', $john->getId()));
+        $this->assertResponseIsSuccessful();
+        $statusField = (string) $crawler->filter('select[name$="[status]"]')->attr('name');
+        $client->submitForm('user_profile[validate]', [$statusField => 'admin']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
         $this->getEntityManager()->clear();
         $repository = $this->getEntityManager()->getRepository(User::class);

@@ -18,6 +18,7 @@ use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Form\Model\UserProfileModel;
 use App\Form\UserCreationType;
+use App\Form\UserInfosType;
 use App\Form\UserProfileType;
 use App\Repository\GroupRepository;
 use App\Repository\LanguageRepository;
@@ -37,11 +38,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class AdminUsersController extends AbstractController
 {
     private const string CSRF_TOKEN_ID = 'admin_users';
+    public const string WEBMASTER_CSRF_TOKEN_ID = 'admin_user_webmaster';
 
     private TranslatorInterface $translator;
 
@@ -134,12 +137,9 @@ class AdminUsersController extends AbstractController
 
         $pref_status_options = $label_of_status;
 
+        unset($pref_status_options['webmaster']);
         if (!$userMapper->isWebmaster()) {
-            unset($pref_status_options['webmaster']);
-
-            if ($userMapper->isAdmin()) {
-                unset($pref_status_options['admin']);
-            }
+            unset($pref_status_options['admin']);
         }
 
         $tpl_params['label_of_status'] = $label_of_status;
@@ -297,7 +297,10 @@ class AdminUsersController extends AbstractController
         }
 
         /** @var Form $form */
-        $form = $this->createForm(UserProfileType::class, $user, [UserProfileType::IN_ADMIN_OPTION => true]);
+        $form = $this->createForm(UserProfileType::class, $user, [
+            UserProfileType::IN_ADMIN_OPTION => true,
+            UserInfosType::IS_WEBMASTER_OPTION => $previousStatus === UserStatusType::WEBMASTER,
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -340,7 +343,41 @@ class AdminUsersController extends AbstractController
 
         $tpl_params['form'] = $form->createView();
         $tpl_params['tabsheet'] = $this->setTabsheet('edit');
+        if ($previousStatus === UserStatusType::ADMIN && $userMapper->isWebmaster()) {
+            $tpl_params['webmaster_candidate'] = $user;
+        }
 
         return $this->render('user_form.html.twig', $tpl_params);
+    }
+
+    #[Route('/admin/users/{user_id}/webmaster', name: 'admin_user_make_webmaster', requirements: ['user_id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_WEBMASTER')]
+    public function makeWebmaster(
+        int $user_id,
+        Request $request,
+        UserRepository $userRepository,
+        AppUserService $appUserService,
+        UserMapper $userMapper,
+        TranslatorInterface $translator,
+    ): Response {
+        if (!$this->isCsrfTokenValid(self::WEBMASTER_CSRF_TOKEN_ID, $request->request->getString('_token'))) {
+            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+
+            return $this->redirectToRoute('admin_user_edit', ['user_id' => $user_id]);
+        }
+
+        $administrator = $userRepository->find($user_id) ?? throw $this->createNotFoundException('User not found.');
+        if ($administrator->getUserInfos()->getStatus() !== UserStatusType::ADMIN) {
+            throw $this->createAccessDeniedException('Only an administrator can become the webmaster.');
+        }
+
+        $webmaster = $appUserService->getUser();
+        assert($webmaster instanceof User);
+        $appUserService->transferWebmasterStatus($webmaster, $administrator);
+        $userRepository->updateUser($administrator);
+        $userMapper->invalidateUserCache();
+
+        // the change of status ends the session
+        return $this->redirectToRoute('login');
     }
 }

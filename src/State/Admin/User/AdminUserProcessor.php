@@ -110,7 +110,15 @@ final readonly class AdminUserProcessor implements ProcessorInterface
                 }
 
                 $this->policy->denyUnlessCanGrant($status);
-                $userInfos->setStatus($status);
+                if ($status === UserStatusType::WEBMASTER) {
+                    if ($userInfos->getStatus() !== UserStatusType::ADMIN) {
+                        throw AdminUserPolicy::invalid('status', 'Only an administrator can become the webmaster.');
+                    }
+
+                    $this->appUserService->transferWebmasterStatus($this->policy->getCurrentUser(), $user);
+                } else {
+                    $userInfos->setStatus($status);
+                }
             }
         }
 

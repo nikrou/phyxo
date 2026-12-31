@@ -58,6 +58,20 @@ class UserRepository extends ServiceEntityRepository
     /**
      * @return User[]
      */
+    public function findWebmasters(): array
+    {
+        $qb = $this->createQueryBuilder('u');
+        $qb->join('u.userInfos', 'ui');
+        $qb->where('ui.status = :status');
+        $qb->setParameter('status', UserStatusType::WEBMASTER);
+        $qb->orderBy('u.id', 'ASC');
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return User[]
+     */
     public function findAdministratorsWithMailAddress(): array
     {
         $qb = $this->createQueryBuilder('u');

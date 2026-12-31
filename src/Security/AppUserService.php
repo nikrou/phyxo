@@ -19,6 +19,7 @@ use App\Repository\GroupRepository;
 use App\Repository\UserRepository;
 use DateTime;
 use Exception;
+use LogicException;
 use Phyxo\Conf;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -118,8 +119,25 @@ class AppUserService
         return $action === 'delete' && $this->conf['user_can_delete_comment'] && $comment_author_id == $this->getUser()->getId();
     }
 
+    /**
+     * A gallery has only one webmaster. The changes are saved by the caller, with its own ones.
+     */
+    public function transferWebmasterStatus(User $webmaster, User $administrator): void
+    {
+        if ($webmaster->getUserInfos()->getStatus() !== UserStatusType::WEBMASTER || $administrator->getUserInfos()->getStatus() !== UserStatusType::ADMIN) {
+            throw new LogicException('Only a webmaster can give the webmaster status, and only to an administrator.');
+        }
+
+        $administrator->getUserInfos()->setStatus(UserStatusType::WEBMASTER)->setLevel(UserPrivacyLevelType::ADMINS);
+        $webmaster->getUserInfos()->setStatus(UserStatusType::ADMIN);
+    }
+
     public function register(User $user): User
     {
+        if ($user->getStatusFromRoles() === UserStatusType::WEBMASTER && $this->userRepository->findOneByStatus(UserStatusType::WEBMASTER) instanceof User) {
+            throw new LogicException('The gallery already has a webmaster, who can give this status to an administrator.');
+        }
+
         $userInfos = new UserInfos();
 
         if (!in_array('ROLE_NORMAL', $user->getRoles())) {

@@ -92,6 +92,29 @@ class AdminUserTest extends ApiTestCase
         $this->assertSame('admin', $data['status']);
     }
 
+    public function testTheWebmasterStatusIsTransferred(): void
+    {
+        $johnUrl = sprintf('/api/admin/users/%d', $this->john->getId());
+        $adminUrl = sprintf('/api/admin/users/%d', $this->admin->getId());
+
+        $this->jsonRequest('POST', '/api/admin/users', $this->webmasterToken, ['username' => 'second', 'status' => 'webmaster']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->jsonRequest('PATCH', $johnUrl, $this->webmasterToken, ['status' => 'webmaster']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        // nothing is saved when another value is not valid
+        $this->jsonRequest('PATCH', $adminUrl, $this->webmasterToken, ['status' => 'webmaster', 'theme' => 'unknown']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertSame('webmaster', $this->jsonRequest('GET', sprintf('/api/admin/users/%d', $this->webmaster->getId()), $this->adminToken)['status']);
+
+        $data = $this->jsonRequest('PATCH', $adminUrl, $this->webmasterToken, ['status' => 'webmaster']);
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('webmaster', $data['status']);
+        $data = $this->jsonRequest('GET', '/api/admin/users?status=webmaster', $this->adminToken);
+        $this->assertSame(['admin'], array_column($data['member'], 'username'));
+        $this->jsonRequest('PATCH', $johnUrl, $this->webmasterToken, ['status' => 'admin']);
+        $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
     public function testUpdateUser(): void
     {
         $family = $this->createGroup('Family', []);

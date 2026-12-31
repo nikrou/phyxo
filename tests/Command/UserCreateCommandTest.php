@@ -51,6 +51,20 @@ class UserCreateCommandTest extends KernelTestCase
             ));
     }
 
+    public function testASecondWebmasterIsRefused(): void
+    {
+        foreach ([['nicolas', Command::SUCCESS], ['second', Command::FAILURE]] as [$username, $statusCode]) {
+            $this->consoleCommand(UserCreateCommand::class)
+                ->splitOutputStreams()
+                ->addOption('username', $username)
+                ->addOption('password', 'my_pass')
+                ->addOption('mail_address', $username . '@phyxo.net')
+                ->addOption('status', UserStatusType::WEBMASTER->value)
+                ->execute()
+                ->assertStatusCode($statusCode);
+        }
+    }
+
     public function testMissingOption(): void
     {
         $this->consoleCommand(UserCreateCommand::class)

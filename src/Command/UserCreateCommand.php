@@ -129,6 +129,8 @@ class UserCreateCommand extends Command
             ));
         } catch (Exception $exception) {
             $io->error($exception->getMessage());
+
+            return Command::FAILURE;
         }
 
         return Command::SUCCESS;

@@ -117,6 +117,7 @@ class AdminDashboardController extends AbstractController
             $tpl_params['first_added'] = $translator->trans('first photo added on {date}', ['date' => $fmt->format($min_date_available)], 'admin');
         }
 
+        $tpl_params['webmasters'] = $userRepository->findWebmasters();
         $tpl_params['GALLERY_ADDRESS'] = $galleryUrlGenerator->getAddress();
         $tpl_params['GALLERY_ADDRESS_FROM_ENV'] = $galleryUrlGenerator->isDefinedByEnvironment();
         $tpl_params['DETECTED_ADDRESS'] = $request->getSchemeAndHttpHost() . $request->getBasePath();

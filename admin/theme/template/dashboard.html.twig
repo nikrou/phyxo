@@ -4,6 +4,12 @@
 {% block content %}
 
   <h2>{{'Phyxo Administration'|trans}}</h2>
+  {% if is_granted('ROLE_WEBMASTER') and webmasters|length > 1 %}
+    <div id="several-webmasters" class="alert alert-warning">
+      {{'A gallery should have only one webmaster. Change the status of the other ones:'|trans}}
+      {% for webmaster in webmasters %}<a href="{{ path('admin_user_edit', {'user_id': webmaster.id}) }}">{{webmaster.username}}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+    </div>
+  {% endif %}
   <dl>
     <dt>{{'Phyxo version'|trans}}</dt>
     <dd>

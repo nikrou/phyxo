@@ -32,7 +32,7 @@ final class UpdateUserInput
     #[Assert\Length(max: 4096)]
     public ?string $password = null;
 
-    #[ApiProperty(description: 'normal, admin or webmaster; only webmasters can give or take the administrator and webmaster statuses. Users cannot change their own status.')]
+    #[ApiProperty(description: 'normal, admin or webmaster; only the webmaster can give or take the administrator status. The webmaster status can only be given to an administrator, by the webmaster, who then becomes an administrator. Users cannot change their own status.')]
     #[Assert\Choice(choices: ['normal', 'admin', 'webmaster'])]
     public ?string $status = null;
 
