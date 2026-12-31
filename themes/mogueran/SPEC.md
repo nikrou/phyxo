@@ -1,21 +1,57 @@
 # Mogueran — cahier des charges
 
-Mogueran est le nouveau thème public de Phyxo 6. Il reprend les fonctionnalités et les possibilités de
-personnalisation du thème Piwigo **Bootstrap Darkroom**, écrites directement en **Bootstrap 5**. Comme le code de
-Bootstrap Darkroom ne peut pas être repris (voir la licence ci-dessous), passer d'abord par Bootstrap 4 obligerait à
-tout écrire deux fois.
+Mogueran est le nouveau thème public de Phyxo 6, écrit directement en **Bootstrap 5**. Il a un style affirmé et peu
+d'options (décidé le 2026-12-31). Il ne reprend donc pas toutes les personnalisations du thème Piwigo **Bootstrap
+Darkroom**, dont l'inventaire est gardé plus bas comme référence.
+
+## Style
+
+Le style est celui de la maquette A, « Chambre noire », validée le 2026-12-31. La place va d'abord à la photo.
+
+- **Accueil** : la photo du dernier album en haut, sur toute la largeur, avec le titre et la description de l'album ;
+  puis les albums en mosaïque bord à bord, nom et nombre de photos sur l'image.
+- **Album** : titre, description et sous-albums dans un en-tête court ; tri, taille des vignettes et diaporama sur une
+  ligne ; grille justifiée bord à bord, qui garde les proportions des photos, sans légende.
+- **Photo** : la photo occupe toute la fenêtre. Titre, position dans l'album, flèches et actions (favoris, diaporama,
+  téléchargement) sont posés dessus. Un bouton ouvre un panneau avec la description, les informations, les tags et les
+  commentaires. Le panneau est fermé par défaut ; sur mobile, il s'ouvre sous la photo.
+- **Couleurs** : fond presque noir et une seule couleur d'accent. L'accent de la maquette (`#ff7a59`) est à revoir.
+- Les autres pages (recherche, tags, calendrier, connexion, profil...) n'ont pas de maquette et suivent le même style.
+
+## Options
+
+Liste proposée, à confirmer au moment d'écrire la page de réglages :
+
+| Option | Effet |
+|---|---|
+| Couleur d'accent | Boutons, sélection et éléments actifs |
+| Mode de couleur | Sombre ou clair, avec `data-bs-theme` de Bootstrap 5.3 ; le mode clair n'a pas encore de maquette |
+| Taille des vignettes | Hauteur des lignes de la grille justifiée |
+| Photo d'accueil | Photo affichée en haut de l'accueil |
+
+Une option s'ajoute seulement si un besoin réel apparaît.
+
+## Koréjou, un deuxième thème
+
+La maquette B, « Cimaise » (fond clair, grands titres, légende sous chaque photo, informations sous la photo), devient
+un thème à part, après mogueran : **Koréjou**, répertoire et identifiant `korejou`. Ce n'est pas une option de mogueran.
+
+Il est prévu qu'il ait mogueran comme `parent` (voir `themes/README.md`) et ne redéfinisse que l'accueil, l'album, la
+photo et les styles. Dans mogueran, il faut donc séparer la structure des pages et le style dès le départ.
 
 ## Licence : ne pas copier le code de Bootstrap Darkroom
 
 Bootstrap Darkroom (<https://github.com/Piwigo/piwigo-bootstrap-darkroom>) est sous licence **Apache 2.0**
 (« Copyright 2017 Thomas Kuther », et ses nombreux contributeurs). Pour la FSF, l'Apache 2.0 n'est pas compatible
-avec la GPLv2, et Phyxo est en GPL-2.0-only. Mogueran reprend donc les **fonctionnalités** décrites ici, avec un code
-écrit pour Phyxo : ni templates, ni SCSS, ni JavaScript, ni PHP copiés depuis Bootstrap Darkroom.
+avec la GPLv2, et Phyxo est en GPL-2.0-only. Ce que mogueran en garde est donc écrit pour Phyxo : ni templates, ni
+SCSS, ni JavaScript, ni PHP copiés depuis Bootstrap Darkroom.
 
 Les composants tiers que Bootstrap Darkroom utilise ont leurs propres licences, à vérifier avant de les intégrer. Les
 « Photography Icons » de Dmitry Baranovskiy, par exemple, sont sous CC BY 3.0.
 
 ## Inventaire des options de Bootstrap Darkroom
+
+Cet inventaire sert de référence : ce n'est pas la liste des options de mogueran.
 
 Source : branche `master` du dépôt, lue le 2026-12-18 (`README.md`, `include/config.php` en version de configuration
 20, `admin/admin.inc.php`, `admin/template/settings.tpl`, `language/en_UK/theme.lang.php`). Cette section décrit le
@@ -104,15 +140,11 @@ Ces points viennent de la lecture du code, rien n'a été lancé.
 
 ## Ce qui en découle pour mogueran
 
-- **Couleurs** : Bootswatch existe pour Bootstrap 5 et propose tous ces thèmes, plus Brite, Morph, Quartz, Vapor et
-  Zephyr. Il faudra un mode clair/sombre, puisque Bootstrap 5.3 a `data-bs-theme`. Material Design for Bootstrap 4,
-  d'où viennent les thèmes Material, n'a pas d'équivalent libre pour Bootstrap 5 : il faudra recréer ces teintes
-  avec des variables Sass.
-- **Composants à réexaminer** :
-  - Disqus, Twitter (devenu X) et VK : sont-ils encore utiles ?
-  - Slick n'est plus maintenu.
-  - Le nuage de tags en canvas HTML5 a vieilli.
-  - PhotoSwipe 5 est déjà utilisé dans treflez.
-- **Côté Phyxo** : il faut un endroit où les thèmes enregistrent leurs réglages (l'équivalent du paramètre JSON
-  versionné et du fichier de CSS personnalisé) et une page d'admin propre au thème. Il reste à vérifier ce
-  qu'`AbstractTheme` et la configuration de treflez proposent déjà.
+- **Écarté** : le choix entre les thèmes de couleurs (Material, Bootswatch), les styles de bannière, les dispositions de
+  la page photo (cartes, onglets, barre latérale) et le nuage de tags en canvas HTML5.
+- **Carrousel** : la maquette n'en a pas. Slick n'est plus maintenu.
+- **Diaporama** : PhotoSwipe 5 est déjà utilisé dans treflez.
+- **À décider** : partage sur les réseaux sociaux, Disqus, CSS personnalisé, logo.
+- **Réglages** : une classe qui étend `AbstractExtensionSettings` et un formulaire Symfony, comme treflez (voir
+  `themes/README.md`).
+- **Plugins** : les templates gardent les zones où les plugins ajoutent leur contenu, comme ceux de treflez.

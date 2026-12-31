@@ -1,0 +1,6 @@
+@use 'bootstrap';
+
+// type of the flash messages of the controllers
+.alert-error {
+  @extend .alert-danger;
+}

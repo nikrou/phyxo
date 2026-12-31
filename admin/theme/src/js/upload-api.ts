@@ -71,3 +71,24 @@ export function uploadErrorMessage(
     return null
   }
 }
+
+const SIZE_UNITS = ['size_b', 'size_kb', 'size_mb', 'size_gb', 'size_tb']
+
+export function formatSize(
+  size: number | undefined,
+  label: (key: string) => string
+): string {
+  if (size === undefined || Number.isNaN(size)) {
+    return label('size_n_a')
+  }
+
+  let unit = 0
+  let value = size
+  while (value > 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const decimals = unit > 1 ? 10 : 1
+
+  return `${Math.round(value * decimals) / decimals} ${label(SIZE_UNITS[unit]!)}`
+}

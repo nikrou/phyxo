@@ -15,7 +15,7 @@
 	 rootUrl: '{{app.request.basepath}}/'
      };
      var phyxo_msg = phyxo_msg || {};
-     phyxo_msg.create = "{{'Create'|trans}}";
+     phyxo_msg.create = "{{'Create'|trans|e('js')}}";
     </script>
     {{parent()}}
 {% endblock %}

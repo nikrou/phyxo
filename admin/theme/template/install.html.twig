@@ -62,8 +62,6 @@
 
 		<p>{{'The installation process requires for the following directories at least read'|trans}}</p>
 		<ul>
-		    {% set success = 'fa fa-check text-success' %}
-		    {% set fail = 'fa fa-times text-danger' %}
 		    {% for key, directory in READ_DIRECTORIES %}
 			<li class="row">
 			    <div class="col">
@@ -79,10 +77,10 @@
 				</div>
 			    {% else %}
 				<div class="col">
-				    <i class="{% if directory.readable %}{{success}}{% else %}{{fail}}{% endif %}"></i> {{'readable'|trans}}
+				    {% if directory.readable %}<span class="text-success">✓</span>{% else %}<span class="text-danger">✗</span>{% endif %} {{'readable'|trans}}
 				</div>
 				<div class="col">
-				    <i class="{% if directory.writable %}{{success}}{% else %}{{fail}}{% endif %}"></i> {{'writable'|trans}}
+				    {% if directory.writable %}<span class="text-success">✓</span>{% else %}<span class="text-danger">✗</span>{% endif %} {{'writable'|trans}}
 				</div>
 			    {% endif %}
 			</li>
@@ -107,10 +105,10 @@
 				</div>
 			    {% else %}
 				<div class="col">
-				    <i class="{% if directory.readable %}{{success}}{% else %}{{fail}}{% endif %}"></i> {{'readable'|trans}}
+				    {% if directory.readable %}<span class="text-success">✓</span>{% else %}<span class="text-danger">✗</span>{% endif %} {{'readable'|trans}}
 				</div>
 				<div class="col">
-				    <i class="{% if directory.writable %}{{success}}{% else %}{{fail}}{% endif %}"></i> {{'writable'|trans}}
+				    {% if directory.writable %}<span class="text-success">✓</span>{% else %}<span class="text-danger">✗</span>{% endif %} {{'writable'|trans}}
 				</div>
 			    {% endif %}
 			</li>

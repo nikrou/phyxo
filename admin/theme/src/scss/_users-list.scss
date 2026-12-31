@@ -1,19 +1,19 @@
 @import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
-@import 'selectize/dist/css/selectize.default.css';
-@import 'bootstrap-slider/src/sass/bootstrap-slider.scss';
+@import url('datatables.net-buttons-bs5/css');
+@import url('datatables.net-select-bs5/css');
 
-.table tbody tr.selected {
-  background-color: $pink;
-  color: $white;
+:root {
+  --dt_background-selected: 237, 244, 244;
+  --dt_color-selected: 27, 32, 35;
+  --dt_link_color-selected: 15, 95, 102;
 }
 
-.table tbody .details-control {
-  color: $blue;
-  cursor: pointer;
-}
-
-.slider label {
-  margin-right: 1em;
+// DataTables draws the stripes itself, whatever $table-striped-bg says
+table.table.dataTable.table-striped
+  > tbody
+  > tr:nth-of-type(2n + 1):not(.selected)
+  > * {
+  box-shadow: none;
 }
 
 .dt-search {

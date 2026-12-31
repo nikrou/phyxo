@@ -124,6 +124,7 @@ class AdminDashboardController extends AbstractController
 
         $tpl_params['U_UPDATE_EXTENSIONS'] = $this->generateUrl('admin_update_extensions');
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_home');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_home');
         $tpl_params['PAGE_TITLE'] = $translator->trans('Album', [], 'admin');
 
         return $this->render('dashboard.html.twig', $tpl_params);

@@ -45,3 +45,47 @@ export async function missingDerivativeUrls(
 
   return (derivatives.member ?? []).map((derivative) => derivative.url)
 }
+
+export interface GenerationProgress {
+  total: number
+  succeeded: number
+  failed: number
+}
+
+/**
+ * Generates the missing sizes one after the other: each request makes the server work.
+ */
+export async function generateMissingDerivatives(
+  client: ApiClient,
+  imageIds: number[],
+  types: string[],
+  generate: (url: string) => Promise<boolean>,
+  onProgress: (progress: GenerationProgress) => void
+): Promise<GenerationProgress> {
+  const progress = { total: 0, succeeded: 0, failed: 0 }
+
+  for (
+    let start = 0;
+    start < imageIds.length;
+    start += MAX_IMAGES_PER_REQUEST
+  ) {
+    const urls = await missingDerivativeUrls(
+      client,
+      imageIds.slice(start, start + MAX_IMAGES_PER_REQUEST),
+      types
+    )
+    progress.total += urls.length
+    onProgress({ ...progress })
+
+    for (const url of urls) {
+      if (await generate(url)) {
+        progress.succeeded++
+      } else {
+        progress.failed++
+      }
+      onProgress({ ...progress })
+    }
+  }
+
+  return progress
+}

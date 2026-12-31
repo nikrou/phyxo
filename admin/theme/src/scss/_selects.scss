@@ -1,0 +1,13 @@
+@use 'bootstrap' as *;
+
+@import url('slim-select/styles');
+
+:root {
+  --ss-primary-color: #{$primary};
+  --ss-font-color: #{$body-color};
+  --ss-placeholder-color: #{$gray-600};
+  --ss-border-color: #{$input-border-color};
+  --ss-border-radius: #{$border-radius};
+  --ss-disabled-color: #{$gray-200};
+  --ss-error-color: #{$danger};
+}

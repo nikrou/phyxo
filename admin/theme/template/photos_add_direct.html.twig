@@ -19,23 +19,21 @@
     phyxo.uploader_id = 'uploader';
 
     var phyxo_msg = phyxo_msg || {};
-    phyxo_msg.u_edit_pattern = '{{ U_EDIT_PATTERN }}';
-    phyxo_msg.u_album_pattern = '{{ U_ALBUM_PATTERN }}';
-    phyxo_msg.photosUploaded_label = "{{ '%d photos uploaded'|trans }}";
-    phyxo_msg.batch_label = "{{ 'Manage this set of %d photos'|trans }}";
-    phyxo_msg.albumSummary_label = "{{ 'Album "%s" now contains %d photos'|trans }}";
-    phyxo_msg.upload_file_types = "{{ upload_file_types }}";
-    phyxo_msg.file_exts = "{{ file_exts }}";
-    phyxo_msg.file_too_large = "{{ 'File too large:'|trans }}";
-    phyxo_msg.invalid_file_extension = "{{ 'Invalid file extension:'|trans }}";
-    phyxo_msg.sizes = {
-      'n_a': "{{ 'N/A'|trans }}",
-      'b': "{{ 'b'|trans }}",
-      'kb': "{{ 'kb'|trans }}",
-      'mb': "{{ 'mb'|trans }}",
-      'gb': "{{ 'gb'|trans }}",
-      'tb': "{{ 'tb'|trans }}"
-    };
+    phyxo_msg.u_edit_pattern = '{{ U_EDIT_PATTERN|e('js') }}';
+    phyxo_msg.u_album_pattern = '{{ U_ALBUM_PATTERN|e('js') }}';
+    phyxo_msg.photosUploaded_label = "{{ '%d photos uploaded'|trans|e('js') }}";
+    phyxo_msg.batch_label = "{{ 'Manage this set of %d photos'|trans|e('js') }}";
+    phyxo_msg.albumSummary_label = "{{ 'Album "%s" now contains %d photos'|trans|e('js') }}";
+    phyxo_msg.upload_file_types = "{{ upload_file_types|e('js') }}";
+    phyxo_msg.file_exts = "{{ file_exts|e('js') }}";
+    phyxo_msg.file_too_large = "{{ 'File too large:'|trans|e('js') }}";
+    phyxo_msg.invalid_file_extension = "{{ 'Invalid file extension:'|trans|e('js') }}";
+    phyxo_msg.size_n_a = "{{ 'N/A'|trans|e('js') }}";
+    phyxo_msg.size_b = "{{ 'b'|trans|e('js') }}";
+    phyxo_msg.size_kb = "{{ 'kb'|trans|e('js') }}";
+    phyxo_msg.size_mb = "{{ 'mb'|trans|e('js') }}";
+    phyxo_msg.size_gb = "{{ 'gb'|trans|e('js') }}";
+    phyxo_msg.size_tb = "{{ 'tb'|trans|e('js') }}";
   </script>
   {{parent()}}
 {% endblock %}
@@ -44,8 +42,8 @@
 {{ include('include/_add_album.inc.html.twig') }}
 
 <div id="photosAddContent">
-  <div class="infos hide-before-upload show-after-upload"></div>
-  <div class="afterUploadActions btn-group hide-before-upload show-after-upload">
+  <div class="infos hide-before-upload show-after-upload" hidden></div>
+  <div class="afterUploadActions btn-group hide-before-upload show-after-upload" hidden>
     <form action="{{F_ACTION_BATCH}}" method="post">
       <input type="hidden" name="_token" value="{{ csrf_token(constant('App\\Controller\\Admin\\AdminPhotosController::CSRF_TOKEN_ID')) }}">
       <input type="hidden" id="batch_photos" name="batch">
@@ -180,19 +178,19 @@
 		    </div>
 		</div>
 
-		<div id="uploadingActions">
+		<div id="uploadingActions" hidden>
 		    <button id="cancelUpload" class="btn btn-cancel"><i class="fa fa-times-circle"></i> {{'Cancel'|trans}}</button>
 		</div>
 
-		<button id="startUpload" class="btn btn-success"><i class="fa fa-upload"></i> {{'Start Upload'|trans}}</button>
+		<button id="startUpload" disabled class="btn btn-success"><i class="fa fa-upload"></i> {{'Start Upload'|trans}}</button>
 	    </form>
 
-	    <div class="fieldset" id="uploadingError">
+	    <div class="fieldset" id="uploadingError" hidden>
 		<h3>{{'Uploaded errors'|trans}}</h3>
 		<div class="messages"></div>
 	    </div>
 
-	    <div class="fieldset" id="uploadedPhotos">
+	    <div class="fieldset" id="uploadedPhotos" hidden>
 		<h3>{{'Uploaded Photos'|trans}}</h3>
 		<div class="photos"></div>
 	    </div>

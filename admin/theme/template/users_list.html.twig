@@ -13,67 +13,43 @@
   {{parent()}}
   <script>
     var phyxo_msg = phyxo_msg || {};
-    phyxo_msg.n_users_selected = "{{ '%d users selected'|trans }}";
-    phyxo_msg.no_user_selected = "{{ 'No user selected'|trans }}";
-    phyxo_msg.one_user_selected = "{{ 'One user selected'|trans }}";
+    phyxo_msg.n_users_selected = "{{ '%d users selected'|trans|e('js') }}";
+    phyxo_msg.no_user_selected = "{{ 'No user selected'|trans|e('js') }}";
+    phyxo_msg.one_user_selected = "{{ 'One user selected'|trans|e('js') }}";
 
-    phyxo_msg.select_all = "{{ 'All'|trans }}";
-    phyxo_msg.select_none = "{{ 'None'|trans }}";
-    phyxo_msg.invert_selection = "{{ 'Invert'|trans }}";
+    phyxo_msg.select_all = "{{ 'All'|trans|e('js') }}";
+    phyxo_msg.select_none = "{{ 'None'|trans|e('js') }}";
+    phyxo_msg.invert_selection = "{{ 'Invert'|trans|e('js') }}";
 
-    phyxo_msg.processing = "{{ 'Loading...'|trans }}";
-    phyxo_msg.search = "{{ 'Search'|trans }}";
-    phyxo_msg.lengthMenu = "{{ 'Display _MENU_ users par page'|trans }}";
-    phyxo_msg.info = "{{ 'Display from element _START_ to _END_ of _TOTAL_ elements'|trans }}";
-    phyxo_msg.infoEmpty = "{{ 'Display from element 0 to 0 of 0 elements'|trans }}";
-    phyxo_msg.infoFiltered = "{{ '(filtered from _MAX_ total records)'|trans }}";
-    phyxo_msg.loadingRecords = "{{ 'Loading...'|trans }}";
-    phyxo_msg.zeroRecords = "{{ 'Nothing found'|trans }}";
-    phyxo_msg.emptyTable = "{{ 'No data available'|trans }}";
+    phyxo_msg.search = "{{ 'Search'|trans|e('js') }}";
+    phyxo_msg.lengthMenu = "{{ 'Display _MENU_ users par page'|trans|e('js') }}";
+    phyxo_msg.info = "{{ 'Display from element _START_ to _END_ of _TOTAL_ elements'|trans|e('js') }}";
+    phyxo_msg.infoEmpty = "{{ 'Display from element 0 to 0 of 0 elements'|trans|e('js') }}";
+    phyxo_msg.infoFiltered = "{{ '(filtered from _MAX_ total records)'|trans|e('js') }}";
+    phyxo_msg.zeroRecords = "{{ 'Nothing found'|trans|e('js') }}";
+    phyxo_msg.emptyTable = "{{ 'No data available'|trans|e('js') }}";
 
-    phyxo_msg.user_password_updated = "{{ 'User password updated'|trans }}";
-    phyxo_msg.users_updated = "{{ 'Users updated'|trans }}";
-    phyxo_msg.new_user_pattern = "{{ 'User "%s" added'|trans }}";
-    phyxo_msg.username_changed_pattern = "{{ 'Username has been changed to %s'|trans }}";
-    phyxo_msg.users_deleted = "{{ 'Users deleted'|trans }}";
-    phyxo_msg.user_deleted = "{{ 'User "%s" deleted'|trans }}";
-    phyxo_msg.user_infos_updated = "{{ 'User infos updated'|trans }}";
-    phyxo_msg.registeredOn_pattern = "{{ 'Registered on %s.'|trans }}";
-    phyxo_msg.lastVisit_pattern = "{{ 'Last visit on %s, %s.'|trans }}";
-    phyxo_msg.missing_confirm = "{{ 'You need to confirm deletion'|trans }}";
-    phyxo_msg.missing_username = "{{ 'Please, enter a login'|trans }}";
+    phyxo_msg.users_updated = "{{ 'Users updated'|trans|e('js') }}";
+    phyxo_msg.users_deleted = "{{ 'Users deleted'|trans|e('js') }}";
+    phyxo_msg.missing_confirm = "{{ 'You need to confirm deletion'|trans|e('js') }}";
 
-    var protectedUsers = [{{ protected_users }}];
-    var guestUser = {{ guest_user }};
+    phyxo_msg.days = "{{ '%d days'|trans|e('js') }}";
+    phyxo_msg.photos_per_page = "{{ '%d photos per page'|trans|e('js') }}";
 
-    phyxo_msg.days = "{{ '%d days'|trans }}";
-    phyxo_msg.photos_per_page = "{{ '%d photos per page'|trans }}";
-    phyxo_msg.user_updated = "{{ 'User %s updated'|trans }}";
-    phyxo_msg.are_you_sure = "{{ 'Are you sure?'|trans }}";
-
-    phyxo_msg.open_user_details = "{{ 'Open user details'|trans }}";
-    phyxo_msg.close_user_details = "{{ 'Close user details'|trans }}";
-    phyxo_msg.edit = "{{ 'edit'|trans }}";
-    phyxo_msg.translate = "{{ 'close'|trans }}";
-
-    phyxo_msg.loading = "{{ 'Loading...'|trans }}";
-    phyxo_msg.show_users = "{{ 'Show %s users'|trans }}";
-    phyxo_msg.no_matching_user = "{{ 'No matching user found'|trans }}";
-    phyxo_msg.showing_to_users = "{{ 'Showing %s to %s of %s users'|trans }}";
-    phyxo_msg.filtered_from_total_users = "{{ '(filtered from %s total users)'|trans }}";
-    phyxo_msg.search = "{{ 'Search'|trans }}";
-    phyxo_msg.first = "{{ 'First'|trans }}";
-    phyxo_msg.previous = "{{ 'Previous'|trans }}";
-    phyxo_msg.next = "{{ 'Next'|trans }}";
-    phyxo_msg.last = "{{ 'Last'|trans }}";
+    phyxo_msg.loading = "{{ 'Loading...'|trans|e('js') }}";
+    phyxo_msg.search = "{{ 'Search'|trans|e('js') }}";
+    phyxo_msg.first = "{{ 'First'|trans|e('js') }}";
+    phyxo_msg.previous = "{{ 'Previous'|trans|e('js') }}";
+    phyxo_msg.next = "{{ 'Next'|trans|e('js') }}";
+    phyxo_msg.last = "{{ 'Last'|trans|e('js') }}";
     var dummyUser = {{ F_DUMMY_USER }};
     var adminUserEdit = "{{ F_EDIT_USER }}";
     var statusLabels = {
       {% for status, label in label_of_status %}
-        '{{ status }}' : '{{ label }}',{% endfor %}
+        '{{ status|e('js') }}' : '{{ label|e('js') }}',{% endfor %}
     };
 
-    var levels = [];{% for id, level in level_options %}{% if id > 0 %}levels[{{ id }}] = "{{ level }}";{% endif %}{% endfor %}var groups = [];{% for id, group in association_options %}{% if id > 0 %}groups[{{ id }}] = "{{ group }}";{% endif %}{% endfor %}var users_list_config = {
+    var levels = [];{% for id, level in level_options %}{% if id > 0 %}levels[{{ id }}] = "{{ level|e('js') }}";{% endif %}{% endfor %}var groups = [];{% for id, group in association_options %}{% if id > 0 %}groups[{{ id }}] = "{{ group|e('js') }}";{% endif %}{% endfor %}var users_list_config = {
       pageLength: {{ users_list_pageLength }},
       columns: [
         {
@@ -132,14 +108,14 @@
 {% endblock %}
 
 {% block content %}
-  <div class="alert users-messages" role="alert" aria-live="polite" style="display: none"></div>
+  <div class="alert users-messages" role="alert" aria-live="polite" hidden></div>
   <p>
     <a href="{{ path('admin_user_add') }}" class="btn btn-submit">
       <i class="fa fa-plus-circle"></i>
       {{'Add a user'|trans}}</a>
   </p>
 
-  <form method="post" action="{{F_ADD_ACTION}}">
+  <div>
     <div class="table-responsive">
       <table id="users-list" class="table table-striped table-hovered" style="width:100%">
         <thead>
@@ -174,7 +150,7 @@
       <div id="forbidAction">
         {{'No user selected, no action possible.'|trans}}
       </div>
-      <div id="permitAction">
+      <div id="permitAction" hidden>
         <p>
           <select class="form-select" name="selectAction">
             <option value="-1">{{'Choose an action'|trans}}</option>
@@ -257,8 +233,8 @@
 
         <div id="action_nb_image_page">
           <p>
-            <label class="nb_image_page_infos"></label>
-            <input type="text" class="form-control" name="nb_image_page" value="{{NB_IMAGE_PAGE}}">
+            <label class="nb_image_page_infos" for="nb_image_page"></label>
+            <input type="range" class="form-range" id="nb_image_page" name="nb_image_page" value="{{NB_IMAGE_PAGE}}">
           </p>
         </div>
 
@@ -284,8 +260,8 @@
 
         <div id="action_recent_period">
           <p>
-            <label class="recent_period_infos"></label>
-            <input type="text" class="form-control" name="recent_period" value="{{RECENT_PERIOD}}">
+            <label class="recent_period_infos" for="recent_period"></label>
+            <input type="range" class="form-range" id="recent_period" name="recent_period" value="{{RECENT_PERIOD}}">
           </p>
         </div>
 
@@ -323,174 +299,10 @@
         </div>
 
         <p id="applyActionBlock" class="actionButtons">
-          <input id="applyAction" class="btn btn-submit" type="submit" value="{{'Apply action'|trans}}" name="submit">
+          <button type="button" id="applyAction" class="btn btn-submit">{{'Apply action'|trans}}</button>
           <span id="applyOnDetails"></span>
         </p>
       </div>
     </div>
-  </tbody>
-</form>
-
-<script type="text/template" class="userDetails">
-  <form id="user<%- user.id %>">
-    <input type="hidden" name="user_id" value="<%- user.id %>">
-    <div class="fieldset">
-      <h3>{{'User'|trans}}
-        <%- user.username %></h3>
-      <div id="userActions">
-        <p>
-          <% if (!user.isGuest) { %>
-            <a class="btn btn-sm btn-success" href="#changePassword" data-bs-toggle="collapse">
-              <i class="fa fa-key"></i>
-              {{'Change password'|trans}}</a>
-          <% } %>
-          <a class="btn btn-sm btn-secondary" href="<%- '{{F_USER_PERM}}'.replace({{F_DUMMY_USER}}, user.id) %>">
-            <i class="fa fa-lock"></i>
-            {{'Permissions'|trans}}</a>
-          <% if (!user.isProtected) { %>
-            <button type="button" id="user-delete" class="btn btn-sm btn-danger" data-username="<%- user.username %>" data-user_id="<%- user.id %>">
-              <i class="fa fa-trash"></i>
-              {{'Delete'|trans}}</button>
-          <% } %>
-          <% if (!user.isGuest) { %>
-            <a class="btn btn-sm btn-info" href="#changeUsername" data-bs-toggle="collapse">
-              <i class="fa fa-pencil"></i>
-              {{'Change username'|trans}}</a>
-          <% } %>
-        </p>
-
-        <% if (!user.isGuest) { %>
-          <div id="changePassword" class="collapse" data-bs-parent="#userActions">
-            <h4>{{'New password'|trans}}</h4>
-            <p>
-              <input class="form-control" type="text">
-            </p>
-            <p>
-              <button class="btn btn-submit" type="submit">{{'Submit'|trans}}</button>
-              <a href="#changePassword" class="btn btn-cancel" data-bs-toggle="collapse">{{'Cancel'|trans}}</a>
-            </p>
-          </div>
-
-          <div id="changeUsername" class="collapse" data-bs-parent="#userActions">
-            <h4>{{'New username'|trans}}</h4>
-            <p>
-              <input type="text" class="form-control">
-            </p>
-            <p>
-              <button class="btn btn-submit" type="submit">{{'Submit'|trans}}</button>
-              <a href="#changeUsername" class="btn btn-cancel" data-bs-toggle="collapse">{{'Cancel'|trans}}</a>
-            </p>
-          </div>
-        <% } %>
-      </div>
-
-      <div class="userStats"><%- user.registeredOn_string %><br><%- user.lastVisit_string %></div>
-    </div>
-
-    <div class="fieldset user-infos">
-      <h3>{{'Properties'|trans}}</h3>
-      <div class="userProperty">
-        <label>{{'Email address'|trans}}
-          <% if (!user.isGuest) { %>
-            <input class="form-control" name="email" type="text" value="<%- user.mail_address %>">
-          <% } else { %>
-            {{'N/A'|trans}}
-          <% } %>
-        </label>
-      </div>
-
-      <div class="userProperty">
-        <label>{{'Status'|trans}}
-          <% if (!user.isProtected) { %>
-            <select class="form-select" name="status">
-              <% _.each( user.statusOptions, function( option ){ %>
-                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
-              <% }); %>
-            </select>
-          <% } else { %>
-            <%- user.statusLabel %>
-          <% } %>
-        </label>
-      </div>
-
-      <div class="userProperty">
-        <label>{{'Privacy level'|trans}}
-          <select class="form-select" name="level">
-            <% _.each( user.levelOptions, function( option ){ %>
-              <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
-            <% }); %>
-          </select>
-        </label>
-      </div>
-
-      <div class="form-check">
-        <input type="checkbox" class="form-check-input" id="enabled_high" name="enabled_high" <% if (user.enabled_high === true) { %> checked="checked" <% } %>>
-        <label class="form-check-label" for="enabled_high">{{'High definition enabled'|trans}}</label>
-      </div>
-
-        <div class="userProperty">
-          <label>{{'Groups'|trans}}
-            <select data-selectize="groups" placeholder="{{'Type in a search term'|trans}}" name="group_id[]" multiple></select>
-          </label>
-        </div>
-
-        <h3>{{'Preferences'|trans}}</h3>
-
-        <div class="userProperty slider">
-          <p>
-            <label class="nb_image_page_infos" for="nb_image_page"></label>
-            <input type="text" class="form-control" id="nb_image_page" name="nb_image_page" value="<%- user.nb_image_page %>">
-          </p>
-        </div>
-
-        <div class="userProperty">
-          <label>{{'Theme'|trans}}
-            <select class="form-select" name="theme">
-              <% _.each( user.themeOptions, function( option ){ %>
-                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
-              <% }); %>
-            </select>
-          </label>
-        </div>
-
-        <div class="userProperty">
-          <label>{{'Language'|trans}}
-            <select class="form-select" name="language">
-              <% _.each( user.languageOptions, function( option ){ %>
-                <option value="<%- option.value %>" <% if (option.isSelected) { %>selected="selected"<% } %>><%- option.label %></option>
-              <% }); %>
-            </select>
-          </label>
-        </div>
-
-        <div class="userProperty slider">
-          <p>
-            <label>{{'Recent period'|trans}}:
-              <span class="recent_period_infos"></span>
-            </label>
-            <input type="text" class="form-control" name="recent_period" value="<%- user.recent_period %>">
-          </p>
-        </div>
-
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="expand" name="expand" <% if (user.expand === true) { %> checked="checked" <% }%>>
-          <label class="form-check-label" for="expand">{{'Expand all albums'|trans}}</label>
-        </div>
-
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="show_nb_comments" name="show_nb_comments" <% if (user.show_nb_comments === true) { %> checked="checked" <% }%>>
-          <label class="form-check-label" for="show_nb_comments">{{'Show number of comments'|trans}}</label>
-        </div>
-
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" id="show_nb_hits" name="show_nb_hits" <% if (user.show_nb_hits === true) { %> checked="checked" <% }%>>
-          <label class="form-check-label" for="show_nb_hits">{{'Show number of hits'|trans}}</label>
-        </div>
-
-        <p>
-          <input class="btn btn-submit" type="submit" value="{{'Update user'|trans}}" data-user_id="<%- user.id %>">
-        </p>
-      </div>
-    </form>
-  </script>
+  </div>
 {% endblock %}

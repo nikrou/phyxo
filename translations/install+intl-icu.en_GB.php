@@ -47,7 +47,6 @@ return array (
   'Just another Phyxo gallery' => 'Just another Phyxo gallery',
   'Welcome to my photo gallery' => 'Welcome to my photo gallery',
   'Cannot create database configuration file "{filename}"' => 'Cannot create database configuration file "{filename}"',
-  'Toggle menu' => 'Toggle menu',
   'Choose language' => 'Choose language',
   'Verify requirements' => 'Verify requirements',
   'Install database' => 'Install database',

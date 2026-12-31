@@ -10,7 +10,6 @@
 
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const path = require('path')
-const webpack = require('webpack')
 const { WebpackAssetsManifest } = require('webpack-assets-manifest')
 
 const HOST = process.env.HOST ? process.env.HOST : 'localhost'
@@ -88,7 +87,7 @@ module.exports = {
             loader: 'sass-loader',
             options: {
               implementation: require('sass'),
-              // Bootstrap 4 and Font Awesome 4 use Sass features deprecated since Dart Sass 1.80; they cannot be changed here
+              // Bootstrap 5.3 and Font Awesome 4 use features deprecated by Sass 1 and removed from Sass 2: Sass must stay in version 1
               sassOptions: { quietDeps: true },
             },
           },
@@ -104,7 +103,17 @@ module.exports = {
       },
 
       {
+        test: /fontawesome-webfont\.(eot|svg|ttf|woff)$/,
+        type: 'asset/resource',
+        generator: {
+          // formats for old browsers: the CSS of Font Awesome names them, but WOFF2 is enough
+          emit: false,
+        },
+      },
+
+      {
         test: /\.(woff|woff2|eot|ttf|otf)$/i,
+        exclude: /fontawesome-webfont\.(eot|ttf|woff)$/,
         type: 'asset/resource',
         generator: {
           filename: 'fonts/[hash][ext]',
@@ -113,18 +122,17 @@ module.exports = {
     ],
   },
 
+  performance: {
+    // js/api is almost only RapiDoc, loaded by the page of the API: its size cannot be reduced here
+    assetFilter: (asset) =>
+      !/\.map$/.test(asset) && !/^js\/api[-.]/.test(asset),
+  },
+
   plugins: [
     new WebpackAssetsManifest({
       output: 'manifest.json',
       publicPath: PUBLIC_PATH,
       writeToDisk: true,
-    }),
-
-    new webpack.ProvidePlugin({
-      $: 'jquery',
-      jQuery: 'jquery',
-      'window.jQuery': 'jquery',
-      'window.$': 'jquery',
     }),
 
     new MiniCssExtractPlugin({

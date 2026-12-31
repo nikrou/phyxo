@@ -1,0 +1,29 @@
+@use 'bootstrap' as *;
+
+// Only the main action of a page (btn-submit, btn-primary) and a deletion are filled with a colour
+@each $name, $color in (submit: $primary, delete: $danger) {
+  .btn-#{$name} {
+    @include button-variant($color, $color);
+  }
+}
+
+@each $name in secondary, info, warning, edit, cancel, reset, duplicate, merge,
+  submit3, all, none, invert
+{
+  .btn-#{$name} {
+    @include button-variant(
+      $background: $white,
+      $border: $gray-400,
+      $color: $body-color,
+      $hover-background: $gray-200,
+      $hover-border: $gray-500,
+      $hover-color: $body-color,
+      $active-background: $gray-300,
+      $active-border: $gray-500,
+      $active-color: $body-color,
+      $disabled-background: $white,
+      $disabled-border: $gray-300,
+      $disabled-color: $gray-600
+    );
+  }
+}

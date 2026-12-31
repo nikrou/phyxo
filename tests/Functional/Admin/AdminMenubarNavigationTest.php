@@ -33,12 +33,22 @@ class AdminMenubarNavigationTest extends WebTestCase
 
         $this->assertResponseIsSuccessful();
         $this->assertSame(
-            ['Content', 'Moderation', 'Users', 'Appearance', 'Extensions', 'Settings', 'System'],
+            ['Dashboard', 'Content', 'Moderation', 'Users', 'Appearance', 'Extensions', 'Settings', 'System'],
             $crawler->filter('ul.accordion > li > a')->each(fn (Crawler $link): string => trim($link->text()))
         );
         $this->assertSame(['/admin/themes', '/admin/menubar'], $this->linksOfGroup($crawler, 'appearance'));
         $this->assertSame(['/admin/plugins', '/admin/languages'], $this->linksOfGroup($crawler, 'extensions'));
-        $this->assertSame('/admin/configuration', $crawler->filter('ul.accordion > li > a')->eq(5)->attr('href'));
+        $this->assertSame(
+            [
+                '/admin/configuration',
+                '/admin/configuration/sizes',
+                '/admin/configuration/watermark',
+                '/admin/configuration/display',
+                '/admin/configuration/comments',
+                '/admin/configuration/default',
+            ],
+            $this->linksOfGroup($crawler, 'settings')
+        );
     }
 
     public function testModerationShowsWhatWaitsForValidation(): void
@@ -50,6 +60,7 @@ class AdminMenubarNavigationTest extends WebTestCase
         $crawler = $client->request('GET', '/admin/menubar_navigation');
 
         $this->assertSame(['/admin/comments', '/admin/tags/pending', '/admin/rating'], $this->linksOfGroup($crawler, 'moderation'));
+        $this->assertSame('1', $crawler->filter('ul.accordion > li > a .counter')->text());
         $this->assertSame('1', $crawler->filter('#child-moderation a[href="/admin/tags/pending"] .counter')->text());
     }
 

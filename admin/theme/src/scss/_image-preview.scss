@@ -1,0 +1,27 @@
+@use 'bootstrap' as *;
+
+.image-preview {
+  padding: 3rem 1rem 1rem;
+  border: 0;
+  border-radius: $border-radius-lg;
+
+  &::backdrop {
+    background-color: rgba($black, 0.6);
+  }
+
+  .btn-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+  }
+
+  figure {
+    margin: 0;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 10rem);
+  }
+}

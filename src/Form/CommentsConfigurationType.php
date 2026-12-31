@@ -45,6 +45,7 @@ class CommentsConfigurationType extends AbstractType
 
         $builder->add('display', FormGroupType::class, [
             'title' => 'Display on the site',
+            'help' => 'Lists of comments seen by the visitors.',
             'row_attr' => ['class' => self::SETTINGS_CLASS],
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add('nb_comment_page', IntegerType::class, [
@@ -64,6 +65,7 @@ class CommentsConfigurationType extends AbstractType
 
         $builder->add('rules', FormGroupType::class, [
             'title' => 'Rules for new comments',
+            'help' => 'Who can comment, and on what conditions.',
             'row_attr' => ['class' => self::SETTINGS_CLASS],
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add('comments_forall', CheckboxType::class, ['label' => 'Comments for all', 'required' => false]);
@@ -81,6 +83,7 @@ class CommentsConfigurationType extends AbstractType
 
         $builder->add('user_rights', FormGroupType::class, [
             'title' => 'Rights of the authors',
+            'help' => 'On their own comments.',
             'row_attr' => ['class' => self::SETTINGS_CLASS],
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add('user_can_edit_comment', CheckboxType::class, ['label' => 'Allow users to edit their own comments', 'required' => false, 'attr' => $this->toggle('#notify-edition')]);
@@ -89,7 +92,8 @@ class CommentsConfigurationType extends AbstractType
         ]);
 
         $builder->add('notifications', FormGroupType::class, [
-            'title' => 'Notify administrators when a comment is',
+            'title' => 'Notifications',
+            'help' => 'An email to all the administrators when a comment is:',
             'row_attr' => ['class' => self::SETTINGS_CLASS],
             'fields' => function (FormBuilderInterface $builder): void {
                 $builder->add('email_admin_on_comment_validation', CheckboxType::class, ['label' => 'pending validation', 'required' => false, 'row_attr' => ['id' => 'notify-validation']]);

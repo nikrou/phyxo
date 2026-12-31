@@ -1,26 +1,30 @@
 {% trans_default_domain 'admin' %}
-<div class="collapse">
-    <div id="addAlbumForm">
-	<form action="">
-	    <p>
-		<label>{{'Parent album'|trans}}
-		    <select name="category_parent">
-			<option></option>
-		    </select>
-		</label>
-	    </p>
+<div class="modal" id="addAlbumForm" tabindex="-1" aria-labelledby="addAlbumTitle" aria-hidden="true">
+    <div class="modal-dialog">
+	<form action="" class="modal-content">
+	    <div class="modal-header">
+		<h4 class="modal-title" id="addAlbumTitle">{{'Create a new album'|trans}}</h4>
+		<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{'Close'|trans}}"></button>
+	    </div>
 
-	    <p>
-		<label>{{'Album name'|trans}}
-		    <input class="form-control" name="category_name" type="text" maxlength="255">
-		</label>
-		<span id="categoryNameError"></span>
-	    </p>
+	    <div class="modal-body">
+		<p>
+		    <label class="form-label" for="category_parent">{{'Parent album'|trans}}</label>
+		    <select id="category_parent" name="category_parent"></select>
+		</p>
 
-	    <p>
-		<input class="btn btn-submit" type="submit" value="{{'Create'|trans}}">
-		<span id="albumCreationLoading" style="display:none"></span>
-	    </p>
+		<p>
+		    <label class="form-label" for="category_name">{{'Album name'|trans}}</label>
+		    <input class="form-control" id="category_name" name="category_name" type="text" maxlength="255" required>
+		</p>
+		<p id="categoryNameError" class="text-danger" aria-live="polite"></p>
+	    </div>
+
+	    <div class="modal-footer">
+		<span id="albumCreationLoading" class="spinner-border spinner-border-sm" hidden></span>
+		<button type="button" class="btn btn-cancel" data-bs-dismiss="modal">{{'Cancel'|trans}}</button>
+		<button type="submit" class="btn btn-submit">{{'Create'|trans}}</button>
+	    </div>
 	</form>
     </div>
 </div>

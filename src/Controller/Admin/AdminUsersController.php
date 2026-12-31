@@ -23,7 +23,6 @@ use App\Form\UserProfileType;
 use App\Repository\GroupRepository;
 use App\Repository\LanguageRepository;
 use App\Repository\ThemeRepository;
-use App\Repository\UserInfosRepository;
 use App\Repository\UserRepository;
 use App\Security\AppUserService;
 use App\Services\AlbumPermissionManager;
@@ -61,14 +60,12 @@ class AdminUsersController extends AbstractController
     #[Route('/admin/users', name: 'admin_users')]
     public function list(
         Conf $conf,
-        AppUserService $appUserService,
         UserMapper $userMapper,
         CsrfTokenManagerInterface $csrfTokenManager,
         TranslatorInterface $translator,
         ThemeRepository $themeRepository,
         LanguageRepository $languageRepository,
         UserRepository $userRepository,
-        UserInfosRepository $userInfosRepository,
         GroupRepository $groupRepository,
     ): Response {
         $tpl_params = [];
@@ -92,15 +89,6 @@ class AdminUsersController extends AbstractController
         $tpl_params['Double_Password'] = $conf['double_password_type_in_admin'];
 
         $guestUser = $userMapper->getDefaultUser();
-        $protected_users = [$appUserService->getUser()->getId()];
-        $protected_users[] = $guestUser->getId();
-
-        // an admin can't delete other admin/webmaster
-        if ($userMapper->isAdmin()) {
-            foreach ($userInfosRepository->findBy(['status' => [UserStatusType::WEBMASTER, UserStatusType::ADMIN]]) as $userInfos) {
-                $protected_users[] = $userInfos->getUser()->getId();
-            }
-        }
 
         $themes = [];
         foreach ($themeRepository->findAll() as $theme) {
@@ -115,8 +103,6 @@ class AdminUsersController extends AbstractController
         $guestUserInfos = $guestUser->getUserInfos();
         $dummy_user = 9999;
         $tpl_params = array_merge($tpl_params, [
-            'F_ADD_ACTION' => $this->generateUrl('admin_users'),
-            'F_USER_PERM' => $this->generateUrl('admin_user_perm', ['user_id' => $dummy_user]),
             'F_DUMMY_USER' => $dummy_user,
             'F_EDIT_USER' => $this->generateUrl('admin_user_edit', ['user_id' => $dummy_user]),
             'NB_IMAGE_PAGE' => $guestUserInfos->getNbImagePage(),
@@ -126,8 +112,6 @@ class AdminUsersController extends AbstractController
             'language_options' => $languages,
             'language_selected' => $guestUserInfos->getLanguage(),
             'association_options' => $groups,
-            'protected_users' => implode(',', array_unique($protected_users)),
-            'guest_user' => $guestUser->getId(),
         ]);
 
         // Status options

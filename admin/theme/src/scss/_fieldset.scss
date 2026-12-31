@@ -1,0 +1,12 @@
+@use 'bootstrap' as *;
+
+section[role='main'] {
+  .fieldset,
+  .form-filter {
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    background-color: $white;
+    padding: 1em;
+    margin: 1em 0;
+  }
+}

@@ -57,7 +57,6 @@ return array (
   'retry' => 'réessayer',
   'Directory does not exist' => 'Le répertoire n\'existe pas',
   'Installation completed' => 'Installation terminée',
-  'Toggle menu' => 'Menu',
   'Powered by' => 'Propulsé par',
   'Version' => 'Version',
   'Password' => 'Mot de passe',

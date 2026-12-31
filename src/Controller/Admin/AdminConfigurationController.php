@@ -26,7 +26,6 @@ use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageStandardParams;
 use Phyxo\Image\SizingParams;
 use Phyxo\Image\WatermarkParams;
-use Phyxo\TabSheet\TabSheet;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Filesystem\Filesystem;
@@ -85,20 +84,6 @@ class AdminConfigurationController extends AbstractController
         ];
     }
 
-    protected function setTabsheet(string $section = 'main'): TabSheet
-    {
-        $tabsheet = new TabSheet();
-        $tabsheet->add('main', $this->translator->trans('General', [], 'admin'), $this->generateUrl('admin_configuration'));
-        $tabsheet->add('sizes', $this->translator->trans('Photo sizes', [], 'admin'), $this->generateUrl('admin_configuration', ['section' => 'sizes']));
-        $tabsheet->add('watermark', $this->translator->trans('Watermark', [], 'admin'), $this->generateUrl('admin_configuration', ['section' => 'watermark']));
-        $tabsheet->add('display', $this->translator->trans('Display', [], 'admin'), $this->generateUrl('admin_configuration_display'));
-        $tabsheet->add('comments', $this->translator->trans('Comments', [], 'admin'), $this->generateUrl('admin_configuration_comments'));
-        $tabsheet->add('default', $this->translator->trans('Guest Settings', [], 'admin'), $this->generateUrl('admin_configuration_default'));
-        $tabsheet->select($section);
-
-        return $tabsheet;
-    }
-
     #[Route('/admin/configuration/{section}', name: 'admin_configuration', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark'])]
     public function index(
         string $section,
@@ -110,9 +95,7 @@ class AdminConfigurationController extends AbstractController
 
         $tpl_params['U_PAGE'] = $this->generateUrl('admin_configuration', ['section' => $section]);
         $tpl_params['F_ACTION'] = $this->generateUrl('admin_configuration_update', ['section' => $section]);
-        $tpl_params['tabsheet'] = $this->setTabsheet($section);
-
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration');
+        $tpl_params['ACTIVE_MENU'] = $tpl_params['U_PAGE'];
 
         switch ($section) {
             case 'main':
@@ -183,8 +166,7 @@ class AdminConfigurationController extends AbstractController
     public function commentsConfiguration(Request $request, Conf $conf, TranslatorInterface $translator): Response
     {
         $tpl_params = [];
-        $tpl_params['tabsheet'] = $this->setTabsheet('comments');
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration_comments');
 
         $form = $this->createForm(CommentsConfigurationType::class, $conf);
         $form->handleRequest($request);
@@ -208,8 +190,7 @@ class AdminConfigurationController extends AbstractController
     public function displayConfiguration(Request $request, Conf $conf, TranslatorInterface $translator): Response
     {
         $tpl_params = [];
-        $tpl_params['tabsheet'] = $this->setTabsheet('display');
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration_display');
 
         $form = $this->createForm(DisplayConfigurationType::class, $conf);
         $form->handleRequest($request);
@@ -354,8 +335,7 @@ class AdminConfigurationController extends AbstractController
     public function defaultConfiguration(Request $request, UserMapper $userMapper, UserInfosRepository $userInfosRepository, TranslatorInterface $translator): Response
     {
         $tpl_params = [];
-        $tpl_params['tabsheet'] = $this->setTabsheet('default');
-        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration_default');
 
         $form = $this->createForm(UserInfosType::class, $userMapper->getDefaultUser()->getUserInfos());
         $form->handleRequest($request);

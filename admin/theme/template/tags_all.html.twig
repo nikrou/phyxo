@@ -12,7 +12,7 @@
     {{parent()}}
     <script>
      var phyxo_msg = phyxo_msg || {};
-     phyxo_msg.select_at_least_two_tags = "{{ 'Select at least two tags for merging'|trans }}";
+     phyxo_msg.select_at_least_two_tags = "{{ 'Select at least two tags for merging'|trans|e('js') }}";
     </script>
 {% endblock %}
 
@@ -101,16 +101,12 @@
 				<th>{{'New name'|trans}}</th>
 			    </tr>
 			</thead>
-			<script type="text/template" class="edit">
-							<%_.each(tags, function(tag, index) { %>
-								<tr>
-									<td><%- tag.name %></td>
-									<td>
-										<input type="text" class="form-control" name="tag_name-<%- tag.id %>" value="<%- tag.name %>" size="50"/>
-									</td>
-								</tr>
-							<% });%>
-			</script>
+			<template data-action="edit">
+			    <tr>
+				<td data-tag="name"></td>
+				<td><input type="text" class="form-control" data-name-prefix="tag_name-" size="50"></td>
+			    </tr>
+			</template>
 			<tbody id="editHtml"></tbody>
 		    </table>
 		</div>
@@ -120,20 +116,15 @@
 		<div class="fieldset">
 		    <h3>{{'Merge selected tags'|trans}}</h3>
 		    {{'Select the destination tag'|trans}}
-		    <script type="text/template" class="merge">
-						<%_.each(tags, function(tag, index) { %>
-							<p>
-								<label>
-									<input type="radio" name="destination_tag" value="<%- tag.id %>"<% if (index === 0) { %> checked="checked"<% } %>>
-										<%- tag.name %>
-
-										<span class="text-danger <% if (index === 0) { %>d-none<% } %>">
-											{{'(this tag will be deleted)'|trans}}
-										</span>
-									</label>
-								</p>
-							<% });%>
-		    </script>
+		    <template data-action="merge">
+			<p>
+			    <label>
+				<input type="radio">
+				<span data-tag="name"></span>
+				<span class="text-danger">{{'(this tag will be deleted)'|trans}}</span>
+			    </label>
+			</p>
+		    </template>
 		    <div id="mergeHtml"></div>
 		</div>
 	    </div>
@@ -148,14 +139,12 @@
 				<th>{{'Name of the duplicate'|trans}}</th>
 			    </tr>
 			</thead>
-			<script type="text/template" class="duplicate">
-								<%_.each(tags, function(tag, index) { %>
-									<tr>
-										<td><%- tag.name %></td>
-										<td><input type="text" class="form-control" name="duplicate_name-<%- tag.id %>" value="<%- tag.name %>" size="50"></td>
-									</tr>
-								<% });%>
-			</script>
+			<template data-action="duplicate">
+			    <tr>
+				<td data-tag="name"></td>
+				<td><input type="text" class="form-control" data-name-prefix="duplicate_name-" size="50"></td>
+			    </tr>
+			</template>
 			<tbody id="duplicateHtml"></tbody>
 		    </table>
 		</div>

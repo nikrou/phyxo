@@ -11,8 +11,13 @@
 {% block javascripts %}
   <script>
     var phyxo_msg = phyxo_msg || {};
-    phyxo_msg.cancel = "{{ 'Cancel'|trans }}";
-    phyxo_msg.areyousure = "{{ 'Are you sure?'|trans }}";
+    phyxo_msg.cancel = "{{ 'Cancel'|trans|e('js') }}";
+    phyxo_msg.areyousure = "{{ 'Are you sure?'|trans|e('js') }}";
+    phyxo_msg.create = "{{ 'Create'|trans|e('js') }}";
+    phyxo_msg.apply_on_details = "{{ 'on the %d selected photos'|trans|e('js') }}";
+    phyxo_msg.some_selected = "{{ '%d of %d photos selected'|trans|e('js') }}";
+    phyxo_msg.none_selected = "{{ 'No photo selected, %d photos in current set'|trans|e('js') }}";
+    phyxo_msg.all_selected = "{{ 'All %d photos are selected'|trans|e('js') }}";
 
     var phyxo = phyxo || {};
     phyxo.tagsCache = {
@@ -33,7 +38,7 @@
           min: {{ dimensions.selected.min_width }},
           max: {{ dimensions.selected.max_width }}
         },
-        text: '{{ 'between %d and %d pixels'|trans }}'
+        text: '{{ 'between %d and %d pixels'|trans|e('js') }}'
       },
 
       heights: {
@@ -42,7 +47,7 @@
           min: {{ dimensions.selected.min_height }},
           max: {{ dimensions.selected.max_height }}
         },
-        text: '{{ 'between %d and %d pixels'|trans }}'
+        text: '{{ 'between %d and %d pixels'|trans|e('js') }}'
       },
 
       ratios: {
@@ -51,7 +56,7 @@
           min: {{ dimensions.selected.min_ratio }},
           max: {{ dimensions.selected.max_ratio }}
         },
-        text: '{{ 'between %.2f and %.2f'|trans }}'
+        text: '{{ 'between %.2f and %.2f'|trans|e('js') }}'
       },
 
       filesizes: {
@@ -60,18 +65,12 @@
           min: {{ filesize.selected.min }},
           max: {{ filesize.selected.max }}
         },
-        text: '{{ 'between %s and %s MB'|trans }}'
+        text: '{{ 'between %s and %s MB'|trans|e('js') }}'
       }
     };
 
-    var nb_thumbs_page = {{ nb_thumbs_page }};
     var nb_thumbs_set = {{ nb_thumbs_set }};
-    var applyOnDetails_pattern = "{{ 'on the %d selected photos'|trans }}";
     var all_elements = [{% if all_elements %}{{ all_elements|join(',') }}{% endif %}];
-
-    var selectedMessage_pattern = "{{ '%d of %d photos selected'|trans }}";
-    var selectedMessage_none = "{{ 'No photo selected, %d photos in current set'|trans }}";
-    var selectedMessage_all = "{{ 'All %d photos are selected'|trans }}";
 
     var associated_categories = {{ associated_categories|default('')|json_encode|raw }};
   </script>
@@ -89,7 +88,7 @@
         <h3>{{'Filter'|trans}}</h3>
 
         <ul id="filterList">
-          <li id="filter_prefilter" {% if not filter.prefilter %} class="collapse" {% endif %}>
+          <li id="filter_prefilter" {% if not filter.prefilter %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -101,11 +100,11 @@
               {% endfor %}
             </select>
             {% if thumbnails is defined %}
-              <button type="submit" form="empty-caddie-form" id="empty_caddie" class="btn btn-success {% if not filter.prefilter or not filter.prefilter == 'caddie' %}visually-hidden{% endif %}">{{'Empty caddie'|trans}}
+              <button type="submit" form="empty-caddie-form" id="empty_caddie" class="btn btn-success"{% if not filter.prefilter or filter.prefilter != 'caddie' %} hidden{% endif %}>{{'Empty caddie'|trans}}
               </button>
             {% endif %}
 
-            <span id="duplicates_options" class="{% if not filter.prefilter or not filter.prefilter == 'duplicates' %}visually-hidden{% endif %}">
+            <span id="duplicates_options"{% if not filter.prefilter or filter.prefilter != 'duplicates' %} hidden{% endif %}>
               {{'based on'|trans}}
               <input type="checkbox" checked="checked" disabled="disabled">
               {{'Filename'|trans}}
@@ -116,7 +115,7 @@
             </span>
           </li>
 
-          <li id="filter_category" {% if not filter.category is defined %} class="collapse" {% endif %}>
+          <li id="filter_category" {% if not filter.category is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -127,7 +126,7 @@
               {{'include child albums'|trans}}</label>
           </li>
 
-          <li id="filter_tags" {% if not filter.tags is defined %} class="collapse" {% endif %}>
+          <li id="filter_tags" {% if not filter.tags is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -144,7 +143,7 @@
             </label>
           </li>
 
-          <li id="filter_level" {% if not filter.level is defined %} class="collapse" {% endif %}>
+          <li id="filter_level" {% if not filter.level is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -161,7 +160,7 @@
             </label>
           </li>
 
-          <li id="filter_dimension" {% if not filter.dimension is defined %} class="collapse" {% endif %}>
+          <li id="filter_dimension" {% if not filter.dimension is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -175,8 +174,11 @@
                   {{'between {min} and {max} {unit}'|trans({'min': dimensions.selected.min_width, 'max': dimensions.selected.max_width, 'unit': 'pixels'})}}
                 </span>
                 |
-                <a class="slider-choice" data-min="{{dimensions.bounds.min_width}}" data-max="{{dimensions.bounds.max_width}}">{{'Reset'|trans}}</a>
-                <div class="slider-slider"></div>
+                <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.bounds.min_width}}" data-max="{{dimensions.bounds.max_width}}">{{'Reset'|trans}}</button>
+                <div class="range-pair">
+                  <input type="range" class="form-range" data-range="min" aria-label="{{'Minimum'|trans}}">
+                  <input type="range" class="form-range" data-range="max" aria-label="{{'Maximum'|trans}}">
+                </div>
 
                 <input type="hidden" data-input="min" name="filter_dimension_min_width" value="{{dimensions.selected.min_width}}">
                 <input type="hidden" data-input="max" name="filter_dimension_max_width" value="{{dimensions.selected.max_width}}">
@@ -188,8 +190,11 @@
                   {{'between {min} and {max} {unit}'|trans({'min': dimensions.selected.min_height, 'max': dimensions.selected.max_height, 'unit': 'pixels'})}}
                 </span>
                 |
-                <a class="slider-choice" data-min="{{dimensions.bounds.min_height}}" data-max="{{dimensions.bounds.max_height}}">{{'Reset'|trans}}</a>
-                <div class="slider-slider"></div>
+                <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.bounds.min_height}}" data-max="{{dimensions.bounds.max_height}}">{{'Reset'|trans}}</button>
+                <div class="range-pair">
+                  <input type="range" class="form-range" data-range="min" aria-label="{{'Minimum'|trans}}">
+                  <input type="range" class="form-range" data-range="max" aria-label="{{'Maximum'|trans}}">
+                </div>
 
                 <input type="hidden" data-input="min" name="filter_dimension_min_height" value="{{dimensions.selected.min_height}}">
                 <input type="hidden" data-input="max" name="filter_dimension_max_height" value="{{dimensions.selected.max_height}}">
@@ -203,23 +208,26 @@
                 </span>
                 {% if dimensions.ratio_portrait is defined %}
                   |
-                  <a class="slider-choice" data-min="{{dimensions.ratio_portrait.min}}" data-max="{{dimensions.ratio_portrait.max}}">{{'Portrait'|trans}}</a>
+                  <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.ratio_portrait.min}}" data-max="{{dimensions.ratio_portrait.max}}">{{'Portrait'|trans}}</button>
                 {% endif %}
                 {% if dimensions.ratio_square is defined %}
                   |
-                  <a class="slider-choice" data-min="{{dimensions.ratio_square.min}}" data-max="{{dimensions.ratio_square.max}}">{{'square'|trans}}</a>
+                  <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.ratio_square.min}}" data-max="{{dimensions.ratio_square.max}}">{{'square'|trans}}</button>
                 {% endif %}
                 {% if dimensions.ratio_landscape is defined %}
                   |
-                  <a class="slider-choice" data-min="{{dimensions.ratio_landscape.min}}" data-max="{{dimensions.ratio_landscape.max}}">{{'Landscape'|trans}}</a>
+                  <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.ratio_landscape.min}}" data-max="{{dimensions.ratio_landscape.max}}">{{'Landscape'|trans}}</button>
                 {% endif %}
                 {% if dimensions.ratio_panorama is defined %}
                   |
-                  <a class="slider-choice" data-min="{{dimensions.ratio_panorama.min}}" data-max="{{dimensions.ratio_panorama.max}}">{{'Panorama'|trans}}</a>
+                  <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.ratio_panorama.min}}" data-max="{{dimensions.ratio_panorama.max}}">{{'Panorama'|trans}}</button>
                 {% endif %}
                 |
-                <a class="slider-choice" data-min="{{dimensions.bounds.min_ratio}}" data-max="{{dimensions.bounds.max_ratio}}">{{'Reset'|trans}}</a>
-                <div class="slider-slider"></div>
+                <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{dimensions.bounds.min_ratio}}" data-max="{{dimensions.bounds.max_ratio}}">{{'Reset'|trans}}</button>
+                <div class="range-pair">
+                  <input type="range" class="form-range" data-range="min" aria-label="{{'Minimum'|trans}}">
+                  <input type="range" class="form-range" data-range="max" aria-label="{{'Maximum'|trans}}">
+                </div>
 
                 <input type="hidden" data-input="min" name="filter_dimension_min_ratio" value="{{dimensions.selected.min_ratio}}">
                 <input type="hidden" data-input="max" name="filter_dimension_max_ratio" value="{{dimensions.selected.max_ratio}}">
@@ -227,7 +235,7 @@
             </blockquote>
           </li>
 
-          <li id="filter_search" {% if not filter.search is defined %} class="collapse" {% endif %}>
+          <li id="filter_search" {% if not filter.search is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -251,7 +259,7 @@
             {% endif %}
           </li>
 
-          <li id="filter_filesize" {% if not filter.filesize is defined %} class="collapse" {% endif %}>
+          <li id="filter_filesize" {% if not filter.filesize is defined %} hidden{% endif %}>
             <button type="button" class="btn btn-sm btn-delete removeFilter" title="{{'remove this filter'|trans}}">
               <i class="fa fa-times"></i>
             </button>
@@ -262,8 +270,11 @@
               <div data-slider="filesizes">
                 <span class="slider-info">{{'between {min} and {max} {unit}'|trans({'min': filesize.selected.min, 'max': filesize.selected.max, 'unit': 'MB'})}}</span>
                 |
-                <a class="slider-choice" data-min="{{filesize.bounds.min}}" data-max="{{filesize.bounds.max}}">{{'Reset'|trans}}</a>
-                <div class="slider-slider"></div>
+                <button type="button" class="slider-choice btn btn-link p-0 align-baseline" data-min="{{filesize.bounds.min}}" data-max="{{filesize.bounds.max}}">{{'Reset'|trans}}</button>
+                <div class="range-pair">
+                  <input type="range" class="form-range" data-range="min" aria-label="{{'Minimum'|trans}}">
+                  <input type="range" class="form-range" data-range="max" aria-label="{{'Maximum'|trans}}">
+                </div>
 
                 <input type="hidden" data-input="min" name="filter_filesize_min" value="{{filesize.selected.min}}">
                 <input type="hidden" data-input="max" name="filter_filesize_max" value="{{filesize.selected.max}}">
@@ -366,8 +377,8 @@
 
       <div class="fieldset" id="action">
         <h3>{{'Action'|trans}}</h3>
-        <div id="forbidAction" {% if not selection %} style="display:none" {% endif %}>{{'No photo selected, no action possible.'|trans}}</div>
-        <div id="permitAction" {% if not selection %} style="display:none" {% endif %}>
+        <div id="forbidAction">{{'No photo selected, no action possible.'|trans}}</div>
+        <div id="permitAction">
           <p>
             <select class="form-select" name="selectAction">
               <option value="-1">{{'Choose an action'|trans}}</option>
@@ -440,7 +451,7 @@
             <p>...
               {{'or'|trans}}</p>
             <p>
-              <a class="btn btn-submit" href="#" data-add-album="associate" title="{{'Create a new album'|trans}}">{{'Create a new album'|trans}}</a>
+              <a class="btn btn-submit" href="#" role="button" data-add-album="associate" title="{{'Create a new album'|trans}}">{{'Create a new album'|trans}}</a>
             </p>
           </div>
 
@@ -452,7 +463,7 @@
             <p>...
               {{'or'|trans}}</p>
             <p>
-              <a class="btn btn-submit" href="#" data-add-album="move" title="{{'Create a new album'|trans}}">{{'Create a new album'|trans}}</a>
+              <a class="btn btn-submit" href="#" role="button" data-add-album="move" title="{{'Create a new album'|trans}}">{{'Create a new album'|trans}}</a>
             </p>
           </div>
 
@@ -563,10 +574,10 @@
           </div>
 
           <!-- progress bar -->
-          <div id="regenerationMsg" class="bulkAction" style="display:none">
+          <div id="regenerationMsg" class="bulkAction" hidden>
             <p id="regenerationText">{{'Generate multiple size images'|trans}}</p>
             <p>
-              <span class="progressBar" id="progressBar"></span>
+              <progress id="progressBar" max="1" value="0" aria-labelledby="regenerationText"></progress>
               <input type="hidden" name="regenerateSuccess" value="0">
               <input type="hidden" name="regenerateError" value="0">
             </p>
@@ -583,7 +594,7 @@
             {% endfor %}
           {% endif %}
 
-          <p id="applyActionBlock" style="display:none" class="actionButtons">
+          <p id="applyActionBlock" class="actionButtons">
             <input id="applyAction" class="btn btn-submit" type="submit" value="{{'Apply action'|trans}}" name="submit">
             <span id="applyOnDetails"></span>
           </p>

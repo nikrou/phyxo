@@ -1,71 +1,26 @@
-@import 'bootstrap-custom';
-@import 'fonts';
-@import 'users-list';
-@import 'selectize.clear';
+@use 'bootstrap' as *;
+@use 'fonts';
+@use 'icons';
+@use 'buttons';
+@use 'alerts';
+@use 'layout';
+@use 'fieldset';
+@use 'required-label';
+@use 'settings';
+@use 'users-list';
+@use 'selects';
+@use 'image-preview';
 
-@import 'jquery-colorbox/example1/colorbox.css';
-@import 'jcrop/build/css/jcrop.scss';
-@import 'jgrowl/jquery.jgrowl.css';
+@import 'jcrop/dist/jcrop.css';
 @import 'plupload/src/jquery.plupload.queue/css/jquery.plupload.queue.css';
 
-$sidebar-width: 15em;
-$sidebar-install-width: $sidebar-width + 5em;
-
-.wrapper {
-  display: flex;
-  width: 100%;
-  align-items: stretch;
-  i {
-    margin-right: 0.2rem;
-  }
-}
-
-header {
-  background-color: $gray-600;
-  color: $white;
-
-  a {
-    color: $white;
-  }
-
-  .navbar {
-    font-size: 0.9rem;
-    padding: 0.2rem 1rem;
-  }
-
-  .alert {
-    margin-left: 1em;
-    margin-right: 1em;
-  }
-}
-
-main {
-  width: 100%;
-  padding: 1rem;
-  min-height: 100vh;
-  transition: all 0.3s;
-  order: 1;
-}
-
 section[role='main'] {
-  flex: 1 1 auto;
-  order: 2;
-  padding: 0 1rem;
-
   .nav.nav-tabs {
     margin-bottom: 1em;
   }
 
   .alert.hide {
     display: none;
-  }
-
-  .fieldset,
-  .form-filter {
-    border: 2px solid $gray-200;
-    border-radius: 5px;
-    padding: 1em;
-    margin: 1em 0;
   }
 
   // temporary, until theme.css and clear.css will be removed
@@ -102,8 +57,9 @@ section[role='main'] {
     }
 
     .album {
-      border: 2px solid $gray-200;
-      border-radius: 5px;
+      border: 1px solid $border-color;
+      border-radius: $border-radius;
+      background-color: $white;
       padding: 1em;
       margin: 1em 0;
       cursor: move;
@@ -120,6 +76,7 @@ section[role='main'] {
     padding: 0;
 
     .menuLi {
+      cursor: move;
       width: 100%;
       background-color: $gray-200;
       border: 1px solid #666;
@@ -149,7 +106,7 @@ section[role='main'] {
       border-radius: 5px;
       background-color: $gray-200;
       &:hover {
-        background-color: $pink;
+        background-color: $primary;
 
         a {
           color: $white;
@@ -259,7 +216,7 @@ section[role='main'] {
   }
 
   i.infos {
-    color: $blue;
+    color: $primary;
   }
 }
 
@@ -269,64 +226,6 @@ section[role='main'] {
 
 #permitAction select {
   margin-bottom: 1em;
-}
-
-aside[role='navigation'] {
-  min-width: $sidebar-width;
-  margin-top: 1rem;
-  max-width: $sidebar-width;
-  &.active {
-    margin-left: -$sidebar-width;
-  }
-
-  &.install {
-    min-width: $sidebar-install-width;
-    margin-top: 2em;
-    &.active {
-      margin-left: -$sidebar-install-width;
-    }
-  }
-  transition: all 0.3s;
-
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  padding-left: 0.4rem;
-  .accordion {
-    li {
-      a {
-        display: block;
-        color: $white;
-        text-decoration: none;
-        border-bottom: 1px solid $gray-100;
-        background-color: $gray-700;
-        padding: 0.3rem;
-
-        &:hover {
-          opacity: 0.6;
-        }
-
-        &.show {
-          background-color: $pink;
-        }
-      }
-
-      li {
-        a {
-          padding-left: 1rem;
-          background-color: $gray-600;
-        }
-      }
-
-      .counter {
-        margin-left: 5px;
-        font-size: 0.8rem;
-      }
-    }
-  }
 }
 
 .tags .row.selected {
@@ -345,36 +244,6 @@ a[data-toggle='collapse'] {
   transform: translateY(-50%);
 }
 
-footer {
-  flex: 1 0 auto;
-  display: flex;
-  justify-content: space-between;
-  margin-top: 1rem;
-  padding: 0.5rem;
-  background-color: $gray-200;
-  color: $gray-500;
-  font-size: 0.9rem;
-}
-
-@include media-breakpoint-down(lg) {
-  aside[role='navigation'] {
-    margin-left: -$sidebar-width;
-    &.install {
-      margin-left: -$sidebar-install-width;
-    }
-
-    &.active,
-    &.active.install {
-      margin-left: 0;
-    }
-  }
-
-  #sidebarCollapse span {
-    display: none;
-  }
-}
-
-// bootstrap_5_layout marks the labels of required fields with this class
-label.required::after {
-  content: ' *';
+input {
+  accent-color: $primary;
 }

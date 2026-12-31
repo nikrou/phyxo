@@ -1,0 +1,4 @@
+// bootstrap_5_layout marks the labels of required fields with this class
+label.required::after {
+  content: ' *';
+}
