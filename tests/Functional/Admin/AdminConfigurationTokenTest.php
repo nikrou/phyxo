@@ -60,7 +60,6 @@ class AdminConfigurationTokenTest extends WebTestCase
      */
     public static function forgedForms(): iterable
     {
-        yield 'sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/update', []];
         yield 'default sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/restore', []];
         yield 'watermark' => ['/admin/configuration/watermark', '/admin/configuration/watermark/update', [
             'watermark' => ['file' => 'upload/watermarks/forged.png', 'position' => 'middle', 'opacity' => '50', 'xrepeat' => '0', 'minw' => '10', 'minh' => '10'],
@@ -97,6 +96,7 @@ class AdminConfigurationTokenTest extends WebTestCase
     #[TestWith(['/admin/configuration'])]
     #[TestWith(['/admin/configuration/display'])]
     #[TestWith(['/admin/configuration/comments'])]
+    #[TestWith(['/admin/configuration/sizes'])]
     public function testASymfonyFormNeedsAToken(string $page): void
     {
         $crawler = $this->client->request('GET', $page);
@@ -119,7 +119,7 @@ class AdminConfigurationTokenTest extends WebTestCase
     {
         yield 'general' => ['/admin/configuration', 'Save Settings', ['general_configuration[gallery][gallery_title]' => 'My gallery'], 'gallery_title'];
         yield 'comments' => ['/admin/configuration/comments', 'Save Settings', ['comments_configuration[display][nb_comment_page]' => '42'], 'nb_comment_page'];
-        yield 'sizes' => ['/admin/configuration/sizes', 'Save Settings', ['resize_quality' => '77'], 'derivatives'];
+        yield 'sizes' => ['/admin/configuration/sizes', 'Save Settings', ['sizes_configuration[image_quality][quality]' => '77'], 'derivatives'];
         yield 'menus' => ['/admin/menubar', 'Submit', ['pos_mbMenu' => '9'], 'blk_menubar'];
     }
 
@@ -142,7 +142,7 @@ class AdminConfigurationTokenTest extends WebTestCase
 
     public function testTheButtonRestoresTheDefaultSizes(): void
     {
-        $this->client->submit($this->client->request('GET', '/admin/configuration/sizes')->selectButton('Reset to default values')->form());
+        $this->client->submit($this->client->request('GET', '/admin/configuration/sizes')->selectButton('Restore the default sizes')->form());
 
         $this->assertResponseRedirects('/admin/configuration/sizes');
         $this->client->followRedirect();

@@ -24,6 +24,7 @@ use DateTime;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use Phyxo\Conf;
+use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageStandardParams;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -57,38 +58,31 @@ class AdminConfigurationValuesTest extends WebTestCase
 
         $this->getEntityManager()->flush();
         $this->client->loginUser($this->admin);
+
+        $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
+        $this->assertIsString($mediaCacheDir);
+        new Filesystem()->mkdir($mediaCacheDir);
     }
 
     public function testResizingTheOriginalsFollowsTheCheckbox(): void
     {
         $this->assertFalse($this->savedValue('original_resize'));
 
-        $this->saveSizes(false);
+        $this->saveSizes(['[originals][original_resize]' => false]);
         $this->assertFalse($this->savedValue('original_resize'));
 
-        $this->saveSizes(true);
+        $this->saveSizes(['[originals][original_resize]' => true]);
         $this->assertTrue($this->savedValue('original_resize'));
 
-        $this->saveSizes(false);
+        $this->saveSizes(['[originals][original_resize]' => false]);
         $this->assertFalse($this->savedValue('original_resize'));
     }
 
     public function testTheLastHitOfACustomSizeIsDisplayed(): void
     {
-        /** @var Conf $conf */
-        $conf = static::getContainer()->get(Conf::class);
-        /** @var ImageStandardParams $imageStandardParams */
-        $imageStandardParams = static::getContainer()->get(ImageStandardParams::class);
-        $conf->addOrUpdateParam('derivatives', [
-            'd' => $imageStandardParams->getDefaultSizes(),
-            'c' => ['e100x100' => time(), 'e200x200' => (int) strtotime('2026-01-15 12:00')],
-        ], ConfEnum::BASE64);
         // in English, PHP can read the word "today" as a date
         $this->getEntityManager()->persist(new Language()->setId('fr_FR')->setName('Français'));
-        $this->getEntityManager()->flush();
-        static::ensureKernelShutdown();
-        $this->client = static::createClient();
-        $this->client->loginUser($this->admin);
+        $this->saveCustomSizes(['e100x100' => time(), 'e200x200' => (int) strtotime('2026-01-15 12:00')]);
         $this->client->request('GET', '/?_locale=fr_FR');
 
         $crawler = $this->client->request('GET', '/admin/configuration/sizes');
@@ -96,6 +90,133 @@ class AdminConfigurationValuesTest extends WebTestCase
         $this->assertResponseIsSuccessful();
         $this->assertStringContainsString("aujourd'hui", $crawler->filter('label:contains("e100x100")')->text());
         $this->assertStringContainsString('15 janvier 2026', $crawler->filter('label:contains("e200x200")')->text());
+    }
+
+    public function testTheSizesAreSaved(): void
+    {
+        $this->saveSizes([
+            '[originals][original_resize_maxwidth]' => '3000',
+            '[photo_sizes][square][width]' => '100',
+            '[photo_sizes][large][enabled]' => false,
+            '[photo_sizes][xlarge][width]' => '1300',
+            '[photo_sizes][xlarge][height]' => '1000',
+            '[photo_sizes][xlarge][crop]' => true,
+            '[image_quality][quality]' => '80',
+        ]);
+
+        $this->assertResponseRedirects('/admin/configuration/sizes');
+        $sizes = $this->savedSizes();
+        $this->assertSame([100, 100, true], $sizes['square']);
+        $this->assertSame([792, 594, false], $sizes['medium']);
+        $this->assertArrayNotHasKey('large', $sizes);
+        $this->assertSame([1300, 1000, true], $sizes['xlarge']);
+        $this->assertSame(3000, $this->savedValue('original_resize_maxwidth'));
+        $derivatives = $this->savedValue('derivatives');
+        $this->assertIsArray($derivatives);
+        $this->assertSame(80, $derivatives['q']);
+        $this->client->followRedirect();
+        $this->assertSelectorExists('.alert-success');
+
+        $this->saveSizes(['[photo_sizes][large][enabled]' => true]);
+        $this->assertSame([1008, 756, false], $this->savedSizes()['large']);
+        $this->assertSame(['square', 'thumb', '2small', 'xsmall', 'small', 'medium', 'large', 'xlarge', 'xxlarge'], array_keys($this->savedSizes()));
+    }
+
+    public function testOnlyTheImagesOfTheChangedSizesAreDeleted(): void
+    {
+        $this->client->request('GET', '/admin/configuration/sizes');
+        $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
+        $this->assertIsString($mediaCacheDir);
+        $name = $mediaCacheDir . '/sizes-' . bin2hex(random_bytes(6));
+        $filesystem = new Filesystem();
+        $filesystem->dumpFile($name . '-me.jpg', '');
+        $filesystem->dumpFile($name . '-la.jpg', '');
+
+        try {
+            $this->saveSizes(['[photo_sizes][large][width]' => '1010']);
+
+            $this->assertFileExists($name . '-me.jpg');
+            $this->assertFileDoesNotExist($name . '-la.jpg');
+        } finally {
+            $filesystem->remove([$name . '-me.jpg', $name . '-la.jpg']);
+        }
+    }
+
+    #[TestWith(['square'])]
+    #[TestWith(['thumb'])]
+    #[TestWith(['medium'])]
+    public function testASizeThatPhyxoNeedsStaysActive(string $size): void
+    {
+        $this->assertSame('medium', $this->savedValue('derivative_default_size'));
+        $form = $this->client->request('GET', '/admin/configuration/sizes')->selectButton('Save Settings')->form();
+        $this->assertSelectorExists(sprintf('input[name="sizes_configuration[photo_sizes][%s][enabled]"][disabled][checked]', $size));
+
+        $this->client->submit($form);
+
+        $this->assertArrayHasKey($size, $this->savedSizes());
+    }
+
+    #[TestWith(['[photo_sizes][medium][width]', '576'])]
+    #[TestWith(['[photo_sizes][medium][height]', '100'])]
+    #[TestWith(['[photo_sizes][medium][width]', ''])]
+    #[TestWith(['[photo_sizes][medium][width]', 'large'])]
+    #[TestWith(['[photo_sizes][xxlarge][width]', '10000'])]
+    #[TestWith(['[photo_sizes][square][width]', '0'])]
+    #[TestWith(['[photo_sizes][square][width]', '144'])]
+    #[TestWith(['[image_quality][quality]', '49'])]
+    #[TestWith(['[image_quality][quality]', '99'])]
+    #[TestWith(['[originals][original_resize_maxwidth]', '499'])]
+    #[TestWith(['[originals][original_resize_quality]', ''])]
+    public function testAnInvalidSizeIsShownAndNothingIsSaved(string $field, string $value): void
+    {
+        $this->client->request('GET', '/admin/configuration/sizes');
+        $before = $this->savedParameters();
+
+        $this->saveSizes(['[originals][original_resize_maxheight]' => '3000', $field => $value]);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSelectorCount(1, '.settings-group .invalid-feedback');
+        $this->assertSelectorNotExists('.collapse:not(.show) .invalid-feedback');
+        $this->assertSame($before, $this->savedParameters());
+    }
+
+    public function testADisabledSizeIsNotComparedWithTheOthers(): void
+    {
+        $this->saveSizes(['[photo_sizes][small][enabled]' => false, '[photo_sizes][small][width]' => '5000']);
+
+        $this->assertResponseRedirects('/admin/configuration/sizes');
+        $this->assertArrayNotHasKey('small', $this->savedSizes());
+    }
+
+    public function testACheckedCustomSizeIsDeleted(): void
+    {
+        $this->saveCustomSizes(['e100x100' => time(), 'e200x200' => time()]);
+        $form = $this->client->request('GET', '/admin/configuration/sizes')->selectButton('Save Settings')->form();
+        $values = $form->getPhpValues();
+        $values['sizes_configuration']['custom_sizes']['deleted_custom_sizes'] = ['e100x100'];
+
+        $this->client->request('POST', $form->getUri(), $values);
+
+        $this->assertResponseRedirects('/admin/configuration/sizes');
+        $derivatives = $this->savedValue('derivatives');
+        $this->assertIsArray($derivatives);
+        $this->assertSame(['e200x200'], array_keys($derivatives['c']));
+    }
+
+    /**
+     * @param array<string, int> $customSizes
+     */
+    private function saveCustomSizes(array $customSizes): void
+    {
+        $conf = static::getContainer()->get(Conf::class);
+        $this->assertInstanceOf(Conf::class, $conf);
+        $imageStandardParams = static::getContainer()->get(ImageStandardParams::class);
+        $this->assertInstanceOf(ImageStandardParams::class, $imageStandardParams);
+        $conf->addOrUpdateParam('derivatives', ['d' => $imageStandardParams->getDefaultSizes(), 'c' => $customSizes], ConfEnum::BASE64);
+        $this->getEntityManager()->flush();
+        static::ensureKernelShutdown();
+        $this->client = static::createClient();
+        $this->client->loginUser($this->admin);
     }
 
     public function testAWatermarkIsSavedInTheUploadDirectory(): void
@@ -227,6 +348,7 @@ class AdminConfigurationValuesTest extends WebTestCase
 
     #[TestWith(['/admin/configuration', 'general_configuration'])]
     #[TestWith(['/admin/configuration/display', 'display_configuration'])]
+    #[TestWith(['/admin/configuration/sizes', 'sizes_configuration'])]
     public function testSavingAPageWithoutAChangeKeepsTheValues(string $url, string $formName): void
     {
         $this->setGalleryTitle();
@@ -414,19 +536,28 @@ class AdminConfigurationValuesTest extends WebTestCase
         $this->client->request('POST', $form->getUri(), ['general_configuration' => $data]);
     }
 
-    private function saveSizes(bool $resizeOriginals): void
+    /**
+     * @param array<string, string|bool> $values
+     */
+    private function saveSizes(array $values): void
     {
         $form = $this->client->request('GET', '/admin/configuration/sizes')->selectButton('Save Settings')->form();
-        $checkbox = $form['original_resize'];
-        $this->assertInstanceOf(ChoiceFormField::class, $checkbox);
-        if ($resizeOriginals) {
-            $checkbox->tick();
-        } else {
-            $checkbox->untick();
+        foreach ($values as $field => $value) {
+            $form->setValues(['sizes_configuration' . $field => $value]);
         }
 
         $this->client->submit($form);
-        $this->assertResponseRedirects('/admin/configuration/sizes');
+    }
+
+    /**
+     * @return array<string, array{int, int, bool}>
+     */
+    private function savedSizes(): array
+    {
+        $derivatives = $this->savedValue('derivatives');
+        $this->assertIsArray($derivatives);
+
+        return array_map(static fn (DerivativeParams $params): array => [...$params->getSizing()->getIdealSize(), $params->getSizing()->getMaxCrop() > 0], $derivatives['d']);
     }
 
     private function saveCommentsOrder(string $order): void

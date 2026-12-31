@@ -109,6 +109,61 @@ div:first-child > .settings-group {
   }
 }
 
+.settings-group-fields .photo-size {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  .photo-size-dimensions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    // same height with and without the fields, so that the page does not move
+    min-height: 2.5rem;
+    width: 21rem;
+  }
+
+  // a field with an error must not be hidden, whatever the switch says
+  &:has(.photo-size-name input:not(:checked)):not(:has(.is-invalid))
+    .photo-size-dimensions {
+    visibility: hidden;
+  }
+
+  .form-control {
+    width: 5.5rem;
+  }
+
+  .photo-size-dimensions .form-check {
+    width: 7rem;
+    margin: 0 0 0 0.75rem;
+  }
+
+  > .invalid-feedback {
+    display: block;
+    grid-column: 2;
+  }
+
+  @include media-breakpoint-down(sm) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .photo-size-dimensions {
+      width: auto;
+      margin-top: 0.5rem;
+    }
+
+    .photo-size-dimensions .form-check {
+      width: auto;
+    }
+
+    &:has(.photo-size-name input:not(:checked)):not(:has(.is-invalid))
+      .photo-size-dimensions {
+      display: none;
+    }
+
+    > .invalid-feedback {
+      grid-column: 1;
+    }
+  }
+}
+
 .form-switch.form-check {
   display: flex;
   flex-direction: row-reverse;

@@ -12,20 +12,19 @@
 namespace App\Controller\Admin;
 
 use App\DataMapper\UserMapper;
-use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
 use App\Form\CommentsConfigurationType;
 use App\Form\DisplayConfigurationType;
 use App\Form\GeneralConfigurationType;
+use App\Form\SizesConfigurationType;
 use App\Form\UserInfosType;
 use App\Repository\UserInfosRepository;
 use App\Services\DerivativeService;
+use App\Services\PhotoSizesSettings;
 use Exception;
 use Phyxo\Conf;
 use Phyxo\Functions\Utils;
-use Phyxo\Image\DerivativeParams;
 use Phyxo\Image\ImageStandardParams;
-use Phyxo\Image\SizingParams;
 use Phyxo\Image\WatermarkParams;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
@@ -38,9 +37,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 class AdminConfigurationController extends AbstractController
 {
     public const string CSRF_TOKEN_ID = 'admin_configuration';
-
-    /** @var array<string> */
-    private array $sizes_checkboxes = ['original_resize'];
 
     public function __construct(private readonly TranslatorInterface $translator)
     {
@@ -68,53 +64,53 @@ class AdminConfigurationController extends AbstractController
         ]);
     }
 
-    #[Route('/admin/configuration/{section}', name: 'admin_configuration', requirements: ['section' => 'sizes|watermark'])]
-    public function index(
-        string $section,
-        Conf $conf,
-        ParameterBagInterface $params,
-        ImageStandardParams $image_std_params,
-    ): Response {
-        $tpl_params = [];
+    #[Route('/admin/configuration/{section}', name: 'admin_configuration', requirements: ['section' => 'watermark'])]
+    public function index(string $section, ParameterBagInterface $params, ImageStandardParams $image_std_params): Response
+    {
+        $themesDir = $params->get('themes_dir');
+        $uploadDir = $params->get('upload_dir');
+        assert(is_string($themesDir) && is_string($uploadDir));
 
-        $tpl_params['U_PAGE'] = $this->generateUrl('admin_configuration', ['section' => $section]);
-        $tpl_params['F_ACTION'] = $this->generateUrl('admin_configuration_update', ['section' => $section]);
-        $tpl_params['ACTIVE_MENU'] = $tpl_params['U_PAGE'];
+        return $this->render('configuration_watermark.html.twig', [
+            'U_PAGE' => $this->generateUrl('admin_configuration', ['section' => $section]),
+            'F_ACTION' => $this->generateUrl('admin_configuration_update', ['section' => $section]),
+            'ACTIVE_MENU' => $this->generateUrl('admin_configuration', ['section' => $section]),
+            ...$this->watermarkConfiguration($themesDir, $uploadDir, $image_std_params),
+        ]);
+    }
 
-        switch ($section) {
-            case 'sizes':
-                $tpl_params = array_merge($tpl_params, $this->sizesConfiguration($conf, $image_std_params));
-                break;
+    #[Route('/admin/configuration/sizes', name: 'admin_configuration_sizes')]
+    public function sizesConfiguration(Request $request, PhotoSizesSettings $photoSizesSettings): Response
+    {
+        $form = $this->createForm(SizesConfigurationType::class, $photoSizesSettings->load());
+        $form->handleRequest($request);
 
-            case 'watermark':
-                $themesDir = $params->get('themes_dir');
-                $uploadDir = $params->get('upload_dir');
-                assert(is_string($themesDir) && is_string($uploadDir));
-                $tpl_params = array_merge($tpl_params, $this->watermarkConfiguration($themesDir, $uploadDir, $image_std_params));
-                break;
+        if ($form->isSubmitted() && $form->isValid()) {
+            $photoSizesSettings->save($form->getData());
+            $this->addFlash('success', $this->translator->trans('Your configuration settings have been updated', [], 'admin'));
 
-            default:
-                break;
+            return $this->redirectToRoute('admin_configuration_sizes');
         }
 
-        return $this->render('configuration_' . $section . '.html.twig', $tpl_params);
+        return $this->render('configuration_sizes.html.twig', [
+            'ACTIVE_MENU' => $this->generateUrl('admin_configuration_sizes'),
+            'form' => $form,
+        ]);
     }
 
     #[Route('/admin/configuration/sizes/restore', 'admin_configuration_sizes_restore', methods: ['POST'])]
-    public function sizeRestore(Request $request, ImageStandardParams $image_std_params, Conf $conf, TranslatorInterface $translator, DerivativeService $derivativeService): Response
+    public function sizeRestore(Request $request, PhotoSizesSettings $photoSizesSettings): Response
     {
         if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
-            $this->addFlash('error', $translator->trans('Invalid security token, please try again', [], 'admin'));
+            $this->addFlash('error', $this->translator->trans('Invalid security token, please try again', [], 'admin'));
 
-            return $this->redirectToRoute('admin_configuration', ['section' => 'sizes']);
+            return $this->redirectToRoute('admin_configuration_sizes');
         }
 
-        $image_std_params->setAndSave($image_std_params->getDefaultSizes());
-        $derivativeService->clearCache(ImageSizeType::getAllTypes(), ImageSizeType::getAllTypes());
-        $this->addFlash('success', $translator->trans('Your configuration settings have been saved', [], 'admin'));
-        unset($conf['disabled_derivatives']);
+        $photoSizesSettings->restoreDefaultSizes();
+        $this->addFlash('success', $this->translator->trans('Your configuration settings have been saved', [], 'admin'));
 
-        return $this->redirectToRoute('admin_configuration', ['section' => 'sizes']);
+        return $this->redirectToRoute('admin_configuration_sizes');
     }
 
     #[Route('/admin/configuration/comments', 'admin_configuration_comments')]
@@ -163,59 +159,6 @@ class AdminConfigurationController extends AbstractController
         $tpl_params['form'] = $form->createView();
 
         return $this->render('configuration_display.html.twig', $tpl_params);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function sizesConfiguration(Conf $conf, ImageStandardParams $image_std_params): array
-    {
-        $tpl_params = [];
-
-        $tpl_params['sizes'] = [
-            'original_resize_maxwidth' => $conf['original_resize_maxwidth'],
-            'original_resize_maxheight' => $conf['original_resize_maxheight'],
-            'original_resize_quality' => $conf['original_resize_quality'],
-        ];
-
-        foreach ($this->sizes_checkboxes as $checkbox) {
-            $tpl_params['sizes'][$checkbox] = $conf[$checkbox];
-        }
-
-        // derivatives = multiple size
-        $enabled = $image_std_params->getDefinedTypeMap();
-        $disabled = empty($conf['disabled_derivatives']) ? [] : $conf['disabled_derivatives'];
-
-        foreach (ImageSizeType::getAllTypes() as $imageType) {
-            $tpl_var = [];
-            $tpl_var['must_square'] = $imageType === ImageSizeType::SQUARE;
-            $tpl_var['must_enable'] = $imageType === ImageSizeType::SQUARE || $imageType === ImageSizeType::THUMB || $imageType === $conf['derivative_default_size'];
-
-            if (!empty($enabled[$imageType->value])) {
-                $params = $enabled[$imageType->value];
-                $tpl_var['enabled'] = true;
-            } else {
-                $tpl_var['enabled'] = false;
-                $params = $disabled[$imageType->value];
-            }
-
-            if ($params) {
-                [$tpl_var['w'], $tpl_var['h']] = $params->getSizing()->getIdealSize();
-                if (($tpl_var['crop'] = round(100 * $params->getSizing()->getMaxCrop())) > 0) {
-                    [$tpl_var['minw'], $tpl_var['minh']] = $params->getSizing()->getMinSize();
-                } else {
-                    $tpl_var['minw'] = $tpl_var['minh'] = '';
-                }
-            }
-
-            $tpl_params['derivatives'][$imageType->value] = $tpl_var;
-        }
-
-        $tpl_params['resize_quality'] = $image_std_params->getQuality();
-
-        $tpl_params['custom_derivatives'] = $image_std_params->getCustoms();
-
-        return $tpl_params;
     }
 
     /**
@@ -309,11 +252,10 @@ class AdminConfigurationController extends AbstractController
         return $this->render('configuration_default.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', requirements: ['section' => 'sizes|watermark'])]
+    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', requirements: ['section' => 'watermark'])]
     public function update(
         Request $request,
         string $section,
-        Conf $conf,
         string $uploadDir,
         ImageStandardParams $image_std_params,
         DerivativeService $derivativeService,
@@ -471,276 +413,9 @@ class AdminConfigurationController extends AbstractController
 
                     $this->addFlash('success', $this->translator->trans('Your configuration settings have been saved', [], 'admin'));
                 }
-            } elseif ($section === 'sizes') {
-                // original resize
-                $original_fields = [
-                    'original_resize',
-                    'original_resize_maxwidth',
-                    'original_resize_maxheight',
-                    'original_resize_quality',
-                ];
-
-                $updates = [];
-
-                foreach ($original_fields as $field) {
-                    $value = $request->request->get($field) ?? null;
-                    $updates[$field] = $value;
-                }
-
-                $errors = [];
-                foreach (self::saveUploadFormConfig($updates, $errors, $errors) as $update) {
-                    $conf->addOrUpdateParam($update['param'], $update['value'], is_bool($update['value']) ? ConfEnum::BOOLEAN : ConfEnum::STRING);
-                }
-
-                if ($request->request->get('resize_quality') < 50 || $request->request->get('resize_quality') > 98) {
-                    $this->addFlash('error', 'resize_quality [50..98]');
-                    $error = true;
-                }
-
-                $pderivatives = $request->request->all('d');
-
-                // step 1 - sanitize HTML input
-                foreach ($pderivatives as $type => &$pderivative) {
-                    if ($pderivative['must_square'] = ($type === ImageSizeType::SQUARE->value)) {
-                        $pderivative['h'] = $pderivative['w'];
-                        $pderivative['minh'] = $pderivative['minw'] = $pderivative['w'];
-                        $pderivative['crop'] = 100;
-                    }
-
-                    $pderivative['must_enable'] = $type === ImageSizeType::SQUARE->value || $type === ImageSizeType::THUMB->value || $type === $conf['derivative_default_size'];
-                    $pderivative['enabled'] = isset($pderivative['enabled']) || $pderivative['must_enable'];
-
-                    if (isset($pderivative['crop'])) {
-                        $pderivative['crop'] = 100;
-                        $pderivative['minw'] = $pderivative['w'];
-                        $pderivative['minh'] = $pderivative['h'];
-                    } else {
-                        $pderivative['crop'] = 0;
-                        $pderivative['minw'] = null;
-                        $pderivative['minh'] = null;
-                    }
-                }
-
-                // otherwise the next loops write in the last size
-                unset($pderivative);
-
-                // step 2 - check validity
-                $prev_w = 0;
-                $prev_h = 0;
-                foreach (ImageSizeType::getAllTypes() as $imageType) {
-                    $pderivative = $pderivatives[$imageType->value];
-                    if (!$pderivative['enabled']) {
-                        continue;
-                    }
-
-                    if ($imageType === ImageSizeType::THUMB) {
-                        $w = intval($pderivative['w']);
-                        if ($w <= 0) {
-                            $errors[$imageType->value]['w'] = '>0';
-                        }
-
-                        $h = intval($pderivative['h']);
-                        if ($h <= 0) {
-                            $errors[$imageType->value]['h'] = '>0';
-                        }
-
-                        if (max($w, $h) <= $prev_w) {
-                            $errors[$imageType->value]['w'] = $errors[$imageType->value]['h'] = '>' . $prev_w;
-                        }
-                    } else {
-                        $v = intval($pderivative['w']);
-                        if ($v <= 0 || $v <= $prev_w) {
-                            $errors[$imageType->value]['w'] = '>' . $prev_w;
-                        }
-
-                        $v = intval($pderivative['h']);
-                        if ($v <= 0 || $v <= $prev_h) {
-                            $errors[$imageType->value]['h'] = '>' . $prev_h;
-                        }
-                    }
-
-                    if ($errors === []) {
-                        $prev_w = intval($pderivative['w']);
-                        $prev_h = intval($pderivative['h']);
-                    }
-                }
-
-                // step 3 - save data
-                if ($errors === []) {
-                    $quality_changed = $image_std_params->getQuality() !== intval($request->request->get('resize_quality'));
-                    $image_std_params->setQuality(intval($request->request->get('resize_quality')));
-
-                    $enabled = $image_std_params->getDefinedTypeMap();
-                    $disabled = empty($conf['disabled_derivatives']) ? [] : $conf['disabled_derivatives'];
-                    $changed_types = [];
-
-                    foreach (ImageSizeType::getAllTypes() as $imageType) {
-                        $pderivative = $pderivatives[$imageType->value];
-
-                        if ($pderivative['enabled']) {
-                            $derivative_params = new SizingParams(
-                                [intval($pderivative['w']), intval($pderivative['h'])],
-                                round($pderivative['crop'] / 100, 2),
-                                [intval($pderivative['minw']), intval($pderivative['minh'])]
-                            );
-                            $new_params = new DerivativeParams($derivative_params);
-                            $image_std_params->applyWatermark($new_params);
-                            if (isset($enabled[$imageType->value])) {
-                                $old_params = $enabled[$imageType->value];
-                                $same = true;
-                                if (!DerivativeParams::sizeEquals($old_params->getSizing()->getIdealSize(), $new_params->getSizing()->getIdealSize())
-                                    || $old_params->getSizing()->getMaxCrop() != $new_params->getSizing()->getMaxCrop()) {
-                                    $same = false;
-                                }
-
-                                if ($same && $new_params->getSizing()->getMaxCrop() != 0
-                                        && !DerivativeParams::sizeEquals($old_params->getSizing()->getMinSize(), $new_params->getSizing()->getMinSize())) {
-                                    $same = false;
-                                }
-
-                                if (!$same) {
-                                    $new_params->last_mod_time = time();
-                                    $changed_types[] = $imageType;
-                                } else {
-                                    $new_params->last_mod_time = $old_params->last_mod_time;
-                                }
-
-                                $enabled[$imageType->value] = $new_params;
-                            } else { // now enabled, before was disabled
-                                $enabled[$imageType->value] = $new_params;
-                                unset($disabled[$imageType->value]);
-                            }
-                        } elseif (isset($enabled[$imageType->value])) {
-                            // disabled
-                            // now disabled, before was enabled
-                            $changed_types[] = $imageType;
-                            $disabled[$imageType->value] = $enabled[$imageType->value];
-                            unset($enabled[$imageType->value]);
-                        }
-                    }
-
-                    $enabled_by = []; // keys ordered by all types
-                    foreach (ImageSizeType::getAllTypes() as $imageType) {
-                        if (isset($enabled[$imageType->value])) {
-                            $enabled_by[$imageType->value] = $enabled[$imageType->value];
-                        }
-                    }
-
-                    foreach (array_keys($image_std_params->getCustoms()) as $custom) {
-                        if ($request->request->get('delete_custom_derivative_' . $custom)) {
-                            $changed_types[] = $custom;
-                            $image_std_params->unsetCustom($custom);
-                        }
-                    }
-
-                    $image_std_params->setAndSave($enabled_by);
-                    $conf->addOrUpdateParam('disabled_derivatives', $disabled, ConfEnum::BASE64);
-
-                    if ($changed_types !== []) {
-                        $derivativeService->clearCache($changed_types, ImageSizeType::getAllTypes());
-                    }
-                }
             }
         }
 
         return $this->redirectToRoute('admin_configuration', ['section' => $section]);
-    }
-
-    /**
-     * @TODO: use symfony form
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    public static function getUploadFormConfig(): array
-    {
-        return [
-            'original_resize' => [
-                'default' => false,
-                'can_be_null' => false,
-            ],
-
-            'original_resize_maxwidth' => [
-                'default' => 2000,
-                'min' => 500,
-                'max' => 20000,
-                'pattern' => '/^\d+$/',
-                'can_be_null' => false,
-                'error_message' => 'The original maximum width must be a number between %d and %d',
-            ],
-
-            'original_resize_maxheight' => [
-                'default' => 2000,
-                'min' => 300,
-                'max' => 20000,
-                'pattern' => '/^\d+$/',
-                'can_be_null' => false,
-                'error_message' => 'The original maximum height must be a number between %d and %d',
-            ],
-
-            'original_resize_quality' => [
-                'default' => 95,
-                'min' => 50,
-                'max' => 98,
-                'pattern' => '/^\d+$/',
-                'can_be_null' => false,
-                'error_message' => 'The original image quality must be a number between %d and %d',
-            ],
-        ];
-    }
-
-    /**
-     * @param array<string, mixed> $data
-     * @param array<mixed>         $errors
-     * @param array<string, mixed> $form_errors
-     *
-     * @return array<array<string, mixed>>
-     */
-    public static function saveUploadFormConfig(array $data, array &$errors = [], array &$form_errors = []): array
-    {
-        $upload_form_config = self::getUploadFormConfig();
-        $updates = [];
-
-        foreach ($data as $field => $value) {
-            if (!isset($upload_form_config[$field])) {
-                continue;
-            }
-
-            if (is_bool($upload_form_config[$field]['default'])) {
-                $updates[] = [
-                    'param' => $field,
-                    'value' => isset($value),
-                ];
-            } elseif ($upload_form_config[$field]['can_be_null'] && empty($value)) {
-                $updates[] = [
-                    'param' => $field,
-                    'value' => null,
-                ];
-            } else {
-                $min = $upload_form_config[$field]['min'];
-                $max = $upload_form_config[$field]['max'];
-                $pattern = $upload_form_config[$field]['pattern'];
-
-                if (preg_match($pattern, (string) $value) && $value >= $min && $value <= $max) {
-                    $updates[] = [
-                        'param' => $field,
-                        'value' => $value,
-                    ];
-                } else {
-                    $errors[] = sprintf(
-                        $upload_form_config[$field]['error_message'],
-                        $min,
-                        $max
-                    );
-
-                    $form_errors[$field] = '[' . $min . ' .. ' . $max . ']';
-                }
-            }
-        }
-
-        if (count($errors) == 0) {
-            return $updates;
-        }
-
-        return [];
     }
 }

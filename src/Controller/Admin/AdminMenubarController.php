@@ -143,7 +143,7 @@ class AdminMenubarController extends AbstractController
             'U_HISTORY_STAT' => $this->generateUrl('admin_history'),
             'U_MAINTENANCE' => $this->generateUrl('admin_maintenance'),
             'U_CONFIG_GENERAL' => $this->generateUrl('admin_configuration_general'),
-            'U_CONFIG_SIZES' => $this->generateUrl('admin_configuration', ['section' => 'sizes']),
+            'U_CONFIG_SIZES' => $this->generateUrl('admin_configuration_sizes'),
             'U_CONFIG_WATERMARK' => $this->generateUrl('admin_configuration', ['section' => 'watermark']),
             'U_CONFIG_DISPLAY' => $this->generateUrl('admin_configuration_display'),
             'U_CONFIG_COMMENTS' => $this->generateUrl('admin_configuration_comments'),
