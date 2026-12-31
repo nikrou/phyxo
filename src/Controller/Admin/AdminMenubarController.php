@@ -72,6 +72,13 @@ class AdminMenubarController extends AbstractController
             return $this->redirectToRoute('admin_menubar');
         }
 
+        if ($request->request->has('reset')) {
+            $conf->addOrUpdateParam('blk_menubar', [], ConfEnum::JSON);
+            $this->addFlash('success', $translator->trans('Order of menubar items has been updated successfully.', [], 'admin'));
+
+            return $this->redirectToRoute('admin_menubar');
+        }
+
         $menu = new BlockManager('menubar');
         $menu->loadDefaultBlocks();
         $menu->loadRegisteredBlocks($eventDispatcher);

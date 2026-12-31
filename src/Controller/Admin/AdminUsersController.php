@@ -61,32 +61,19 @@ class AdminUsersController extends AbstractController
     public function list(
         Conf $conf,
         UserMapper $userMapper,
-        CsrfTokenManagerInterface $csrfTokenManager,
         TranslatorInterface $translator,
         ThemeRepository $themeRepository,
         LanguageRepository $languageRepository,
-        UserRepository $userRepository,
         GroupRepository $groupRepository,
     ): Response {
         $tpl_params = [];
-        $this->translator = $translator;
 
         $groups = [];
         foreach ($groupRepository->findAll() as $group) {
             $groups[$group->getId()] = $group->getName();
         }
 
-        $users = [];
-        $user_ids = [];
-        foreach ($userRepository->findAll() as $user) {
-            $users[] = $user;
-            $user_ids[] = $user->getId();
-        }
-
-        $tpl_params['users'] = $users;
-        $tpl_params['all_users'] = implode(',', $user_ids);
         $tpl_params['ACTIVATE_COMMENTS'] = $conf['activate_comments'];
-        $tpl_params['Double_Password'] = $conf['double_password_type_in_admin'];
 
         $guestUser = $userMapper->getDefaultUser();
 
@@ -105,6 +92,7 @@ class AdminUsersController extends AbstractController
         $tpl_params = array_merge($tpl_params, [
             'F_DUMMY_USER' => $dummy_user,
             'F_EDIT_USER' => $this->generateUrl('admin_user_edit', ['user_id' => $dummy_user]),
+            'U_PERMISSIONS' => $this->generateUrl('admin_user_perm', ['user_id' => $dummy_user]),
             'NB_IMAGE_PAGE' => $guestUserInfos->getNbImagePage(),
             'RECENT_PERIOD' => $guestUserInfos->getRecentPeriod(),
             'theme_options' => $themes,
@@ -136,15 +124,12 @@ class AdminUsersController extends AbstractController
             $level_options[$level->value] = $translator->trans(sprintf('Level %d', $level->value), [], 'admin');
         }
 
+        $level_options[UserPrivacyLevelType::DEFAULT->value] = $translator->trans('Everybody', [], 'admin');
+
         $tpl_params['level_options'] = $level_options;
         $tpl_params['level_selected'] = $guestUser->getUserInfos()->getLevel()->value;
 
-        $tpl_params['csrf_token'] = $csrfTokenManager->getToken('authenticate');
-
-        $tpl_params['U_PAGE'] = $this->generateUrl('admin_users');
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_users');
-        $tpl_params['PAGE_TITLE'] = $translator->trans('Users', [], 'admin');
-        $tpl_params['tabsheet'] = $this->setTabsheet('list');
 
         return $this->render('users_list.html.twig', $tpl_params);
     }
@@ -249,6 +234,7 @@ class AdminUsersController extends AbstractController
 
         $tpl_params['form'] = $form->createView();
         $tpl_params['tabsheet'] = $this->setTabsheet('edit');
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_users');
         $tpl_params['add_user'] = true;
 
         return $this->render('user_form.html.twig', $tpl_params);
@@ -326,7 +312,8 @@ class AdminUsersController extends AbstractController
         }
 
         $tpl_params['form'] = $form->createView();
-        $tpl_params['tabsheet'] = $this->setTabsheet('edit');
+        $tpl_params['tabsheet'] = $this->setTabsheet('edit', $user_id);
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_users');
         if ($previousStatus === UserStatusType::ADMIN && $userMapper->isWebmaster()) {
             $tpl_params['webmaster_candidate'] = $user;
         }

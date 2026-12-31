@@ -12,8 +12,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiClient } from './api-client'
 import {
   type AdminUser,
+  bulkActionFromField,
   bulkChange,
   failureMessages,
+  matchesFilters,
   UsersApi,
 } from './users-api'
 
@@ -59,6 +61,70 @@ describe('bulkChange', () => {
       bulkChange({ type: 'change', change: { level: 8 } }, user(1))
     ).toEqual({ level: 8 })
     expect(bulkChange({ type: 'delete' }, user(1))).toBeNull()
+  })
+})
+
+describe('matchesFilters', () => {
+  const noFilter = { text: '', status: '', groupId: null }
+  const camille = {
+    ...user(1, [2]),
+    username: 'Camille',
+    email: 'c.martin@example.org',
+    status: 'admin',
+  }
+
+  it('keeps every user without a filter', () => {
+    expect(matchesFilters(user(1), noFilter)).toBe(true)
+  })
+
+  it.each([
+    ['camille', true],
+    [' MARTIN ', true],
+    ['sacha', false],
+  ])('searches "%s" in the name and the email address', (text, expected) => {
+    expect(matchesFilters(camille, { ...noFilter, text })).toBe(expected)
+  })
+
+  it('requires the status and the group', () => {
+    const filters = { ...noFilter, status: 'admin', groupId: 2 }
+
+    expect(matchesFilters(camille, filters)).toBe(true)
+    expect(matchesFilters({ ...camille, status: 'normal' }, filters)).toBe(
+      false
+    )
+    expect(matchesFilters({ ...camille, groupIds: [3] }, filters)).toBe(false)
+  })
+})
+
+describe('bulkActionFromField', () => {
+  it.each([
+    ['delete', '', { type: 'delete' }],
+    ['group_associate', '3', { type: 'group_associate', groupId: 3 }],
+    ['group_dissociate', '3', { type: 'group_dissociate', groupId: 3 }],
+    ['status', 'admin', { type: 'change', change: { status: 'admin' } }],
+    ['level', '8', { type: 'change', change: { level: 8 } }],
+    [
+      'enabled_high',
+      'false',
+      { type: 'change', change: { enabledHigh: false } },
+    ],
+    ['nb_image_page', '50', { type: 'change', change: { nbImagePage: 50 } }],
+    ['theme', 'treflez', { type: 'change', change: { theme: 'treflez' } }],
+    ['language', 'fr_FR', { type: 'change', change: { language: 'fr_FR' } }],
+    ['recent_period', '7', { type: 'change', change: { recentPeriod: 7 } }],
+    ['expand', 'true', { type: 'change', change: { expand: true } }],
+    [
+      'show_nb_comments',
+      'true',
+      { type: 'change', change: { showNbComments: true } },
+    ],
+    ['show_nb_hits', 'true', { type: 'change', change: { showNbHits: true } }],
+  ])('reads the action %s with the value "%s"', (action, value, expected) => {
+    expect(bulkActionFromField(action, value)).toEqual(expected)
+  })
+
+  it('ignores an unknown action', () => {
+    expect(bulkActionFromField('unknown', '1')).toBeNull()
   })
 })
 

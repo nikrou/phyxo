@@ -22,7 +22,6 @@
     "css-loader": "~7.1.5",
     "datatables.net": "~3.1.8",
     "datatables.net-bs5": "~3.1.8",
-    "datatables.net-buttons-bs5": "~4.1.4",
     "datatables.net-select-bs5": "~4.1.1",
     "font-awesome": "^4.7.0",
     "jcrop": "~3.0.1",

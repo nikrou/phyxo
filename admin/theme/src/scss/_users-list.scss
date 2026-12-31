@@ -1,5 +1,6 @@
+@use 'bootstrap' as *;
+
 @import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
-@import url('datatables.net-buttons-bs5/css');
 @import url('datatables.net-select-bs5/css');
 
 :root {
@@ -28,8 +29,118 @@ table.table.dataTable.table-striped
   }
 }
 
-#users-list_wrapper {
-  .select-info {
-    display: block;
+.users-messages p:last-child {
+  margin-bottom: 0;
+}
+
+.user-name {
+  font-weight: 600;
+  color: $body-color;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.user-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+// on a narrow screen, see .data-list
+@include media-breakpoint-down(xl) {
+  #users-list tbody {
+    tr {
+      grid-template:
+        'check name email actions'
+        'check name groups actions'
+        'check status level actions' / auto 1fr 1.5fr auto;
+      align-items: center;
+      gap: 0.125rem 1rem;
+    }
+
+    @each $area in check, name, status, email, groups, level, actions {
+      td:nth-child(
+        #{index(
+            (check, name, status, email, groups, level, actions),
+            $area
+          )}
+      ) {
+        grid-area: $area;
+      }
+    }
+
+    td:first-child {
+      align-self: stretch;
+      margin-right: -1rem;
+    }
+
+    td:has(.no-value) {
+      display: none;
+    }
+  }
+}
+
+@include media-breakpoint-down(md) {
+  #users-list tbody {
+    tr {
+      grid-template:
+        'check name name more'
+        'check email email email'
+        'check groups groups groups'
+        'check level level level'
+        'check status permissions permissions' / auto 1fr auto auto;
+      gap: 0.25rem 0;
+    }
+
+    td:first-child {
+      margin-right: 0;
+    }
+
+    td:last-child,
+    .user-actions {
+      display: contents;
+    }
+
+    .row-actions {
+      grid-area: more;
+    }
+
+    [data-page='permissions'] {
+      grid-area: permissions;
+      padding-block: 0.5rem;
+    }
+  }
+}
+
+.user-registration {
+  display: block;
+  color: $gray-600;
+  font-size: 0.8125rem;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0 0.625rem;
+  border-radius: 99px;
+  background-color: $gray-200;
+  color: $gray-700;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.625rem;
+  white-space: nowrap;
+
+  &.status-webmaster {
+    background-color: $primary;
+    color: $white;
+  }
+
+  &.status-admin {
+    background-color: tint-color($primary, 84%);
+    color: shade-color($primary, 25%);
   }
 }

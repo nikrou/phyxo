@@ -115,7 +115,7 @@ class WebmasterTransferTest extends WebTestCase
         $this->client->request('POST', $form->getUri(), $values);
 
         $this->assertSame(UserStatusType::ADMIN, $this->savedStatus($this->admin));
-        $this->assertCount(0, $this->client->request('GET', '/admin/users')->filter('option[value="webmaster"]'));
+        $this->assertCount(0, $this->client->request('GET', '/admin/users')->filter('[data-action-field="status"] option[value="webmaster"]'));
     }
 
     public function testTheDashboardWarnsAboutSeveralWebmasters(): void

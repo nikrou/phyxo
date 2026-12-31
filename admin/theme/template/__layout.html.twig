@@ -40,8 +40,8 @@
 				{{'Toggle menu'|trans({}, 'admin')}}
 			    </button>
 			    <div class="topbar-links">
-				<a href="{{path('homepage')}}">{{ include('_icon.html.twig', {name: 'gallery'}, with_context: false) }}{{'Visit Gallery'|trans}}</a>
-				<a href="{{path('logout')}}">{{ include('_icon.html.twig', {name: 'logout'}, with_context: false) }}{{'Logout'|trans}} ({{app.user.username}})</a>
+				<a href="{{path('homepage')}}">{{ include('_icon.html.twig', {name: 'gallery'}, with_context: false) }}<span class="topbar-label">{{'Visit Gallery'|trans}}</span></a>
+				<a href="{{path('logout')}}">{{ include('_icon.html.twig', {name: 'logout'}, with_context: false) }}<span class="topbar-label">{{'Logout'|trans}} ({{app.user.username}})</span></a>
 			    </div>
 			</div>
 

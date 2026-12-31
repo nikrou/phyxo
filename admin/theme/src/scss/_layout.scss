@@ -47,11 +47,27 @@ $muted-text: $gray-600;
     gap: 0.25rem 1.25rem;
     margin-left: auto;
   }
+
+  @include media-breakpoint-down(sm) {
+    .topbar-label {
+      @include visually-hidden;
+    }
+
+    .topbar-links a {
+      justify-content: center;
+      width: 2.75rem;
+    }
+  }
 }
 
 .sidebar-toggler {
   @extend .btn;
-  @extend .btn-secondary;
+  @include button-variant(
+    $background: $white,
+    $border: $gray-400,
+    $color: $body-color,
+    $hover-background: $gray-200
+  );
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;

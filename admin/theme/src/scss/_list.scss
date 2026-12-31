@@ -1,0 +1,217 @@
+@use 'bootstrap' as *;
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+
+  .form-control {
+    flex: 1 1 12rem;
+    max-width: 19rem;
+  }
+
+  .form-select {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .list-count {
+    margin-left: auto;
+    color: $gray-600;
+  }
+
+  @include media-breakpoint-down(md) {
+    .form-control,
+    .list-count {
+      flex: 1 1 100%;
+      max-width: none;
+    }
+
+    .form-select {
+      flex: 1 1 8rem;
+    }
+  }
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: $border-radius-lg $border-radius-lg 0 0;
+  background-color: $gray-900;
+  color: $white;
+
+  &[hidden] {
+    display: none;
+  }
+
+  strong {
+    margin-right: 0.5rem;
+    font-weight: 600;
+  }
+
+  .btn {
+    @include button-variant(
+      $background: transparent,
+      $border: #5d686d,
+      $color: $white,
+      $hover-background: $gray-700,
+      $hover-border: $gray-500,
+      $hover-color: $white,
+      $active-background: $gray-700,
+      $active-border: $gray-500,
+      $active-color: $white
+    );
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .selection-clear {
+    --bs-btn-border-color: transparent;
+    display: inline-flex;
+    margin-left: auto;
+    padding-inline: 0.75rem;
+  }
+
+  @include media-breakpoint-down(md) {
+    align-items: stretch;
+
+    strong {
+      align-self: center;
+      flex: 1 1 50%;
+      margin: 0;
+    }
+
+    > .btn:not(.selection-clear),
+    > .dropdown {
+      flex: 1 1 40%;
+      order: 1;
+      padding-inline: 0.5rem;
+    }
+
+    > .dropdown {
+      padding: 0;
+
+      > .btn {
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+      }
+    }
+  }
+}
+
+.data-list-container .dt-layout-table {
+  margin: 0 !important;
+  overflow-x: auto;
+  border: 1px solid $border-color;
+  border-radius: $border-radius-lg;
+  background-color: $white;
+
+  > * {
+    padding: 0;
+  }
+}
+
+.selection-bar:not([hidden]) + .data-list-container .dt-layout-table {
+  border-top: 0;
+  border-radius: 0 0 $border-radius-lg $border-radius-lg;
+}
+
+table.table.data-list {
+  margin: 0 !important;
+
+  th,
+  td {
+    vertical-align: middle;
+  }
+
+  thead th {
+    border-bottom: 1px solid $border-color;
+    color: $gray-700;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .no-value {
+    color: $gray-600;
+  }
+
+  .row-actions {
+    display: inline-flex;
+    padding: 0.6875rem;
+
+    &:hover,
+    &.show {
+      background-color: $gray-200;
+    }
+  }
+
+  // too narrow for the columns: each row is a grid, whose areas are set by the list itself
+  @include media-breakpoint-down(xl) {
+    &,
+    tbody {
+      display: block;
+    }
+
+    colgroup,
+    thead th:nth-child(n + 3) {
+      display: none;
+    }
+
+    thead {
+      display: block;
+
+      tr {
+        display: flex;
+      }
+
+      th:nth-child(2) {
+        flex: 1;
+      }
+    }
+
+    tbody tr {
+      display: grid;
+      padding: 0.75rem 0.75rem 0.75rem 0;
+      border-bottom: 1px solid $border-color;
+
+      &:last-child {
+        border-bottom: 0;
+      }
+
+      &.selected {
+        background-color: rgb(var(--dt_background-selected));
+      }
+    }
+
+    tbody td {
+      padding: 0;
+      border: 0;
+      overflow-wrap: anywhere;
+
+      &:first-child {
+        padding: 0.25rem 0.75rem;
+      }
+
+      &[data-label]::before {
+        content: attr(data-label) ' : ';
+        color: $gray-600;
+      }
+    }
+  }
+}

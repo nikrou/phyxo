@@ -16,6 +16,17 @@ import type { RangeConfig } from './range-pair'
 
 type SliderName = 'widths' | 'heights' | 'ratios' | 'filesizes'
 
+export interface UsersListConfig {
+  language: Config['language']
+  statusLabels: Record<string, string>
+  levelLabels: Record<string, string>
+  groupNames: Record<string, string>
+  // addresses of the pages of the user placeholderId
+  placeholderId: number
+  editUrl: string
+  permissionsUrl: string
+}
+
 // set by the inline scripts of the templates
 declare global {
   interface Window {
@@ -37,12 +48,7 @@ declare global {
     associated_categories?: (number | string)[] | ''
 
     plugins_list_config?: { language: Config['language'] }
-    users_list_config?: Pick<Config, 'pageLength' | 'columns' | 'language'>
-    statusLabels?: Record<string, string>
-    levels?: string[]
-    groups?: string[]
-    dummyUser?: number
-    adminUserEdit?: string
+    users_list_config?: UsersListConfig
   }
 }
 

@@ -8,14 +8,21 @@
  * file that was distributed with this source code.
  */
 
-import { findAll } from './dom'
+import { find, findAll } from './dom'
 
 export function initNavigation(): void {
   const activeLink = findAll<HTMLAnchorElement>('#sidebar a').find(
     (link) => link.getAttribute('href') === window.menuitem_active
   )
   activeLink?.setAttribute('aria-current', 'page')
-  activeLink?.closest('.collapse')?.classList.add('show')
+  const group = activeLink?.closest('.collapse')
+  if (group) {
+    group.classList.add('show')
+    find(`#sidebar [aria-controls="${group.id}"]`)?.setAttribute(
+      'aria-expanded',
+      'true'
+    )
+  }
 
   findAll<HTMLAnchorElement>('a.externalLink').forEach((link) => {
     link.target = '_blank'

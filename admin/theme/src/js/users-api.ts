@@ -39,6 +39,67 @@ export type BulkAction =
   | { type: 'group_dissociate'; groupId: number }
   | { type: 'change'; change: UserChange }
 
+export interface UserFilters {
+  text: string
+  status: string
+  groupId: number | null
+}
+
+export function matchesFilters(
+  user: AdminUser,
+  { text, status, groupId }: UserFilters
+): boolean {
+  const searched = text.trim().toLocaleLowerCase()
+
+  return (
+    [user.username, user.email ?? ''].some((value) =>
+      value.toLocaleLowerCase().includes(searched)
+    ) &&
+    (status === '' || user.status === status) &&
+    (groupId === null || user.groupIds.includes(groupId))
+  )
+}
+
+export function bulkActionFromField(
+  action: string,
+  value: string
+): BulkAction | null {
+  const change = (userChange: UserChange): BulkAction => ({
+    type: 'change',
+    change: userChange,
+  })
+
+  switch (action) {
+    case 'delete':
+      return { type: 'delete' }
+    case 'group_associate':
+    case 'group_dissociate':
+      return { type: action, groupId: Number(value) }
+    case 'status':
+      return change({ status: value })
+    case 'level':
+      return change({ level: Number(value) })
+    case 'enabled_high':
+      return change({ enabledHigh: value === 'true' })
+    case 'nb_image_page':
+      return change({ nbImagePage: Number(value) })
+    case 'theme':
+      return change({ theme: value })
+    case 'language':
+      return change({ language: value })
+    case 'recent_period':
+      return change({ recentPeriod: Number(value) })
+    case 'expand':
+      return change({ expand: value === 'true' })
+    case 'show_nb_comments':
+      return change({ showNbComments: value === 'true' })
+    case 'show_nb_hits':
+      return change({ showNbHits: value === 'true' })
+    default:
+      return null
+  }
+}
+
 /**
  * The change that a bulk action makes to one user, null to delete it.
  */

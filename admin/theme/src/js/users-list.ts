@@ -8,18 +8,20 @@
  * file that was distributed with this source code.
  */
 
+import { Modal } from 'bootstrap'
 import DataTable, { type Api, type Config } from 'datatables.net-bs5'
-import 'datatables.net-buttons-bs5'
 import 'datatables.net-select-bs5'
+import { sprintf } from 'sprintf-js'
 
 import { adminApiClient } from './api-client'
-import { checkedValue, fieldValue, find, isChecked, setVisible } from './dom'
-import { message } from './page-config'
+import { find, findAll, onClick, setVisible } from './dom'
+import { message, type UsersListConfig } from './page-config'
 import { initSteppedRange } from './range-pair'
 import {
   type AdminUser,
-  type BulkAction,
+  bulkActionFromField,
   failureMessages,
+  matchesFilters,
   UsersApi,
 } from './users-api'
 
@@ -33,6 +35,10 @@ const PHOTOS_PER_PAGE = [
   23, 24, 25, 26, 27, 28, 29, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 200, 300,
   500, 999,
 ]
+
+const PAGE_LENGTHS = [10, 25, 50, 100]
+const MAX_NAMES_SHOWN = 10
+const LABELLED_COLUMNS = [4, 5]
 
 function formatDate(date: string): string {
   return new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
@@ -59,139 +65,169 @@ function showMessages(type: 'info' | 'danger', messages: string[]): void {
   setVisible(alert, messages.length > 0)
 }
 
-function editLink(user: AdminUser): HTMLAnchorElement {
-  const link = document.createElement('a')
-  link.href = (window.adminUserEdit ?? '').replace(
-    String(window.dummyUser),
-    String(user.id)
-  )
-  const icon = document.createElement('i')
-  icon.className = 'fa fa-edit me-1'
-  link.append(icon, user.username)
+function textElement(
+  tag: 'a' | 'span',
+  text: string,
+  className = ''
+): HTMLElement {
+  const element = document.createElement(tag)
+  element.textContent = text
+  element.className = className
 
-  return link
+  return element
 }
 
-function columnDefinitions(): Config['columnDefs'] {
-  const text = DataTable.render.text()
+function countLabel(count: number): string {
+  if (count === 0) {
+    return message('no_users')
+  }
+
+  return count === 1 ? message('one_user') : sprintf(message('n_users'), count)
+}
+
+function selectionLabel(count: number): string {
+  return count === 1
+    ? message('one_user_selected')
+    : sprintf(message('n_users_selected'), count)
+}
+
+function userPage(url: string, config: UsersListConfig, user: AdminUser) {
+  return url.replace(String(config.placeholderId), String(user.id))
+}
+
+function nameCell(user: AdminUser, config: UsersListConfig): HTMLElement {
+  const cell = document.createElement('div')
+  const link = textElement('a', user.username, 'user-name')
+  link.setAttribute('href', userPage(config.editUrl, config, user))
+  cell.append(link)
+  if (user.registrationDate !== null) {
+    cell.append(
+      textElement(
+        'span',
+        sprintf(message('registered_on'), formatDate(user.registrationDate)),
+        'user-registration'
+      )
+    )
+  }
+
+  return cell
+}
+
+function actionsCell(user: AdminUser, config: UsersListConfig): HTMLElement {
+  const template = find<HTMLTemplateElement>('#user-actions')!
+  const actions = (template.content.cloneNode(true) as DocumentFragment)
+    .firstElementChild as HTMLElement
+  find('.row-actions', actions)?.setAttribute(
+    'aria-label',
+    sprintf(message('actions_for_user'), user.username)
+  )
+  find('[data-page="edit"]', actions)?.setAttribute(
+    'href',
+    userPage(config.editUrl, config, user)
+  )
+  find('[data-page="permissions"]', actions)?.setAttribute(
+    'href',
+    userPage(config.permissionsUrl, config, user)
+  )
+
+  return actions
+}
+
+function columns(config: UsersListConfig): Config['columns'] {
+  const statusLabel = (status: string) => config.statusLabels[status] ?? status
+  const groupNames = (user: AdminUser) =>
+    user.groupIds.map((id) => config.groupNames[id] ?? String(id)).join(', ')
 
   return [
+    { data: null, orderable: false, render: DataTable.render.select() },
     {
-      targets: 0,
-      searchable: false,
-      orderable: false,
-      render: DataTable.render.select(),
-    },
-    {
-      targets: 1,
+      data: 'username',
       render: (username: string, type: string, user: AdminUser) =>
-        type === 'display' ? editLink(user) : username,
+        type === 'display' ? nameCell(user, config) : username,
     },
     {
-      targets: 2,
-      render: (status: string) => window.statusLabels?.[status] ?? status,
+      data: 'status',
+      render: (status: string, type: string) =>
+        type === 'display'
+          ? textElement(
+              'span',
+              statusLabel(status),
+              `status-badge status-${status}`
+            )
+          : statusLabel(status),
     },
-    { targets: 3, render: text },
     {
-      targets: 4,
-      render: {
-        _: (groupIds: number[] | null) =>
-          (groupIds ?? []).map((id) => window.groups?.[id] ?? id).join(', '),
-        display: (groupIds: number[] | null) => {
-          const names = document.createElement('span')
-          names.textContent = (groupIds ?? [])
-            .map((id) => window.groups?.[id] ?? id)
-            .join(', ')
+      data: 'email',
+      render: (email: string | null, type: string) =>
+        type === 'display'
+          ? textElement(
+              'span',
+              email || message('no_email'),
+              email ? '' : 'no-value'
+            )
+          : (email ?? ''),
+    },
+    {
+      data: null,
+      render: (_data: unknown, type: string, user: AdminUser) => {
+        const names = groupNames(user)
 
-          return names
-        },
+        return type === 'display'
+          ? textElement(
+              'span',
+              names || message('no_group'),
+              names ? '' : 'no-value'
+            )
+          : names
       },
     },
     {
-      targets: 5,
-      render: (level: number) => window.levels?.[level] ?? '',
+      data: 'level',
+      // DataTables aligns the numbers to the right
+      type: 'string',
+      render: (level: number, type: string) =>
+        type === 'display'
+          ? textElement('span', config.levelLabels[level] ?? '')
+          : level,
     },
     {
-      targets: 6,
-      render: (date: string | null, type: string) =>
-        date !== null && type === 'display' ? formatDate(date) : (date ?? ''),
+      data: null,
+      orderable: false,
+      render: (_data: unknown, type: string, user: AdminUser) =>
+        type === 'display' ? actionsCell(user, config) : '',
     },
   ]
-}
-
-function bulkActionFromForm(
-  action: string,
-  photosPerPage: () => number,
-  recentPeriod: () => number
-): BulkAction | null {
-  const isYes = (name: string) => checkedValue(name) === 'true'
-
-  switch (action) {
-    case 'delete':
-      return { type: 'delete' }
-    case 'group_associate':
-      return {
-        type: 'group_associate',
-        groupId: parseInt(fieldValue('associate'), 10),
-      }
-    case 'group_dissociate':
-      return {
-        type: 'group_dissociate',
-        groupId: parseInt(fieldValue('dissociate'), 10),
-      }
-    case 'status':
-      return { type: 'change', change: { status: fieldValue('status') } }
-    case 'enabled_high':
-      return {
-        type: 'change',
-        change: { enabledHigh: isYes('enabled_high') },
-      }
-    case 'level':
-      return {
-        type: 'change',
-        change: { level: parseInt(fieldValue('level'), 10) },
-      }
-    case 'nb_image_page':
-      return { type: 'change', change: { nbImagePage: photosPerPage() } }
-    case 'theme':
-      return { type: 'change', change: { theme: fieldValue('theme') } }
-    case 'language':
-      return { type: 'change', change: { language: fieldValue('language') } }
-    case 'recent_period':
-      return { type: 'change', change: { recentPeriod: recentPeriod() } }
-    case 'expand':
-      return { type: 'change', change: { expand: isYes('expand') } }
-    case 'show_nb_comments':
-      return {
-        type: 'change',
-        change: { showNbComments: isYes('show_nb_comments') },
-      }
-    case 'show_nb_hits':
-      return { type: 'change', change: { showNbHits: isYes('show_nb_hits') } }
-    default:
-      return null
-  }
 }
 
 export function initUsersList(): void {
   const tableElement = find('#users-list')
   const config = window.users_list_config
-  const actionSelect = find<HTMLSelectElement>('select[name="selectAction"]')
-  const applyButton = find<HTMLButtonElement>('#applyAction')
+  const modalElement = find('#user-action')
+  const form = find<HTMLFormElement>('#user-action form')
+  const applyButton = find<HTMLButtonElement>('#user-action-apply')
+  const selectAll = find<HTMLInputElement>('#users-select-all')
   if (
     tableElement === null ||
     config === undefined ||
-    actionSelect === null ||
-    applyButton === null
+    modalElement === null ||
+    form === null ||
+    applyButton === null ||
+    selectAll === null
   ) {
     return
   }
 
+  const columnTitles = findAll('thead th', tableElement).map(
+    ({ textContent }) => textContent.trim()
+  )
   const usersApi = new UsersApi(adminApiClient())
   const table: Api<AdminUser> = new DataTable<AdminUser>(tableElement, {
-    ...config,
-    lengthMenu: [5, 10, 25],
+    language: config.language,
+    columns: columns(config),
+    pageLength: 25,
+    lengthMenu: PAGE_LENGTHS,
     order: [[1, 'asc']],
+    autoWidth: false,
     ajax: (_data: unknown, callback: (response: object) => void) => {
       usersApi
         .list()
@@ -201,97 +237,177 @@ export function initUsersList(): void {
           showMessages('danger', [error.message])
         })
     },
-    columnDefs: columnDefinitions(),
+    createdRow: (row, user, _index, cells) => {
+      find('input[type="checkbox"]', row as HTMLElement)?.setAttribute(
+        'aria-label',
+        sprintf(message('select_user'), (user as AdminUser).username)
+      )
+      // shown on a narrow screen, where the table has no header
+      LABELLED_COLUMNS.forEach((column) => {
+        cells[column]!.dataset.label = columnTitles[column]
+      })
+    },
     select: {
       style: 'multi',
       selector: 'td:first-child',
       headerCheckbox: false,
+      info: false,
     },
     layout: {
-      topStart: 'pageLength',
-      topEnd: 'search',
-      bottomStart: 'info',
+      topStart: null,
+      topEnd: null,
+      bottomStart: 'pageLength',
       bottomEnd: 'paging',
-      bottom2Start: {
-        buttons: [
-          {
-            text: message('select_all'),
-            className: 'btn-all',
-            action: () => void table.rows().select(),
-          },
-          {
-            text: message('select_none'),
-            className: 'btn-none',
-            action: () => void table.rows().deselect(),
-          },
-          {
-            text: message('invert_selection'),
-            className: 'btn-invert',
-            action: () => {
-              const selected = table.rows({ selected: true })
-              table.rows({ selected: false }).select()
-              selected.deselect()
-            },
-          },
-        ],
-      },
     },
   })
 
-  const photosPerPage = initSteppedRange(
-    find<HTMLInputElement>('#action_nb_image_page input')!,
-    PHOTOS_PER_PAGE,
-    find('.nb_image_page_infos'),
-    message('photos_per_page')
-  )
-  const recentPeriod = initSteppedRange(
-    find<HTMLInputElement>('#action_recent_period input')!,
-    RECENT_PERIODS,
-    find('.recent_period_infos'),
-    message('days')
-  )
+  tableElement.closest('.dt-container')?.classList.add('data-list-container')
+
+  const selectedUsers = () => table.rows({ selected: true }).data().toArray()
 
   const showSelection = () => {
-    const hasSelection = table.rows({ selected: true }).count() > 0
-    setVisible('#permitAction', hasSelection)
-    setVisible('#forbidAction', !hasSelection)
+    const selected = table.rows({ selected: true }).count()
+    const listed = table.rows({ search: 'applied' }).count()
+    setVisible('#users-selection', selected > 0)
+    find('#users-selection-count')!.textContent = selectionLabel(selected)
+    selectAll.checked = selected > 0 && selected === listed
+    selectAll.indeterminate = selected > 0 && selected < listed
   }
-  const showAction = () => {
-    setVisible('[id^="action_"]', false)
-    setVisible(find(`#action_${actionSelect.value}`), true)
-    setVisible('#applyActionBlock', actionSelect.value !== '-1')
-  }
-  showSelection()
-  showAction()
-  table.on('select deselect draw', showSelection)
-  actionSelect.addEventListener('change', showAction)
 
-  applyButton.addEventListener('click', async () => {
-    const action = actionSelect.value
-    const bulkAction = bulkActionFromForm(action, photosPerPage, recentPeriod)
+  const showCount = () => {
+    const { recordsDisplay } = table.page.info()
+    find('#users-count')!.textContent = countLabel(recordsDisplay)
+    setVisible(
+      find<HTMLElement>('.dt-paging')?.closest<HTMLElement>('.row') ?? null,
+      recordsDisplay > Math.min(...PAGE_LENGTHS)
+    )
+  }
+
+  table.on('select deselect', showSelection)
+  table.on('draw', () => {
+    showCount()
+    showSelection()
+  })
+
+  const filterValue = (name: string) =>
+    find<HTMLInputElement | HTMLSelectElement>(
+      `#users-filters [name="${name}"]`
+    )?.value ?? ''
+  table.search.fixed('filters', (_text, user) =>
+    matchesFilters(user as AdminUser, {
+      text: filterValue('text'),
+      status: filterValue('status'),
+      groupId: Number(filterValue('group')) || null,
+    })
+  )
+  find('#users-filters')?.addEventListener('input', () => {
+    table.draw()
+    // an action must not change a user that the filters hide
+    table.rows({ selected: true, search: 'removed' }).deselect()
+  })
+
+  selectAll.addEventListener('change', () => {
+    if (selectAll.checked) {
+      table.rows({ search: 'applied' }).select()
+    } else {
+      table.rows().deselect()
+    }
+  })
+  onClick('#users-clear-selection', () => table.rows().deselect())
+
+  const rangeValues: Record<string, () => number> = {
+    nb_image_page: initSteppedRange(
+      find<HTMLInputElement>('#nb_image_page')!,
+      PHOTOS_PER_PAGE,
+      find('label[for="nb_image_page"]'),
+      message('photos_per_page')
+    ),
+    recent_period: initSteppedRange(
+      find<HTMLInputElement>('#recent_period')!,
+      RECENT_PERIODS,
+      find('label[for="recent_period"]'),
+      message('days')
+    ),
+  }
+  const chosenValue = (action: string): string => {
+    const field = find(`[data-action-field="${action}"]`)!
+
+    return (
+      rangeValues[action]?.().toString() ??
+      find<HTMLSelectElement>('select', field)?.value ??
+      find<HTMLInputElement>('input:checked', field)?.value ??
+      ''
+    )
+  }
+
+  const modal = new Modal(modalElement)
+  let currentAction = ''
+  let targets: AdminUser[] = []
+
+  const askConfirmation = (
+    action: string,
+    title: string,
+    users: AdminUser[]
+  ) => {
+    currentAction = action
+    targets = users
+    const isDeletion = action === 'delete'
+    find('#user-action-title')!.textContent = title
+    find('#user-action-targets')!.textContent =
+      users.length <= MAX_NAMES_SHOWN
+        ? users.map(({ username }) => username).join(', ')
+        : selectionLabel(users.length)
+    setVisible('[data-action-field]', false)
+    setVisible(`[data-action-field="${action}"]`, true)
+    applyButton.textContent = message(isDeletion ? 'delete' : 'apply')
+    applyButton.classList.toggle('btn-delete', isDeletion)
+    applyButton.classList.toggle('btn-submit', !isDeletion)
+    modal.show()
+  }
+
+  onClick('[data-bulk-action]', (button) =>
+    askConfirmation(
+      button.dataset.bulkAction!,
+      button.textContent.trim(),
+      selectedUsers()
+    )
+  )
+  tableElement.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-row-action]'
+    )
+    const row = button?.closest('tr')
+    if (button && row) {
+      askConfirmation(button.dataset.rowAction!, button.textContent.trim(), [
+        table.row(row).data(),
+      ])
+    }
+  })
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const bulkAction = bulkActionFromField(
+      currentAction,
+      chosenValue(currentAction)
+    )
     if (bulkAction === null) {
       return
     }
-    if (action === 'delete' && !isChecked('#confirm_deletion')) {
-      window.alert(message('missing_confirm'))
-      return
-    }
 
-    const users = table.rows({ selected: true }).data().toArray()
     showMessages('info', [])
     applyButton.disabled = true
-    const { failed } = await usersApi.apply(users, bulkAction)
+    const { failed } = await usersApi.apply(targets, bulkAction)
     await new Promise((resolve) => table.ajax.reload(resolve, false))
     applyButton.disabled = false
-    actionSelect.value = '-1'
-    showAction()
-    find<HTMLInputElement>('#confirm_deletion')!.checked = false
+    modal.hide()
 
     if (failed.length > 0) {
       showMessages('danger', failureMessages(failed))
     } else {
       showMessages('info', [
-        message(action === 'delete' ? 'users_deleted' : 'users_updated'),
+        message(
+          bulkAction.type === 'delete' ? 'users_deleted' : 'users_updated'
+        ),
       ])
     }
   })

@@ -85,6 +85,24 @@ class AdminMenubarOrderTest extends WebTestCase
         $this->assertSame(['menu_mbTags'], $this->blockIds($crawler->filter('.menuLi_hidden')));
     }
 
+    public function testRestoresTheDefaultOrderAndShowsTheHiddenBlocks(): void
+    {
+        $conf = static::getContainer()->get(Conf::class);
+        $this->assertInstanceOf(Conf::class, $conf);
+        $crawler = $this->client->request('GET', '/admin/menubar');
+        $defaultOrder = $this->blockIds($crawler->filter('.menuLi'));
+        $conf->addOrUpdateParam('blk_menubar', ['mbIdentification' => 50, 'mbTags' => -100, 'mbLinks' => 150], ConfEnum::JSON);
+
+        $crawler = $this->client->request('GET', '/admin/menubar');
+        $this->assertNotSame($defaultOrder, $this->blockIds($crawler->filter('.menuLi')));
+        $this->client->submit($crawler->selectButton('Reset to default values')->form());
+
+        $this->assertResponseRedirects('/admin/menubar');
+        $crawler = $this->client->followRedirect();
+        $this->assertSame($defaultOrder, $this->blockIds($crawler->filter('.menuLi')));
+        $this->assertCount(0, $crawler->filter('.menuLi_hidden'));
+    }
+
     /**
      * @return list<string>
      */

@@ -4,7 +4,7 @@
 	<a href="{{U_ADMIN}}">{{ include('_icon.html.twig', {name: 'dashboard'}, with_context: false) }}{{'Dashboard'|trans}}</a>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-content">{{ include('_icon.html.twig', {name: 'content'}, with_context: false) }}{{'Content'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-content" role="button" aria-expanded="false" aria-controls="child-content">{{ include('_icon.html.twig', {name: 'content'}, with_context: false) }}{{'Content'|trans}}</a>
 	<ul class="collapse" id="child-content" data-bs-parent=".accordion">
 	    <li><a href="{{U_ADD_PHOTOS}}">{{'Add'|trans}}</a></li>
 	    <li><a href="{{U_BATCH}}">{{'Batch Manager'|trans}}</a></li>
@@ -18,7 +18,7 @@
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-moderation">{{ include('_icon.html.twig', {name: 'moderation'}, with_context: false) }}{{'Moderation'|trans}}
+	<a data-bs-toggle="collapse" href="#child-moderation" role="button" aria-expanded="false" aria-controls="child-moderation">{{ include('_icon.html.twig', {name: 'moderation'}, with_context: false) }}{{'Moderation'|trans}}
 	    {% set nb_pending = NB_PENDING_COMMENTS|default(0) + NB_PENDING_TAGS %}
 	    {% if nb_pending > 0 %}
 		<span class="counter" title="{{'waiting_for_validation'|trans({'count': nb_pending})}}">{{nb_pending}}</span>
@@ -45,7 +45,7 @@
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-users">{{ include('_icon.html.twig', {name: 'users'}, with_context: false) }}{{'Users'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-users" role="button" aria-expanded="false" aria-controls="child-users">{{ include('_icon.html.twig', {name: 'users'}, with_context: false) }}{{'Users'|trans}}</a>
 	<ul class="collapse" id="child-users" data-bs-parent=".accordion">
 	    <li><a href="{{U_USERS}}">{{'Manage'|trans}}</a></li>
 	    <li><a href="{{U_GROUPS}}">{{'Groups'|trans}}</a></li>
@@ -53,14 +53,14 @@
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-appearance">{{ include('_icon.html.twig', {name: 'appearance'}, with_context: false) }}{{'Appearance'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-appearance" role="button" aria-expanded="false" aria-controls="child-appearance">{{ include('_icon.html.twig', {name: 'appearance'}, with_context: false) }}{{'Appearance'|trans}}</a>
 	<ul class="collapse" id="child-appearance" data-bs-parent=".accordion">
 	    <li><a href="{{U_CONFIG_THEMES}}">{{'Themes'|trans}}</a></li>
 	    <li><a href="{{U_CONFIG_MENUBAR}}">{{'Menu Management'|trans}}</a></li>
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-extensions">{{ include('_icon.html.twig', {name: 'extensions'}, with_context: false) }}{{'Extensions'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-extensions" role="button" aria-expanded="false" aria-controls="child-extensions">{{ include('_icon.html.twig', {name: 'extensions'}, with_context: false) }}{{'Extensions'|trans}}</a>
 	<ul class="collapse" id="child-extensions" data-bs-parent=".accordion">
 	    <li>
 		<a href="{{U_PLUGINS}}">{{'Plugins'|trans}}</a>
@@ -76,7 +76,7 @@
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-settings">{{ include('_icon.html.twig', {name: 'settings'}, with_context: false) }}{{'Settings'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-settings" role="button" aria-expanded="false" aria-controls="child-settings">{{ include('_icon.html.twig', {name: 'settings'}, with_context: false) }}{{'Settings'|trans}}</a>
 	<ul class="collapse" id="child-settings" data-bs-parent=".accordion">
 	    <li><a href="{{U_CONFIG_GENERAL}}">{{'General'|trans}}</a></li>
 	    <li><a href="{{U_CONFIG_SIZES}}">{{'Photo sizes'|trans}}</a></li>
@@ -87,7 +87,7 @@
 	</ul>
     </li>
     <li>
-	<a data-bs-toggle="collapse" href="#child-system">{{ include('_icon.html.twig', {name: 'system'}, with_context: false) }}{{'System'|trans}}</a>
+	<a data-bs-toggle="collapse" href="#child-system" role="button" aria-expanded="false" aria-controls="child-system">{{ include('_icon.html.twig', {name: 'system'}, with_context: false) }}{{'System'|trans}}</a>
 	<ul class="collapse" id="child-system" data-bs-parent=".accordion">
 	    <li><a href="{{U_UPDATE}}">{{'Updates'|trans}}</a></li>
 	    <li><a href="{{U_MAINTENANCE}}">{{'Maintenance'|trans}}</a></li>

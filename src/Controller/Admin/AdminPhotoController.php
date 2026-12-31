@@ -447,6 +447,7 @@ class AdminPhotoController extends AbstractController
             ['value' => 8, 'name' => $this->translator->trans('90° left', [], 'admin')],
             ['value' => 4, 'name' => $this->translator->trans('180°', [], 'admin')],
         ];
+        $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_batch_manager_global');
 
         return $this->render('photo_rotate.html.twig', $tpl_params);
     }
