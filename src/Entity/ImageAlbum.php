@@ -29,7 +29,7 @@ class ImageAlbum
     #[ORM\JoinColumn(name: 'category_id')]
     private Album $album;
 
-    #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    #[ORM\Column(name: '`rank`', type: Types::INTEGER, nullable: true)]
     private ?int $rank = null;
 
     public function getImage(): ?Image

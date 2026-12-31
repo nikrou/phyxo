@@ -4,8 +4,8 @@ on: [push]
 
 jobs:
   tests:
-    name: Phyxo tests (PHP ${{ matrix.php-versions }}, ${{ matrix.database }})
-    runs-on: ubuntu-22.04
+    name: Phyxo tests (PHP ${{ matrix.php-versions }}, ${{ matrix.mysql-image || matrix.database }})
+    runs-on: ubuntu-26.04
     continue-on-error: ${{ matrix.php-versions == '8.6' || matrix.database == 'sqlite' }}
     strategy:
       fail-fast: false
@@ -13,8 +13,19 @@ jobs:
         php-versions: [8.4, 8.5, 8.6]
         database: [mysql, pgsql, sqlite]
         include:
+          # one MySQL or MariaDB version per PHP version, to test several without more jobs
           - database: mysql
-            database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=5.7'
+            php-versions: 8.4
+            mysql-image: 'mysql:8.4'
+            database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=8.4.0'
+          - database: mysql
+            php-versions: 8.5
+            mysql-image: 'mariadb:12.3'
+            database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=12.3.0-MariaDB'
+          - database: mysql
+            php-versions: 8.6
+            mysql-image: 'mysql:9.7'
+            database-url: 'mysql://root:root@127.0.0.1/phyxo?serverVersion=9.7.0'
           - database: pgsql
             database-url: 'postgresql://phyxo:phyxo@127.0.0.1:5432/phyxo?serverVersion=16&charset=utf8'
           - database: sqlite
@@ -38,18 +49,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
-      - name: Shutdown default MySQL
+      - name: Start MySQL or MariaDB
         if: matrix.database == 'mysql'
-        run: sudo service mysql stop
-
-      - name: Setup MySQL
-        if: matrix.database == 'mysql'
-        uses: mirromutth/mysql-action@v1.1
-        with:
-          mysql version: '5.7'
-          mysql root password: 'root'
+        run: |
+          docker run -d -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root ${{ matrix.mysql-image }} --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+          timeout 120 sh -c 'until mysqladmin ping -h 127.0.0.1 -uroot -proot --silent; do sleep 2; done'
 
       - name: Setup PHP, extensions and composer with shivammathur/setup-php
         uses: shivammathur/setup-php@v2

@@ -51,7 +51,7 @@ class Album
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $dir = null;
 
-    #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    #[ORM\Column(name: '`rank`', type: Types::INTEGER, nullable: true)]
     private ?int $rank = null;
 
     #[ORM\Column(type: Types::STRING, length: 25)]
