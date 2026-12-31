@@ -1,8 +1,8 @@
 DIST=.dist
 APP_NAME=phyxo
 CORE_VERSION=$(shell grep "core_version:" ./config/parameters.yaml| sed -e 's/.*: //')
-ifneq (, $(findstring '-dev',$(CORE_VERSION)))
-  APP_VERSION=$(CORE_VERSION)'-'$$(date +%Y%m%d%H%M%S)
+ifneq (, $(findstring -dev,$(CORE_VERSION)))
+  APP_VERSION:=$(CORE_VERSION)-$(shell date +%Y%m%d)
 else
   APP_VERSION=$(CORE_VERSION)
 endif

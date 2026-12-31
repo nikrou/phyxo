@@ -1,0 +1,118 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+      timezone: 'Europe/Paris'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+
+concurrency: nightly
+
+jobs:
+  check:
+    name: Is there something new to publish?
+    if: github.repository == 'nikrou/phyxo' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - name: Check the tests and the last publication of this commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          publish=true
+
+          passed=$(gh run list --workflow phyxo.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::warning::The tests of $GITHUB_SHA have not passed: nothing is published"
+            publish=false
+          fi
+
+          # each run of the job "publish" is recorded by GitHub as a deployment of its environment
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            for id in $(gh api "repos/$GH_REPO/deployments?environment=nightly&sha=$GITHUB_SHA" --jq '.[].id'); do
+              if gh api "repos/$GH_REPO/deployments/$id/statuses" --jq '.[].state' | grep -qx success; then
+                echo "::notice::$GITHUB_SHA is already published"
+                publish=false
+              fi
+            done
+          fi
+
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and test the archives
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP and composer
+        uses: shivammathur/setup-php@v2
+        with:
+          # the oldest version supported: Composer installs packages that all the versions accept
+          php-version: 8.4
+          tools: composer
+          coverage: none
+          extensions: mbstring, xml, ctype, iconv, intl, dom, filter, gd, json, pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, zip
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Build the archives
+        run: make dist
+
+      - name: Test a new installation from the zip archive
+        run: PORT=1081 ./tools/test_archive.sh target/phyxo-*.zip
+
+      - name: Test a new installation from the tgz archive
+        run: PORT=1082 ./tools/test_archive.sh target/phyxo-*.tgz
+
+      - name: Keep the archives for the next job
+        uses: actions/upload-artifact@v7
+        with:
+          name: archives
+          path: target/
+          if-no-files-found: error
+          retention-days: 7
+
+  # a separate job: the code run by the build (Composer and npm packages) has no access to the SSH key
+  publish:
+    name: Publish the archives
+    needs: build
+    runs-on: ubuntu-26.04
+    environment: nightly
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Get the archives
+        uses: actions/download-artifact@v8
+        with:
+          name: archives
+          path: target/
+
+      - name: Prepare the SSH access
+        env:
+          SSH_KEY: ${{ secrets.NIGHTLY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.NIGHTLY_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy the archives to the server
+        env:
+          DESTINATION: ${{ secrets.NIGHTLY_DESTINATION }}
+        run: ./tools/publish_dev_archives.sh target "$DESTINATION"
