@@ -74,7 +74,7 @@ class AdminPhotoController extends AbstractController
             $represented_albums[] = $album->getId();
         }
 
-        $image = $imageMapper->getRepository()->find($image_id);
+        $image = $imageMapper->getRepository()->find($image_id) ?? throw $this->createNotFoundException('Photo not found');
 
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
@@ -322,7 +322,7 @@ class AdminPhotoController extends AbstractController
         $tpl_params = [];
         $this->translator = $translator;
 
-        $image = $imageMapper->getRepository()->find($image_id);
+        $image = $imageMapper->getRepository()->find($image_id) ?? throw $this->createNotFoundException('Photo not found');
 
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $request->request->getString('_token'))) {
@@ -373,10 +373,17 @@ class AdminPhotoController extends AbstractController
             ];
         }
 
+        $tpl_params['cropped_derivatives'] = [];
+        $tpl_params['cropped_sizings'] = [];
         foreach ($image_std_params->getDefinedTypeMap() as $std_params) {
-            if ($std_params->getSizing()->getMaxCrop() !== 0) {
+            if ($std_params->getSizing()->getMaxCrop() !== 0.0) {
                 $derivative = new DerivativeImage($image, $std_params);
                 $tpl_params['cropped_derivatives'][] = $derivative;
+                $tpl_params['cropped_sizings'][] = [
+                    'idealSize' => $std_params->getSizing()->getIdealSize(),
+                    'minSize' => $std_params->getSizing()->getMinSize(),
+                    'maxCrop' => $std_params->getSizing()->getMaxCrop(),
+                ];
             }
         }
 
@@ -407,7 +414,7 @@ class AdminPhotoController extends AbstractController
 
         $tpl_params['album_id'] = $category_id;
 
-        $image = $imageRepository->find($image_id);
+        $image = $imageRepository->find($image_id) ?? throw $this->createNotFoundException('Photo not found');
         $tpl_params['image'] = $image;
         $image_src = sprintf('%s/%s', $rootProjectDir, $image->getPath());
 

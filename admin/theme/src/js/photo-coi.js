@@ -1,49 +1,64 @@
 import jcrop from 'jcrop'
+import { croppedRect, edgesToRect, rectToEdges } from './crop-zone'
 
-function from_coi(f, total) {
-  return f * total
+// with multi: false, Jcrop never allows to remove the only zone
+const SINGLE_REMOVABLE_ZONE = { multi: true, multiMin: 0, multiMax: 1 }
+
+function drawPreviews(img, edges) {
+  document.querySelectorAll('canvas.crop-preview').forEach((canvas) => {
+    const sizing = JSON.parse(canvas.dataset.sizing)
+    const photo = { width: img.naturalWidth, height: img.naturalHeight }
+    const { x, y, w, h } = croppedRect(photo, sizing, edges)
+    const scale = Math.max(w / sizing.idealSize[0], h / sizing.idealSize[1], 1)
+    canvas.width = Math.floor(w / scale)
+    canvas.height = Math.floor(h / scale)
+    canvas
+      .getContext('2d')
+      .drawImage(img, x, y, w, h, 0, 0, canvas.width, canvas.height)
+  })
 }
 
-function to_coi(v, total) {
-  return v / total
-}
+function initCenterOfInterest(img) {
+  const stage = jcrop.attach(img, SINGLE_REMOVABLE_ZONE)
 
-function new_widget(stage, width, height) {
-  const rect = jcrop.Rect.create(
-    from_coi(phyxo.coi.l, width),
-    from_coi(phyxo.coi.t, height),
-    from_coi(phyxo.coi.r, width),
-    from_coi(phyxo.coi.b, height)
-  )
-  stage.newWidget(rect, {})
+  drawPreviews(img, phyxo.coi ?? null)
+
+  stage.listen('crop.update', (widget) => {
+    drawPreviews(img, rectToEdges(widget.pos, img))
+  })
+
+  stage.listen('crop.change', (widget) => {
+    if (widget.pos.w < 1 || widget.pos.h < 1) {
+      stage.removeWidget(widget)
+      return
+    }
+
+    const edges = rectToEdges(widget.pos, img)
+    Object.keys(edges).forEach((edge) => $(`#${edge}`).val(edges[edge]))
+  })
+
+  stage.listen('crop.remove', () => {
+    $('#l,#t,#r,#b').val('')
+    drawPreviews(img, null)
+  })
+
+  if (phyxo.coi !== undefined) {
+    const { x, y, w, h } = edgesToRect(phyxo.coi, img)
+    stage.newWidget(jcrop.Rect.create(x, y, w, h))
+  }
 }
 
 $(function () {
-  if (phyxo === undefined || phyxo.coi === undefined) {
+  const img = document.getElementById('jcrop')
+  if (img === null) {
     return
   }
 
-  const $img = $('#jcrop')
-
-  if ($img.length > 0) {
-    const stage = jcrop.attach('jcrop')
-
-    $img.on('load', function () {
-      new_widget(stage, this.width, this.height)
-    })
-
-    new_widget(stage, $img.width(), $img.height())
-
-    stage.listen('crop.change', (widget, e) => {
-      const pos = widget.pos
-      $('#l').val(to_coi(pos.x, $img.width()))
-      $('#t').val(to_coi(pos.y, $img.height()))
-      $('#r').val(to_coi(pos.w, $img.width()))
-      $('#b').val(to_coi(pos.h, $img.height()))
-    })
-
-    stage.listen('crop.remove', (widget, e) => {
-      $('#l,#t,#r,#b').val('')
+  if (img.complete) {
+    initCenterOfInterest(img)
+  } else {
+    img.addEventListener('load', () => initCenterOfInterest(img), {
+      once: true,
     })
   }
 })

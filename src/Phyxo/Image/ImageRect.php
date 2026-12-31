@@ -51,21 +51,7 @@ class ImageRect
             return;
         }
 
-        $tlcrop = (int) floor($pixels / 2);
-
-        if ($coi !== '') {
-            $coil = (int) floor($this->r * DerivativeParams::charToFraction($coi[0]));
-            $coir = (int) ceil($this->r * DerivativeParams::charToFraction($coi[2]));
-            $availableL = $coil > $this->l ? $coil - $this->l : 0;
-            $availableR = $coir < $this->r ? $this->r - $coir : 0;
-            if ($availableL + $availableR >= $pixels) {
-                if ($availableL < $tlcrop) {
-                    $tlcrop = $availableL;
-                } elseif ($availableR < $tlcrop) {
-                    $tlcrop = $pixels - $availableR;
-                }
-            }
-        }
+        $tlcrop = $coi === '' ? intdiv($pixels, 2) : self::cropBefore($this->width(), $pixels, $coi[0], $coi[2]);
 
         $this->l += $tlcrop;
         $this->r -= $pixels - $tlcrop;
@@ -83,24 +69,21 @@ class ImageRect
             return;
         }
 
-        $tlcrop = (int) floor($pixels / 2);
-
-        if ($coi !== '') {
-            $coit = (int) floor($this->b * DerivativeParams::charToFraction($coi[1]));
-            $coib = (int) ceil($this->b * DerivativeParams::charToFraction($coi[3]));
-            $availableT = $coit > $this->t ? $coit - $this->t : 0;
-            $availableB = $coib < $this->b ? $this->b - $coib : 0;
-            if ($availableT + $availableB >= $pixels) {
-                if ($availableT < $tlcrop) {
-                    $tlcrop = $availableT;
-                } elseif ($availableB < $tlcrop) {
-                    $tlcrop = $pixels - $availableB;
-                }
-            }
-        }
+        $tlcrop = $coi === '' ? intdiv($pixels, 2) : self::cropBefore($this->height(), $pixels, $coi[1], $coi[3]);
 
         $this->t += $tlcrop;
         $this->b -= $pixels - $tlcrop;
+    }
+
+    /**
+     * Centers what is kept on the zone, within the limits of the photo. The administration shows a preview of it: keep
+     * admin/theme/src/js/crop-zone.ts in sync.
+     */
+    private static function cropBefore(int $length, int $pixels, string $start, string $end): int
+    {
+        $center = $length * (DerivativeParams::charToFraction($start) + DerivativeParams::charToFraction($end)) / 2;
+
+        return max(0, min($pixels, (int) round($center - ($length - $pixels) / 2)));
     }
 
     public function getLeft(): int

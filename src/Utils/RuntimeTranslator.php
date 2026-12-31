@@ -122,7 +122,7 @@ class RuntimeTranslator implements TranslatorInterface, TranslatorBagInterface, 
             if (str_contains(basename((string) $resource), MessageCatalogueInterface::INTL_DOMAIN_SUFFIX . '.')) {
                 $domain .= MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
             }
-            $cacheKey = str_replace('/', '_', implode('', [$resource, $locale, $domain]));
+            $cacheKey = str_replace('/', '_', implode('', [$resource, filemtime($resource), $locale, $domain]));
             $runtimeCatalogue = $this->cache->get($cacheKey, fn (ItemInterface $item): MessageCatalogue => $this->loader->load($resource, $locale, $domain));
             $catalogue->addCatalogue($runtimeCatalogue);
         }

@@ -1,0 +1,9 @@
+[
+  { "name": "portrait, no zone", "size": [1500, 2000], "edges": null, "crop": [0, 250, 1500, 1500] },
+  { "name": "portrait, zone in the lower half", "size": [1500, 2000], "edges": [0.88, 0.52, 0.96, 0.76], "crop": [0, 500, 1500, 1500] },
+  { "name": "portrait, zone slightly under the middle", "size": [1500, 2000], "edges": [0.2, 0.4, 0.4, 0.72], "crop": [0, 370, 1500, 1500] },
+  { "name": "portrait, zone at the top", "size": [1500, 2000], "edges": [0, 0, 1, 0.2], "crop": [0, 0, 1500, 1500] },
+  { "name": "landscape, zone on the left", "size": [4000, 1000], "edges": [0.2, 0, 0.4, 1], "crop": [700, 0, 1000, 1000] },
+  { "name": "landscape, zone at the right edge", "size": [4000, 1000], "edges": [0.8, 0.2, 1, 0.4], "crop": [3000, 0, 1000, 1000] },
+  { "name": "landscape, zone larger than the crop", "size": [4000, 1000], "edges": [0.2, 0, 1, 1], "crop": [1900, 0, 1000, 1000] }
+]

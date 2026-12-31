@@ -12,7 +12,13 @@
 namespace App\Tests\Utils;
 
 use App\Utils\RuntimeTranslator;
+use ReflectionProperty;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Translation\Formatter\MessageFormatter;
+use Symfony\Component\Translation\Loader\PhpFileLoader;
+use Symfony\Component\Translation\Translator;
 
 class RuntimeTranslatorTest extends KernelTestCase
 {
@@ -38,6 +44,31 @@ class RuntimeTranslatorTest extends KernelTestCase
         $translator = $this->getTranslatorWithThemeCatalogue();
 
         $this->assertSame('Hi john', $translator->trans('Welcome {username}', ['username' => 'john'], 'messages', 'en_GB'));
+    }
+
+    public function testAChangedCatalogueIsReadAgain(): void
+    {
+        $filesystem = new Filesystem();
+        $directory = sys_get_temp_dir() . '/' . uniqid('phyxo-translations-', true);
+        $catalogue = $directory . '/admin+intl-icu.fr_FR.php';
+        $cache = new ArrayAdapter();
+        $translate = function (string $text, int $modifiedAt) use ($filesystem, $catalogue, $cache): string {
+            $filesystem->dumpFile($catalogue, sprintf("<?php return ['Appearance' => '%s'];", $text));
+            touch($catalogue, $modifiedAt);
+            // each request is another process: only the cache is kept, not the files that Symfony keeps in memory without opcache
+            new ReflectionProperty(PhpFileLoader::class, 'cache')->setValue(null, []);
+            $translator = new RuntimeTranslator(new Translator('fr_FR'), $cache, new MessageFormatter());
+            $translator->addRuntimeResource('php', $catalogue, 'fr_FR', 'admin');
+
+            return $translator->trans('Appearance', [], 'admin');
+        };
+
+        try {
+            $this->assertSame('Aspect', $translate('Aspect', 1_000_000));
+            $this->assertSame('Apparence', $translate('Apparence', 1_000_060));
+        } finally {
+            $filesystem->remove($directory);
+        }
     }
 
     private function getTranslatorWithThemeCatalogue(): RuntimeTranslator

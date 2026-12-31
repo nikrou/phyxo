@@ -32,14 +32,31 @@
 		{{'The center of interest is the most meaningful zone in the photo.'|trans}}
 		{{'For photo sizes with crop, such as "Square", Phyxo will do its best to include the center of interest.'|trans}}
 		{{'By default, the center of interest is placed in the middle of the photo.'|trans}}
-		{{'Select a zone with your mouse to define a new center of interest.'|trans}}
 	    </p>
+	    <ul>
+		<li>{{'Drag the mouse over the photo to draw a zone, then move it or resize it with its handles.'|trans}}</li>
+		<li>{{'Press the Delete key to remove the zone.'|trans}}</li>
+		<li>{{'The photo sizes with crop are centered on the zone, within the limits of the photo. The other sizes do not change.'|trans}}</li>
+		<li>{{'Submit the form to save the zone.'|trans}}</li>
+	    </ul>
 	    <input type="hidden" id="l" name="l" value="{% if coi.l is defined %}{{coi.l}}{% endif %}">
 	    <input type="hidden" id="t" name="t" value="{% if coi.t is defined %}{{coi.t}}{% endif %}">
 	    <input type="hidden" id="r" name="r" value="{% if coi.r is defined %}{{coi.r}}{% endif %}">
 	    <input type="hidden" id="b" name="b" value="{% if coi.b is defined %}{{coi.b}}{% endif %}">
 
-	    <img id="jcrop" src="{{U_IMG}}" alt="{{ALT}}">
+	    <div class="d-flex flex-wrap align-items-start gap-3 mb-3">
+		{% if cropped_sizings %}
+		    <div>
+			<h4>{{'Preview'|trans}}</h4>
+			{% for sizing in cropped_sizings %}
+			    <canvas class="crop-preview" width="0" height="0" data-sizing="{{sizing|json_encode}}"></canvas>
+			{% endfor %}
+		    </div>
+		{% endif %}
+		<div>
+		    <img id="jcrop" src="{{U_IMG}}" alt="{{ALT}}">
+		</div>
+	    </div>
 
 	    <p>
 		<input class="btn btn-submit" type="submit" name="submit" value="{{'Submit'|trans}}">

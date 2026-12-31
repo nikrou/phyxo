@@ -157,6 +157,32 @@ class AdminPhotoAndNotificationTokenTest extends WebTestCase
         $this->assertNotEmpty($this->savedState()['coi']);
     }
 
+    public function testTheCenterOfInterestPageShowsOnlyTheCroppedSizes(): void
+    {
+        $crawler = $this->client->request('GET', sprintf('/admin/photo/%d/coi', $this->imageId));
+
+        $this->assertSame(['/media/var/photo-form-test-sq.jpg'], $crawler->filter('.fieldset img:not(#jcrop)')->extract(['src']));
+        $this->assertSame(['{"idealSize":[120,120],"minSize":[120,120],"maxCrop":1}'], $crawler->filter('canvas.crop-preview')->extract(['data-sizing']));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function photoPages(): iterable
+    {
+        yield 'properties' => ['/admin/photo/%d'];
+        yield 'center of interest' => ['/admin/photo/%d/coi'];
+        yield 'rotation' => ['/admin/photo/%d/rotate'];
+    }
+
+    #[DataProvider('photoPages')]
+    public function testThePagesOfAnUnknownPhotoAreNotFound(string $page): void
+    {
+        $this->client->request('GET', sprintf($page, $this->imageId + 1));
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
     public function testAPhotoIsRotated(): void
     {
         $before = $this->savedState();
