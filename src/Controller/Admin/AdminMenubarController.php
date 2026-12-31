@@ -77,7 +77,8 @@ class AdminMenubarController extends AbstractController
         $menu->loadRegisteredBlocks($eventDispatcher);
         $reg_blocks = $menu->getRegisteredBlocks();
 
-        $mb_conf = $conf['blk_menubar'] ?? [];
+        // a block registered since the last save has no saved position
+        $mb_conf = $this->makeConsecutive($reg_blocks, $conf['blk_menubar'] ?? []);
 
         foreach ($mb_conf as $id => $pos) {
             $hide = $request->request->get('hide_' . $id);
