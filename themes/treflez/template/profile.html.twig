@@ -19,7 +19,9 @@
 	    {% set form_buttons %}
 	    {{form_widget(form.validate)}}
 	    {{form_widget(form.cancel)}}
-	    {{form_widget(form.resetToDefault)}}
+	    {% if form.resetToDefault is defined %}
+		{{form_widget(form.resetToDefault)}}
+	    {% endif %}
 	    {% endset %}
 	    {{form_widget(form)}}
 

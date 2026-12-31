@@ -45,7 +45,6 @@ INSERT INTO phyxo_config (param,value,type,comment) VALUES ('picture_navigation_
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('picture_navigation_thumb','true','boolean','Display navigation thumbnails on picture page');
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('picture_menu','false','boolean','Show menubar on picture page');
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('picture_informations','{"author":true,"created_on":true,"posted_on":true,"dimensions":false,"file":false,"filesize":false,"tags":true,"albums":true,"visits":true,"rating_score":true,"privacy_level":true}','json','Information displayed on picture page');
-INSERT INTO phyxo_config (param,value,type,comment) VALUES ('week_starts_on','monday','string','Monday may not be the first day of the week');
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('updates_ignored','{"plugins":[],"themes":[],"languages":[]}','json','Extensions ignored for update');
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('order_by','[["date_available", "DESC"], ["file", "ASC"], ["id", "ASC"]]','json','default photo order');
 INSERT INTO phyxo_config (param,value,type,comment) VALUES ('order_by_inside_category','[["date_available", "DESC"], ["file", "ASC"], ["id", "ASC"]]','json','default photo order inside category');
@@ -68,6 +67,8 @@ INSERT INTO phyxo_config (param,value,type) VALUES ('upload_form_automatic_rotat
 INSERT INTO phyxo_config (param,value,type) VALUES ('top_number','15','integer');
 INSERT INTO phyxo_config (param,value,type) VALUES ('anti-flood_time','60','integer');
 INSERT INTO phyxo_config (param,value,type) VALUES ('comments_page_nb_comments','10','integer');
+INSERT INTO phyxo_config (param,value,type) VALUES ('authorize_remembering','true','boolean');
+INSERT INTO phyxo_config (param,value,type) VALUES ('never_delete_originals','false','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('newcat_default_commentable','true','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('newcat_default_visible','true','boolean');
 INSERT INTO phyxo_config (param,value,type) VALUES ('newcat_default_status','public','string');

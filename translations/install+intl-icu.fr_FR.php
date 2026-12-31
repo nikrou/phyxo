@@ -36,7 +36,6 @@ return array (
   'Hope to see you back soon.' => 'En espérant vous revoir très prochainement.',
   'Congratulations, Phyxo installation is completed' => 'Félicitations, l\'installation de Phyxo est terminée',
   'Just another Phyxo gallery' => 'Une galerie Phyxo de plus',
-  'Welcome to my photo gallery' => 'Bienvenue sur ma galerie photo',
   'Welcome to your new installation of Phyxo!' => 'Bienvenue sur votre nouvelle installation de Phyxo !',
   'Don\'t hesitate to consult our forums for any help : %s' => 'N\'hésitez pas à consulter nos forums si vous avez le moindre problème : %s',
   'Database type' => 'Type de base de données',

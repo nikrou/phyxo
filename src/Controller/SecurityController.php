@@ -13,6 +13,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Events\ActivationKeyEvent;
+use App\Events\UserRegisteredEvent;
 use App\Form\ForgotPasswordType;
 use App\Form\PasswordResetType;
 use App\Form\UserProfileType;
@@ -61,14 +62,20 @@ class SecurityController extends AbstractController
         $token = $csrfTokenManager->getToken('authenticate');
 
         $tpl_params = array_merge($tpl_params, [
-            'AUTHORIZE_REMEMBERING' => $conf['authorize_remembering'],
             'login_route' => $this->generateUrl('login'),
-            'register_route' => $this->generateUrl('register'),
             'password_route' => $this->generateUrl('forgot_password'),
             'last_username' => $last_username,
             'csrf_token' => $token,
             'errors' => $error instanceof AuthenticationException ? $translator->trans('Invalid credentials') : '',
         ]);
+
+        if ($conf['authorize_remembering']) {
+            $tpl_params['AUTHORIZE_REMEMBERING'] = true;
+        }
+
+        if ($conf['allow_user_registration']) {
+            $tpl_params['register_route'] = $this->generateUrl('register');
+        }
 
         $status_code = 200;
         if ($request->getSession()->has('_redirect')) {
@@ -90,8 +97,14 @@ class SecurityController extends AbstractController
         UserPasswordHasherInterface $passwordHasher,
         UserAuthenticatorInterface $userAuthenticator,
         LoginFormAuthenticator $loginFormAuthenticator,
+        Conf $conf,
+        EventDispatcherInterface $dispatcher,
         array $publicTemplates,
     ): Response {
+        if (!$conf['allow_user_registration']) {
+            throw $this->createNotFoundException('Registration is disabled.');
+        }
+
         $tpl_params = [];
         $form = $this->createForm(UserRegistrationType::class);
         $form->handleRequest($request);
@@ -107,6 +120,7 @@ class SecurityController extends AbstractController
 
             try {
                 $appUserService->register($user);
+                $dispatcher->dispatch(new UserRegisteredEvent($user));
 
                 return $userAuthenticator->authenticateUser($user, $loginFormAuthenticator, $request);
             } catch (Exception $e) {
@@ -129,11 +143,15 @@ class SecurityController extends AbstractController
         UserPasswordHasherInterface $passwordHasher,
         AppUserService $appUserService,
         TranslatorInterface $translator,
+        Conf $conf,
         array $publicTemplates,
     ): Response {
         $tpl_params = [];
         /** @var Form $form */
-        $form = $this->createForm(UserProfileType::class, $appUserService->getUser());
+        $form = $this->createForm(UserProfileType::class, $appUserService->getUser(), [
+            UserProfileType::WITH_PREFERENCES_OPTION => $conf['allow_user_customization'],
+            UserProfileType::RESET_BUTTON => $conf['allow_user_customization'],
+        ]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {

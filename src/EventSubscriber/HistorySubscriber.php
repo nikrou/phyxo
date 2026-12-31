@@ -49,6 +49,10 @@ class HistorySubscriber implements EventSubscriberInterface
             return;
         }
 
+        if (!$this->userMapper->isAdmin() && !$this->appUserService->isGuest() && !$this->conf['log']) {
+            return;
+        }
+
         $now = new DateTime();
         $history = new History();
         $history->setDate($now);

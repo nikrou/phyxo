@@ -6,7 +6,7 @@
   <li class="breadcrumb-item">
     <a href="{{ path('admin_users') }}">{{'Users'|trans}}</a>
   </li>
-  <li class="breadcrumb-item">{{'Add new user'|trans}}</li>
+  <li class="breadcrumb-item">{{(add_user is defined ? 'Add new user' : 'Edit user')|trans}}</li>
 {% endblock %}
 
 {% block content %}

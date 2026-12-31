@@ -11,7 +11,9 @@
 
 namespace App\Tests\Functional\Admin;
 
+use App\Entity\Album;
 use App\Entity\Comment;
+use App\Entity\Config;
 use App\Entity\Language;
 use App\Entity\Theme;
 use App\Entity\User;
@@ -187,6 +189,229 @@ class AdminConfigurationValuesTest extends WebTestCase
         $this->assertResponseStatusCodeSame(422);
         $this->assertSelectorExists('.comments-settings.show .invalid-feedback');
         $this->assertTrue($this->savedValue('activate_comments'));
+    }
+
+    /**
+     * @param list<string>       $criteria
+     * @param list<list<string>> $orderInsideAlbum
+     * @param list<list<string>> $order
+     */
+    #[TestWith([['name ASC', 'id DESC'], [['name', 'ASC'], ['id', 'DESC']], [['name', 'ASC'], ['id', 'DESC']]])]
+    #[TestWith([['rank ASC', '', 'name ASC'], [['rank', 'ASC'], ['name', 'ASC']], [['name', 'ASC']]])]
+    #[TestWith([['rank ASC'], [['rank', 'ASC']], [['id', 'ASC']]])]
+    public function testTheDefaultOrderOfThePhotosIsSaved(array $criteria, array $orderInsideAlbum, array $order): void
+    {
+        $this->saveGeneral('photos', ['order_by' => $criteria]);
+
+        $this->assertResponseRedirects('/admin/configuration');
+        $this->assertSame($orderInsideAlbum, $this->savedValue('order_by_inside_category'));
+        $this->assertSame($order, $this->savedValue('order_by'));
+        $crawler = $this->client->followRedirect();
+        $this->assertCount(count($orderInsideAlbum), $crawler->filter('.order-criteria li'));
+    }
+
+    public function testTheGeneralSettingsAreSaved(): void
+    {
+        $this->assertTrue($this->savedValue('rate'));
+
+        $this->saveGeneral('rating', []);
+        $this->assertFalse($this->savedValue('rate'));
+        $this->assertFalse($this->savedValue('rate_anonymous'));
+
+        $this->saveGeneral('gallery', ['gallery_title' => 'Holidays']);
+        $this->assertSame('Holidays', $this->savedValue('gallery_title'));
+
+        $this->saveGeneral('mails', ['mail_theme' => 'dark']);
+        $this->assertSame('dark', $this->savedValue('mail_theme'));
+    }
+
+    #[TestWith(['/admin/configuration', 'general_configuration'])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration'])]
+    public function testSavingAPageWithoutAChangeKeepsTheValues(string $url, string $formName): void
+    {
+        $this->setGalleryTitle();
+        $form = $this->client->request('GET', $url)->filter(sprintf('form[name="%s"]', $formName))->form();
+        $before = $this->savedParameters();
+
+        $this->client->submit($form);
+
+        $this->assertResponseRedirects($url);
+        // the sender of the mails is not in a new installation
+        $this->assertSame([], array_filter(array_diff_key($this->savedParameters(), $before)));
+        $this->assertSame($before, array_intersect_key($this->savedParameters(), $before));
+    }
+
+    /**
+     * @param array<string, string|bool> $values
+     * @param array<string, mixed>       $expected
+     */
+    #[TestWith(['/admin/configuration', 'general_configuration', 'gallery', ['allow_html_descriptions' => false], ['allow_html_descriptions' => false]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'albums', ['newcat_default_status' => 'private', 'inheritance_by_default' => true, 'newcat_default_visible' => false], ['newcat_default_status' => 'private', 'inheritance_by_default' => true, 'newcat_default_visible' => false]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'representatives', ['allow_random_representative' => true], ['allow_random_representative' => true]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'uploads', ['upload_form_automatic_rotation' => false, 'upload_form_all_types' => true, 'use_exif' => false, 'use_iptc' => true, 'allow_html_in_metadata' => true], ['upload_form_automatic_rotation' => false, 'upload_form_all_types' => true, 'use_exif' => false, 'use_iptc' => true, 'allow_html_in_metadata' => true]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'users', ['guest_access' => false, 'authorize_remembering' => false], ['guest_access' => false, 'authorize_remembering' => false]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'deletions', ['never_delete_originals' => true], ['never_delete_originals' => true]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'history', ['nb_logs_page' => '50'], ['nb_logs_page' => 50]])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'mails', ['mail_sender_name' => 'Holidays', 'mail_sender_email' => 'gallery@example.org'], ['mail_sender_name' => 'Holidays', 'mail_sender_email' => 'gallery@example.org']])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'main_page', ['show_thumbnail_caption' => false, 'top_number' => '30', 'paginate_pages_around' => '3', 'level_separator' => ' > '], ['show_thumbnail_caption' => false, 'top_number' => 30, 'paginate_pages_around' => 3, 'level_separator' => ' > ']])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'photo_page', ['derivative_default_size' => 'large', 'show_exif' => false, 'show_iptc' => true], ['derivative_default_size' => 'large', 'show_exif' => false, 'show_iptc' => true]])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'tag_lists', ['tags_default_display_mode' => 'letters', 'full_tag_cloud_items_number' => '100', 'tag_letters_column_number' => '3', 'menubar_tag_cloud_items_number' => '10', 'content_tag_cloud_items_number' => '5'], ['tags_default_display_mode' => 'letters', 'full_tag_cloud_items_number' => 100, 'tag_letters_column_number' => 3, 'menubar_tag_cloud_items_number' => 10, 'content_tag_cloud_items_number' => 5]])]
+    public function testTheSettingsOfTheOldConfigurationFileAreSaved(string $url, string $formName, string $group, array $values, array $expected): void
+    {
+        $this->submitSettings($url, $formName, $group, $values);
+
+        $this->assertResponseRedirects($url);
+        foreach ($expected as $param => $value) {
+            $this->assertSame($value, $this->savedValue($param), $param);
+        }
+    }
+
+    #[TestWith(['/admin/configuration', 'general_configuration', 'mails', 'mail_sender_email', 'not an address'])]
+    #[TestWith(['/admin/configuration', 'general_configuration', 'history', 'nb_logs_page', '0'])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'main_page', 'level_separator', '<script>'])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'tag_lists', 'tag_letters_column_number', '0'])]
+    #[TestWith(['/admin/configuration/display', 'display_configuration', 'tag_lists', 'menubar_tag_cloud_items_number', ''])]
+    public function testAnInvalidSettingOfTheOldConfigurationFileIsNotSaved(string $url, string $formName, string $group, string $param, string $value): void
+    {
+        $before = $this->savedValue($param);
+
+        $this->submitSettings($url, $formName, $group, [$param => $value]);
+
+        $this->assertSelectorExists('.invalid-feedback');
+        $this->assertSame($before, $this->savedValue($param));
+    }
+
+    /**
+     * @param array<string, string|bool> $values
+     */
+    private function submitSettings(string $url, string $formName, string $group, array $values): void
+    {
+        $this->setGalleryTitle();
+        $form = $this->client->request('GET', $url)->filter(sprintf('form[name="%s"]', $formName))->form();
+        foreach ($values as $param => $value) {
+            $form->setValues([sprintf('%s[%s][%s]', $formName, $group, $param) => $value]);
+        }
+
+        $this->client->submit($form);
+    }
+
+    /**
+     * Set by the installer in a real gallery.
+     */
+    private function setGalleryTitle(): void
+    {
+        $conf = static::getContainer()->get(Conf::class);
+        $this->assertInstanceOf(Conf::class, $conf);
+        $conf->addOrUpdateParam('gallery_title', 'Phyxo gallery', ConfEnum::STRING);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function savedParameters(): array
+    {
+        $this->getEntityManager()->clear();
+        $parameters = [];
+        foreach ($this->getEntityManager()->getRepository(Config::class)->findAll() as $config) {
+            $parameters[(string) $config->getParam()] = json_decode((string) $config->getValue(), true) ?? $config->getValue();
+        }
+
+        return $parameters;
+    }
+
+    #[TestWith(['/admin/configuration/default', 'user_infos[user_preferences]'])]
+    #[TestWith(['/admin/users/%d/edit', 'user_profile[user_infos][user_preferences]'])]
+    public function testTheDisplayPreferencesOfAUserFollowTheSwitches(string $url, string $fields): void
+    {
+        $guest = $this->getEntityManager()->getRepository(User::class)->findOneBy(['username' => 'guest']);
+        $this->assertInstanceOf(User::class, $guest);
+
+        foreach ([true, false] as $checked) {
+            $crawler = $this->client->request('GET', sprintf($url, $guest->getId()));
+            $form = $crawler->filter('form:has([name$="[nb_image_page]"])')->selectButton(strstr($fields, '[', true) . '[validate]')->form();
+            $form->setValues([$fields . '[expand]' => $checked, $fields . '[show_nb_comments]' => $checked, $fields . '[show_nb_hits]' => !$checked]);
+            $this->client->submit($form);
+
+            $this->assertResponseRedirects();
+            $this->getEntityManager()->clear();
+            $userInfos = $this->getEntityManager()->find(User::class, $guest->getId())?->getUserInfos();
+            $this->assertSame([$checked, $checked, !$checked], [$userInfos?->wantExpand(), $userInfos?->getShowNbComments(), $userInfos?->getShowNbHits()]);
+        }
+    }
+
+    public function testTheNewAlbumsFollowTheSettingOfTheComments(): void
+    {
+        $this->saveGeneral('albums', ['newcat_default_status' => 'public']);
+        $this->createAlbumFromTheAdmin('Without comments');
+
+        $this->saveGeneral('albums', ['newcat_default_status' => 'public', 'newcat_default_commentable' => '1']);
+        $this->createAlbumFromTheAdmin('With comments');
+
+        $this->assertFalse($this->isCommentable('Without comments'));
+        $this->assertTrue($this->isCommentable('With comments'));
+    }
+
+    private function createAlbumFromTheAdmin(string $name): void
+    {
+        $form = $this->client->request('GET', '/admin/albums')->filter('form:has(input[name="album_name"])')->form();
+        $this->client->submit($form, ['album_name' => $name]);
+        $this->assertResponseRedirects('/admin/albums');
+    }
+
+    private function isCommentable(string $name): bool
+    {
+        $this->getEntityManager()->clear();
+        $album = $this->getEntityManager()->getRepository(Album::class)->findOneBy(['name' => $name]);
+        $this->assertInstanceOf(Album::class, $album);
+
+        return (bool) $album->isCommentable();
+    }
+
+    public function testTheTagsOfTheTitleAreRemovedWhenHtmlIsNotAllowed(): void
+    {
+        $conf = static::getContainer()->get(Conf::class);
+        $this->assertInstanceOf(Conf::class, $conf);
+        $conf->addOrUpdateParam('allow_html_descriptions', false, ConfEnum::BOOLEAN);
+
+        $this->saveGeneral('gallery', ['gallery_title' => '<b>Holidays</b>']);
+        $this->assertSame('Holidays', $this->savedValue('gallery_title'));
+
+        $this->saveGeneral('gallery', ['gallery_title' => '<b></b>']);
+        $this->assertResponseStatusCodeSame(422);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    #[TestWith(['gallery', ['gallery_title' => '']])]
+    #[TestWith(['photos', ['order_by' => ['']]])]
+    #[TestWith(['photos', ['order_by' => ['password ASC']]])]
+    #[TestWith(['mails', ['mail_theme' => '../secret']])]
+    public function testAnInvalidGeneralSettingIsShownAndNotSaved(string $group, array $values): void
+    {
+        $title = $this->savedValue('gallery_title');
+        $order = $this->savedValue('order_by');
+
+        $this->saveGeneral($group, $values);
+
+        $this->assertResponseStatusCodeSame(422);
+        $this->assertSelectorExists('.settings-group .invalid-feedback');
+        $this->assertSame($title, $this->savedValue('gallery_title'));
+        $this->assertSame($order, $this->savedValue('order_by'));
+        $this->assertSame('clear', $this->savedValue('mail_theme'));
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function saveGeneral(string $group, array $values): void
+    {
+        $form = $this->client->request('GET', '/admin/configuration')->selectButton('Save Settings')->form();
+        $data = $form->getPhpValues()['general_configuration'];
+        // set by the installer in a real gallery
+        $data['gallery']['gallery_title'] = 'Phyxo gallery';
+        $data[$group] = $values;
+        $this->client->request('POST', $form->getUri(), ['general_configuration' => $data]);
     }
 
     private function saveSizes(bool $resizeOriginals): void

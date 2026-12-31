@@ -22,6 +22,7 @@ use App\Repository\ThemeRepository;
 use App\Repository\UserRepository;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -37,6 +38,7 @@ class UserInfosType extends AbstractType
     final public const string IS_WEBMASTER_OPTION = 'is_webmaster';
     final public const string TITLE_OPTION = 'title';
     final public const string FORM_GROUP_OPTION = 'form_group';
+    final public const string WITH_SWITCHES_OPTION = 'with_switches';
     final public const string WITH_SUBMIT_BUTTONS_OPTION = 'with_submit_buttons';
 
     public function __construct(
@@ -106,36 +108,13 @@ class UserInfosType extends AbstractType
                 'constraints' => [new Assert\NotBlank(), new Assert\PositiveOrZero()],
             ]
         );
-        $fields->add(
-            'expand',
-            ChoiceType::class,
-            [
-                'label' => 'Expand all albums',
-                'choices' => ['Yes' => true, 'No' => false],
-                'expanded' => true,
-                'required' => true,
-            ]
-        );
-        $fields->add(
-            'show_nb_comments',
-            ChoiceType::class,
-            [
-                'label' => 'Show number of comments',
-                'choices' => ['Yes' => true, 'No' => false],
-                'expanded' => true,
-                'required' => true,
-            ]
-        );
-        $fields->add(
-            'show_nb_hits',
-            ChoiceType::class,
-            [
-                'label' => 'Show number of hits',
-                'choices' => ['Yes' => true, 'No' => false],
-                'expanded' => true,
-                'required' => true,
-            ]
-        );
+        foreach (['expand' => 'Expand all albums', 'show_nb_comments' => 'Show number of comments', 'show_nb_hits' => 'Show number of hits'] as $name => $label) {
+            if ($options[self::WITH_SWITCHES_OPTION]) {
+                $fields->add($name, CheckboxType::class, ['label' => $label, 'required' => false]);
+            } else {
+                $fields->add($name, ChoiceType::class, ['label' => $label, 'choices' => ['Yes' => true, 'No' => false], 'expanded' => true, 'required' => true]);
+            }
+        }
 
         if ($options[self::FORM_GROUP_OPTION]) {
             $builder->add('user_preferences', FormGroupType::class, [
@@ -165,6 +144,7 @@ class UserInfosType extends AbstractType
             self::TITLE_OPTION => 'Preferences',
             self::FORM_GROUP_OPTION => true,
             self::WITH_SUBMIT_BUTTONS_OPTION => true,
+            self::WITH_SWITCHES_OPTION => false,
             self::IN_ADMIN_OPTION => false,
             self::IS_WEBMASTER_OPTION => false,
             'data_class' => UserInfosModel::class,
@@ -174,6 +154,7 @@ class UserInfosType extends AbstractType
         $resolver->setAllowedTypes(self::TITLE_OPTION, 'string');
         $resolver->setAllowedTypes(self::FORM_GROUP_OPTION, 'bool');
         $resolver->setAllowedTypes(self::WITH_SUBMIT_BUTTONS_OPTION, 'bool');
+        $resolver->setAllowedTypes(self::WITH_SWITCHES_OPTION, 'bool');
         $resolver->setAllowedTypes(self::IN_ADMIN_OPTION, 'bool');
     }
 }

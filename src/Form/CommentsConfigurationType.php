@@ -29,6 +29,8 @@ use Symfony\Component\Validator\Constraints\Range;
 
 class CommentsConfigurationType extends AbstractType
 {
+    use CollapsibleSettingsTrait;
+
     private const string SETTINGS_CLASS = 'comments-settings';
 
     #[Override]
@@ -134,19 +136,5 @@ class CommentsConfigurationType extends AbstractType
                 'novalidate' => 'novalidate',
             ],
         ]);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function toggle(string $target): array
-    {
-        return ['data-bs-toggle' => 'collapse', 'data-bs-target' => $target];
-    }
-
-    private function collapse(FormView $view, bool $shown): void
-    {
-        $class = $view->vars['row_attr']['class'] ?? '';
-        $view->vars['row_attr']['class'] = trim($class . ' mb-3 collapse' . ($shown ? ' show' : ''));
     }
 }

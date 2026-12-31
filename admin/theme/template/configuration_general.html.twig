@@ -1,0 +1,44 @@
+{% trans_default_domain 'admin' %}
+{% extends "__layout.html.twig" %}
+{% form_theme form with ['_form_theme.html.twig', _self] %}
+
+{% block _general_configuration_photos_order_by_row %}
+    <div class="order-criteria" id="{{ id }}" data-prototype="{{ form_row(prototype)|e('html_attr') }}" data-next-index="{{ form|length }}">
+	{{ form_errors(form) }}
+	<ol>
+	    {% for criterion in form %}
+		{{ form_row(criterion) }}
+	    {% endfor %}
+	</ol>
+	{% do form.setRendered() %}
+	<button type="button" class="btn btn-secondary btn-icon" data-add-criterion>{{ include('_icon.html.twig', {name: 'add'}, with_context: false) }}{{'Add a criteria'|trans({}, 'admin')}}</button>
+    </div>
+{% endblock %}
+
+{% block _general_configuration_photos_order_by_entry_row %}
+    <li>
+	{{ form_widget(form) }}
+	<button type="button" class="btn btn-icon" data-remove-criterion aria-label="{{'Remove this criterion'|trans({}, 'admin')}}">{{ include('_icon.html.twig', {name: 'close'}, with_context: false) }}</button>
+	{{ form_errors(form) }}
+    </li>
+{% endblock %}
+
+{% block title %}{{'General'|trans}} - {{parent()}}{% endblock %}
+
+{% block breadcrumb %}{% endblock %}
+
+{% block content %}
+    {{form_start(form, {attr: {class: 'settings'}})}}
+	<div class="page-header">
+	    <h1>{{'General'|trans}}</h1>
+	</div>
+
+	{{form_rest(form)}}
+
+	<div class="settings-actions">
+	    <span class="unsaved-changes" role="status" hidden>{{'Unsaved changes'|trans}}</span>
+	    <a class="btn btn-cancel" href="{{ path('admin_configuration_general') }}">{{'Cancel'|trans}}</a>
+	    <button type="submit" class="btn btn-submit" name="submit">{{'Save Settings'|trans}}</button>
+	</div>
+    {{form_end(form)}}
+{% endblock %}

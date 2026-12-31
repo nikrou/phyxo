@@ -1,18 +1,16 @@
 @use 'bootstrap' as *;
 
 .settings {
-  max-width: 60rem;
+  max-width: 45rem;
 }
 
 .settings-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 2.5rem;
+  max-width: 45rem;
   padding: 1.625rem 0;
   border-top: 1px solid $border-color;
 
   .settings-group-header {
-    flex: 1 1 13.75rem;
+    margin-bottom: 0.5rem;
 
     h2 {
       margin: 0;
@@ -24,12 +22,6 @@
       color: $gray-600;
       font-size: 0.875rem;
     }
-  }
-
-  .settings-group-fields {
-    flex: 3 1 26.25rem;
-    min-width: 0;
-    max-width: 37.5rem;
   }
 
   // every field of an administrator's settings has a value: the mark of the required fields tells nothing
@@ -83,6 +75,37 @@ div:first-child > .settings-group {
   > textarea.form-control {
     width: 100%;
     margin-top: 0.5rem;
+  }
+
+  @include media-breakpoint-down(sm) {
+    > .form-control:not([type='number']) {
+      grid-column: 1 / -1;
+      width: 100%;
+      margin-top: 0.5rem;
+    }
+  }
+}
+
+.order-criteria {
+  display: block;
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .form-select {
+    flex: 1 1 12rem;
+    max-width: 24rem;
   }
 }
 

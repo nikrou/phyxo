@@ -44,6 +44,19 @@ class ConfToDisplayConfigurationTransformer implements DataTransformerInterface
 
         $model->setPictureInformations($conf['picture_informations']);
 
+        $model->show_thumbnail_caption = $conf['show_thumbnail_caption'];
+        $model->show_exif = $conf['show_exif'];
+        $model->show_iptc = $conf['show_iptc'];
+        $model->top_number = $conf['top_number'];
+        $model->paginate_pages_around = $conf['paginate_pages_around'];
+        $model->menubar_tag_cloud_items_number = $conf['menubar_tag_cloud_items_number'];
+        $model->content_tag_cloud_items_number = $conf['content_tag_cloud_items_number'];
+        $model->full_tag_cloud_items_number = $conf['full_tag_cloud_items_number'];
+        $model->tag_letters_column_number = $conf['tag_letters_column_number'];
+        $model->level_separator = $conf['level_separator'];
+        $model->derivative_default_size = $conf['derivative_default_size'];
+        $model->tags_default_display_mode = $conf['tags_default_display_mode'];
+
         return $model;
     }
 
@@ -67,6 +80,18 @@ class ConfToDisplayConfigurationTransformer implements DataTransformerInterface
             'picture_navigation_thumb' => ['value' => $displayConfigurationModel->getPictureNavigationThumb(), 'type' => ConfEnum::BOOLEAN],
             'picture_menu' => ['value' => $displayConfigurationModel->getPictureMenu(), 'type' => ConfEnum::BOOLEAN],
             'picture_informations' => ['value' => $displayConfigurationModel->getPictureInformations(), 'type' => ConfEnum::JSON],
+            'show_thumbnail_caption' => ['value' => $displayConfigurationModel->show_thumbnail_caption, 'type' => ConfEnum::BOOLEAN],
+            'show_exif' => ['value' => $displayConfigurationModel->show_exif, 'type' => ConfEnum::BOOLEAN],
+            'show_iptc' => ['value' => $displayConfigurationModel->show_iptc, 'type' => ConfEnum::BOOLEAN],
+            'top_number' => ['value' => $displayConfigurationModel->top_number, 'type' => ConfEnum::INTEGER],
+            'paginate_pages_around' => ['value' => $displayConfigurationModel->paginate_pages_around, 'type' => ConfEnum::INTEGER],
+            'menubar_tag_cloud_items_number' => ['value' => $displayConfigurationModel->menubar_tag_cloud_items_number, 'type' => ConfEnum::INTEGER],
+            'content_tag_cloud_items_number' => ['value' => $displayConfigurationModel->content_tag_cloud_items_number, 'type' => ConfEnum::INTEGER],
+            'full_tag_cloud_items_number' => ['value' => $displayConfigurationModel->full_tag_cloud_items_number, 'type' => ConfEnum::INTEGER],
+            'tag_letters_column_number' => ['value' => $displayConfigurationModel->tag_letters_column_number, 'type' => ConfEnum::INTEGER],
+            'level_separator' => ['value' => $displayConfigurationModel->level_separator ?? '', 'type' => ConfEnum::STRING],
+            'derivative_default_size' => ['value' => $displayConfigurationModel->derivative_default_size, 'type' => ConfEnum::STRING],
+            'tags_default_display_mode' => ['value' => $displayConfigurationModel->tags_default_display_mode, 'type' => ConfEnum::STRING],
         ];
     }
 }

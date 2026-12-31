@@ -15,11 +15,13 @@ use App\Entity\Language;
 use App\Entity\Theme;
 use App\Entity\User;
 use App\Entity\UserInfos;
+use App\Enum\ConfEnum;
 use App\Enum\UserPrivacyLevelType;
 use App\Enum\UserStatusType;
 use App\Tests\Factory\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -38,6 +40,7 @@ class ProfileTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = static::createClient();
+        $this->allowCustomization(true);
     }
 
     public function testProfilePageIsDisplayed(): void
@@ -176,8 +179,80 @@ class ProfileTest extends WebTestCase
         $this->assertSame(UserPrivacyLevelType::DEFAULT, $userInfos->getLevel());
     }
 
+    public function testTheProfileHasNoPreferencesWhenCustomizationIsDisabled(): void
+    {
+        $this->createThemeAndLanguage();
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+        $formWithPreferences = $this->client->request('GET', '/profile')->selectButton('user_profile[validate]')->form()->getPhpValues();
+        $this->allowCustomization(false);
+
+        $this->client->request('GET', '/profile');
+        $this->assertResponseIsSuccessful();
+        $this->assertSelectorNotExists('[name^="user_profile[user_infos]"]');
+        $this->assertSelectorNotExists('[name="user_profile[resetToDefault]"]');
+
+        $this->client->submitForm('user_profile[validate]', [
+            'user_profile[user_fields][current_password]' => self::PASSWORD,
+            'user_profile[user_fields][mail_address]' => 'new-address@example.org',
+        ]);
+        $this->assertResponseRedirects('/profile');
+        $userInfos = $this->getUserInfosFromDatabase($user);
+        $this->assertSame('new-address@example.org', $userInfos->getUser()->getMailAddress());
+        $this->assertSame([15, 7, 'treflez', 'en_GB'], [$userInfos->getNbImagePage(), $userInfos->getRecentPeriod(), $userInfos->getTheme(), $userInfos->getLanguage()]);
+
+        $formWithPreferences['user_profile']['user_fields']['current_password'] = self::PASSWORD;
+        $formWithPreferences['user_profile']['user_infos']['user_preferences']['nb_image_page'] = '42';
+        $this->client->request('POST', '/profile', $formWithPreferences);
+        $this->assertSame(15, $this->getUserInfosFromDatabase($user)->getNbImagePage());
+    }
+
+    public function testAUserCannotChangeAnotherAccount(): void
+    {
+        $this->createThemeAndLanguage();
+        $user = $this->createUser();
+        $webmaster = UserFactory::new(['username' => 'webmaster', 'mail_address' => 'webmaster@example.org'])
+            ->withUserInfos(['theme' => 'treflez', 'language' => 'en_GB', 'status' => UserStatusType::WEBMASTER])
+            ->create();
+        $password = $webmaster->getPassword();
+        $this->client->loginUser($user);
+
+        $form = $this->client->request('GET', '/profile')->selectButton('user_profile[validate]')->form();
+        $values = $form->getPhpValues();
+        $values['user_profile']['id'] = (string) $webmaster->getId();
+        $values['user_profile']['user_fields']['current_password'] = self::PASSWORD;
+        $values['user_profile']['user_fields']['new_password'] = ['first' => 'an0ther-Passw0rd', 'second' => 'an0ther-Passw0rd'];
+        $values['user_profile']['user_fields']['mail_address'] = 'john@example.org';
+        $this->client->request($form->getMethod(), $form->getUri(), $values);
+
+        $account = $this->getUserInfosFromDatabase($webmaster)->getUser();
+        $this->assertSame('webmaster@example.org', $account->getMailAddress());
+        $this->assertSame($password, $account->getPassword());
+        $this->assertSelectorTextContains('form[name="user_profile"]', 'This form should not contain extra fields.');
+    }
+
+    public function testAUserCanChangeTheirPassword(): void
+    {
+        $this->createThemeAndLanguage();
+        $user = $this->createUser();
+        $this->client->loginUser($user);
+
+        $this->client->request('GET', '/profile');
+        $this->client->submitForm('user_profile[validate]', [
+            'user_profile[user_fields][current_password]' => self::PASSWORD,
+            'user_profile[user_fields][new_password][first]' => 'an0ther-Passw0rd',
+            'user_profile[user_fields][new_password][second]' => 'an0ther-Passw0rd',
+        ]);
+
+        $this->assertResponseRedirects('/profile');
+        /** @var UserPasswordHasherInterface $passwordHasher */
+        $passwordHasher = static::getContainer()->get(UserPasswordHasherInterface::class);
+        $this->assertTrue($passwordHasher->isPasswordValid($this->getUserInfosFromDatabase($user)->getUser(), 'an0ther-Passw0rd'));
+    }
+
     public function testAdminCanStillEditStatusAndLevel(): void
     {
+        $this->allowCustomization(false);
         $this->createThemeAndLanguage();
         $user = $this->createUser();
         $admin = UserFactory::new(['username' => 'admin'])
@@ -191,6 +266,13 @@ class ProfileTest extends WebTestCase
         $this->assertResponseIsSuccessful();
         $this->assertSelectorExists('[name="user_profile[user_infos][user_preferences][status]"]');
         $this->assertSelectorExists('[name="user_profile[user_infos][user_preferences][level]"]');
+    }
+
+    private function allowCustomization(bool $allowed): void
+    {
+        /** @var Conf $conf */
+        $conf = static::getContainer()->get(Conf::class);
+        $conf->addOrUpdateParam('allow_user_customization', $allowed, ConfEnum::BOOLEAN);
     }
 
     private function getUserInfosFromDatabase(User $user): UserInfos

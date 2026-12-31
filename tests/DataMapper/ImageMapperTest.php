@@ -13,8 +13,11 @@ namespace App\Tests\DataMapper;
 
 use App\DataMapper\ImageMapper;
 use App\Entity\Image;
+use App\Enum\ConfEnum;
 use App\Tests\Functional\GalleryFixturesTrait;
 use Override;
+use PHPUnit\Framework\Attributes\TestWith;
+use Phyxo\Conf;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Zenstruck\Foundry\Test\Factories;
@@ -62,6 +65,25 @@ class ImageMapperTest extends KernelTestCase
         $this->getEntityManager()->clear();
         $images = $this->getEntityManager()->getRepository(Image::class)->findAll();
         $this->assertSame([$kept->getId()], array_map(static fn (Image $image): ?int => $image->getId(), $images));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testTheOriginalFileIsKeptWhenTheSettingAsksForIt(bool $neverDelete): void
+    {
+        $this->createUser('john');
+        $image = $this->createImageWithFile('Beach');
+        /** @var Conf $conf */
+        $conf = static::getContainer()->get(Conf::class);
+        $conf->addOrUpdateParam('never_delete_originals', $neverDelete, ConfEnum::BOOLEAN);
+
+        /** @var ImageMapper $imageMapper */
+        $imageMapper = static::getContainer()->get(ImageMapper::class);
+        $this->assertSame(1, $imageMapper->deleteElements([(int) $image->getId()], true));
+
+        $this->assertSame($neverDelete, is_file($this->getFile('Beach')));
+        $this->getEntityManager()->clear();
+        $this->assertSame([], $this->getEntityManager()->getRepository(Image::class)->findAll());
     }
 
     private function createImageWithFile(string $name): Image

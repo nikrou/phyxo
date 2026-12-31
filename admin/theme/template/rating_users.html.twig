@@ -40,7 +40,7 @@
 	{{ include('_navigation_bar.html.twig') }}
     {% endif %}
 
-    <table class="table table-hover table-striped">
+    <table class="table table-hover table-striped stacked-table">
 	<thead>
 	    <tr>
 		<th>{{'Username'|trans}}</th>
@@ -60,14 +60,14 @@
 	    {% for user, rating in ratings %}
 		<tr id="rate-{{rating.md5sum}}">
 		    <td>{{user}}</td>
-		    <td title="First: {{rating.first_date|date}}">{{rating.last_date|date}}</td>
-		    <td>{{rating.count}}</td>
-		    <td>{{rating.avg}}</td>
-		    <td>{{rating.cv}}</td>
-		    <td>{{rating.cd}}</td>
-		    <td>{% if rating.cdtop %}{{rating.cdtop}}{% endif %}</td>
-		    {% for rates in rating.rates %}
-			<td>
+		    <td data-label="{{'Last'|trans}}" title="First: {{rating.first_date|date}}">{{rating.last_date|date}}</td>
+		    <td data-label="{{'Number of rates'|trans}}">{{rating.count}}</td>
+		    <td data-label="{{'Average rate'|trans}}">{{rating.avg|round(2)}}</td>
+		    <td data-label="{{'Variation'|trans}}">{{rating.cv|round(2)}}</td>
+		    <td data-label="{{'Consensus deviation'|trans}}">{{rating.cd|round(2)}}</td>
+		    <td data-label="{{'Consensus deviation'|trans}} {{CONSENSUS_TOP_NUMBER}}"{% if not rating.cdtop %} class="no-value"{% endif %}>{% if rating.cdtop %}{{rating.cdtop|round(2)}}{% endif %}</td>
+		    {% for rate, rates in rating.rates %}
+			<td data-label="{{'Rate'|trans}} {{rate}}"{% if not rates %} class="no-value"{% endif %}>
 			    {% if rates %}
 				{% set rate_over %}
 				{% for rate_arr in rates %}
@@ -83,7 +83,7 @@
 		    <td>
 			<button
 			    data-delete-rates-of="{{rating.uid}}"{% if rating.aid %} data-rate-anonymous-id="{{rating.aid}}"{% endif %}
-			    data-delete="#rate-{{rating.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
+			    data-delete="#rate-{{rating.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash" aria-label="{{'Delete'|trans}}"></button>
 		    </td>
 		</tr>
 	    {% endfor %}

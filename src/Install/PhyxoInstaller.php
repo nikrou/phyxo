@@ -251,12 +251,6 @@ class PhyxoInstaller
         $statement->bindValue('comment', '');
         $statement->executeStatement();
 
-        $statement->bindValue('param', 'page_banner');
-        $statement->bindValue('type', 'string');
-        $statement->bindValue('value', '<h1>%gallery_title%</h1><p>' . $this->translator->trans('Welcome to my photo gallery', [], 'install') . '</p>');
-        $statement->bindValue('comment', '');
-        $statement->executeStatement();
-
         $raw_query = 'INSERT INTO phyxo_languages (id, version, name) VALUES(:id, :version, :name)';
         $raw_query = str_replace($this->prefix, $db_params['db_prefix'], $raw_query);
 

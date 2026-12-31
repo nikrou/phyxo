@@ -27,6 +27,19 @@ class DisplayConfigurationModel
     private bool $picture_navigation_thumb;
     private bool $picture_menu;
 
+    public bool $show_thumbnail_caption;
+    public bool $show_exif;
+    public bool $show_iptc;
+    public ?int $top_number = null;
+    public ?int $paginate_pages_around = null;
+    public ?int $menubar_tag_cloud_items_number = null;
+    public ?int $content_tag_cloud_items_number = null;
+    public ?int $full_tag_cloud_items_number = null;
+    public ?int $tag_letters_column_number = null;
+    public ?string $level_separator = null;
+    public string $derivative_default_size;
+    public string $tags_default_display_mode;
+
     /** @var array<string, mixed> */
     private array $picture_informations;
 

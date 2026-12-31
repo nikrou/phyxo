@@ -50,7 +50,7 @@
 	{{ include('_navigation_bar.html.twig') }}
     {% endif %}
 
-    <table class="table table-hover table-striped">
+    <table class="table table-hover table-striped stacked-table">
 	<thead>
 	    <tr>
 		<th>{{'File'|trans}}</th>
@@ -68,20 +68,20 @@
 		    <td>
 			<a href="{{image.U_URL}}"><img src="{{image.U_THUMB}}" alt="{{image.FILE}}" title="{{image.FILE}}"></a>
 		    </td>
-		    <td>
+		    <td data-label="{{'Number of rates'|trans}}">
 			<strong>{{image.NB_RATES}}/{{image.NB_RATES_TOTAL}}</strong>
 		    </td>
-		    <td>
+		    <td data-label="{{'Rating score'|trans}}">
 			<strong>{{image.SCORE_RATE}}</strong>
 		    </td>
-		    <td>
+		    <td data-label="{{'Average rate'|trans}}">
 			<strong>{{image.AVG_RATE}}</strong>
 		    </td>
-		    <td>
+		    <td data-label="{{'Sum of rates'|trans}}">
 			<strong>{{image.SUM_RATE}}</strong>
 		    </td>
 		    <td>
-			<table class="table">
+			<table class="table stacked-table-details">
 			    {% for rate in image.rates %}
 				<tr id="rate-{{rate.md5sum}}">
 				    <td>{{rate.rate}}</td>
@@ -90,7 +90,7 @@
 				    </td>
 				    <td>{{rate.date|date}}</td>
 				    <td>
-					<button data-delete-rates-of="{{rate.user_id}}" data-rate-image="{{image.id}}"{% if rate.anonymous_id %} data-rate-anonymous-id="{{rate.anonymous_id}}"{% endif %} data-delete="#rate-{{rate.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash"></button>
+					<button data-delete-rates-of="{{rate.user_id}}" data-rate-image="{{image.id}}"{% if rate.anonymous_id %} data-rate-anonymous-id="{{rate.anonymous_id}}"{% endif %} data-delete="#rate-{{rate.md5sum}}" data-bs-toggle="modal" data-bs-target="#confirm-delete" class="btn btn-danger fa fa-trash" aria-label="{{'Delete'|trans}}"></button>
 				    </td>
 				</tr>
 			    {% endfor %}

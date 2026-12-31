@@ -1,0 +1,11 @@
+{% trans_default_domain 'admin' %}
+{% extends "mail/text/__layout.text.twig" %}
+
+{% block content %}
+    {{'A new user has registered on the gallery.'|trans}}
+    {{'Username'|trans}}: {{user.username}}
+    {% if user.mailAddress %}
+	{{'Email: {email}'|trans({'email': user.mailAddress})}}
+    {% endif %}
+    {{'Manage this user'|trans}}: {{user_url}}
+{% endblock %}

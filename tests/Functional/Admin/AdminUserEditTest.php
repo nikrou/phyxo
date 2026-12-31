@@ -30,6 +30,62 @@ class AdminUserEditTest extends WebTestCase
     use Factories;
     use GalleryFixturesTrait;
 
+    public function testTheBreadcrumbNamesThePage(): void
+    {
+        $client = static::createClient();
+        $this->getEntityManager()->persist(new Theme()->setId('treflez')->setName('Treflez'));
+        $this->getEntityManager()->persist(new Language()->setId('en_GB')->setName('English'));
+        $this->createUser('guest', UserStatusType::GUEST);
+        $john = $this->createUser('john');
+        $admin = $this->createUser('admin', UserStatusType::WEBMASTER);
+        foreach ([$admin, $john] as $user) {
+            $user->getUserInfos()->setTheme('treflez')->setLanguage('en_GB');
+        }
+
+        $this->getEntityManager()->flush();
+        $client->loginUser($admin);
+
+        $client->request('GET', sprintf('/admin/users/%d/edit', $john->getId()));
+        $this->assertSelectorTextSame('.breadcrumb-item:last-child', 'Edit user');
+
+        $client->request('GET', '/admin/users/add');
+        $this->assertSelectorTextSame('.breadcrumb-item:last-child', 'Add new user');
+    }
+
+    public function testAnAdministratorCannotChangeAnotherAccountThanTheOneOfThePage(): void
+    {
+        $client = static::createClient();
+        $this->getEntityManager()->persist(new Theme()->setId('treflez')->setName('Treflez'));
+        $this->getEntityManager()->persist(new Language()->setId('en_GB')->setName('English'));
+        $this->createUser('guest', UserStatusType::GUEST);
+        $webmaster = $this->createUser('webmaster', UserStatusType::WEBMASTER)->setMailAddress('webmaster@example.org');
+        $admin = $this->createUser('admin', UserStatusType::ADMIN);
+        $john = $this->createUser('john');
+        foreach ([$admin, $john] as $user) {
+            $user->getUserInfos()->setTheme('treflez')->setLanguage('en_GB');
+        }
+
+        $this->getEntityManager()->flush();
+        $client->loginUser($admin);
+
+        $form = $client->request('GET', sprintf('/admin/users/%d/edit', $john->getId()))->selectButton('user_profile[validate]')->form();
+        $values = $form->getPhpValues();
+        $values['user_profile']['user_fields']['mail_address'] = 'john@example.org';
+        $client->request('POST', $form->getUri(), array_replace_recursive($values, ['user_profile' => ['id' => (string) $webmaster->getId()]]));
+        $this->assertSame('webmaster@example.org', $this->savedMailAddress($webmaster));
+
+        $client->request('POST', $form->getUri(), $values);
+        $this->assertResponseRedirects('/admin/users');
+        $this->assertSame('john@example.org', $this->savedMailAddress($john));
+    }
+
+    private function savedMailAddress(User $user): ?string
+    {
+        $this->getEntityManager()->clear();
+
+        return $this->getEntityManager()->getRepository(User::class)->find($user->getId())?->getMailAddress();
+    }
+
     public function testAdministratorsCannotEscalate(): void
     {
         $client = static::createClient();

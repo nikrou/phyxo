@@ -305,7 +305,9 @@ class MenuBar
             $data = [];
             if ($this->appUserService->isGuest()) {
                 $data['U_LOST_PASSWORD'] = $this->router->generate('forgot_password');
-                $data['AUTHORIZE_REMEMBERING'] = $this->conf['authorize_remembering'];
+                if ($this->conf['authorize_remembering']) {
+                    $data['AUTHORIZE_REMEMBERING'] = true;
+                }
 
                 if ($this->conf['allow_user_registration']) {
                     $data['U_REGISTER'] = $this->router->generate('register');

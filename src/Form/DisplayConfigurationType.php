@@ -11,17 +11,29 @@
 
 namespace App\Form;
 
+use App\Enum\ImageSizeType;
 use App\Form\Model\DisplayConfigurationModel;
 use App\Form\Transformer\ConfToDisplayConfigurationTransformer;
+use Phyxo\Image\ImageStandardParams;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\GreaterThan;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Positive;
+use Symfony\Component\Validator\Constraints\Regex;
 
 class DisplayConfigurationType extends AbstractType
 {
+    public function __construct(private readonly ImageStandardParams $imageStandardParams)
+    {
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->addModelTransformer(new ConfToDisplayConfigurationTransformer());
@@ -67,6 +79,14 @@ class DisplayConfigurationType extends AbstractType
                         'constraints' => new GreaterThan(4, null, 'The number of albums per page must be above 4'),
                     ]
                 );
+                $builder->add('show_thumbnail_caption', CheckboxType::class, ['label' => 'Show the titles under the thumbnails', 'required' => false]);
+                $builder->add('top_number', IntegerType::class, ['label' => 'Number of photos in the lists "Most visited" and "Best rated"', 'constraints' => [new NotBlank(), new Positive()]]);
+                $builder->add('paginate_pages_around', IntegerType::class, ['label' => 'Number of page links before and after the current page', 'constraints' => [new NotBlank(), new Positive()]]);
+                $builder->add('level_separator', TextType::class, [
+                    'label' => 'Separator between an album and its sub-album',
+                    'trim' => false,
+                    'constraints' => [new NotBlank(), new Length(max: 20), new Regex('/</', match: false)],
+                ]);
             },
         ]);
 
@@ -91,6 +111,26 @@ class DisplayConfigurationType extends AbstractType
                 $builder->add('picture_navigation_icons', CheckboxType::class, ['label' => 'Activate navigation bar']);
                 $builder->add('picture_navigation_thumb', CheckboxType::class, ['label' => 'Activate navigation thumbnails']);
                 $builder->add('picture_menu', CheckboxType::class, ['label' => 'Show menubar']);
+                $builder->add('derivative_default_size', ChoiceType::class, [
+                    'label' => 'Default size of the photo',
+                    'choices' => $this->photoSizes(),
+                ]);
+                $builder->add('show_exif', CheckboxType::class, ['label' => 'Show the EXIF data (camera, date, aperture)', 'required' => false]);
+                $builder->add('show_iptc', CheckboxType::class, ['label' => 'Show the IPTC data (tags, author, caption)', 'required' => false]);
+            },
+        ]);
+
+        $builder->add('tag_lists', FormGroupType::class, [
+            'title' => 'Tags',
+            'fields' => function (FormBuilderInterface $builder): void {
+                $builder->add('tags_default_display_mode', ChoiceType::class, [
+                    'label' => 'Default display of the page of all tags',
+                    'choices' => ['Tag cloud' => 'cloud', 'Alphabetical list' => 'letters'],
+                ]);
+                $builder->add('full_tag_cloud_items_number', IntegerType::class, ['label' => 'Number of tags in the cloud of this page', 'constraints' => [new NotBlank(), new Positive()]]);
+                $builder->add('tag_letters_column_number', IntegerType::class, ['label' => 'Number of columns of the alphabetical list', 'constraints' => [new NotBlank(), new Positive()]]);
+                $builder->add('menubar_tag_cloud_items_number', IntegerType::class, ['label' => 'Number of tags in the menu', 'constraints' => [new NotBlank(), new Positive()]]);
+                $builder->add('content_tag_cloud_items_number', IntegerType::class, ['label' => 'Number of tags in the menu of an album', 'constraints' => [new NotBlank(), new Positive()]]);
             },
         ]);
 
@@ -110,6 +150,16 @@ class DisplayConfigurationType extends AbstractType
                 $builder->add('privacy_level', CheckboxType::class, ['label' => 'Who can see this photo?', 'help' => 'available for administrators only']);
             },
         ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function photoSizes(): array
+    {
+        $sizes = array_diff(array_keys($this->imageStandardParams->getDefinedTypeMap()), [ImageSizeType::SQUARE->value, ImageSizeType::THUMB->value]);
+
+        return array_combine($sizes, $sizes);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

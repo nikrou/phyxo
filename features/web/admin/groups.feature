@@ -7,9 +7,9 @@ Feature: Tags
     Given some users:
       | username | password | status    |
       | user1    | pass1    | webmaster |
-      | user2    | pass2    | webmaster |
-      | user3    | pass3    | webmaster |
-      | user4    | pass4    | webmaster |
+      | user2    | pass2    | normal    |
+      | user3    | pass3    | normal    |
+      | user4    | pass4    | normal    |
 
     And some groups:
       | name   | users       |

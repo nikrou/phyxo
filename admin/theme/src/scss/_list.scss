@@ -215,3 +215,50 @@ table.table.data-list {
     }
   }
 }
+
+// a plain table whose cells carry their label, for a screen too narrow for the columns
+@include media-breakpoint-down(xxl) {
+  .stacked-table {
+    &,
+    > tbody {
+      display: block;
+    }
+
+    > thead,
+    > tbody > tr > .no-value {
+      display: none;
+    }
+
+    > tbody > tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: 0.25rem 1rem;
+      padding: 0.75rem;
+      border-bottom: 1px solid $border-color;
+      background-color: $white;
+
+      > td {
+        padding: 0;
+        border: 0;
+
+        &[data-label]::before {
+          content: attr(data-label) ' : ';
+          color: $gray-600;
+        }
+
+        &:has(.stacked-table-details) {
+          grid-column: 1 / -1;
+        }
+      }
+    }
+  }
+
+  .stacked-table-details {
+    margin: 0;
+
+    td {
+      padding: 0.25rem 0.5rem 0.25rem 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}

@@ -16,6 +16,7 @@ use App\Enum\ConfEnum;
 use App\Enum\ImageSizeType;
 use App\Form\CommentsConfigurationType;
 use App\Form\DisplayConfigurationType;
+use App\Form\GeneralConfigurationType;
 use App\Form\UserInfosType;
 use App\Repository\UserInfosRepository;
 use App\Services\DerivativeService;
@@ -39,52 +40,35 @@ class AdminConfigurationController extends AbstractController
     public const string CSRF_TOKEN_ID = 'admin_configuration';
 
     /** @var array<string> */
-    private array $main_checkboxes = [
-        'allow_user_registration',
-        'obligatory_user_mail_address',
-        'rate',
-        'rate_anonymous',
-        'email_admin_on_new_user',
-        'allow_user_customization',
-        'log',
-        'history_admin',
-        'history_guest',
-    ];
-    /** @var array<string> */
     private array $sizes_checkboxes = ['original_resize'];
-    /** @var array<string, string> */
-    private readonly array $sort_fields;
-    /** @var array<string, string> */
-    private array $mail_themes;
 
     public function __construct(private readonly TranslatorInterface $translator)
     {
-        $this->sort_fields = [
-            '' => '',
-            'file ASC' => $this->translator->trans('File name, A &rarr; Z', [], 'admin'),
-            'file DESC' => $this->translator->trans('File name, Z &rarr; A', [], 'admin'),
-            'name ASC' => $this->translator->trans('Photo title, A &rarr; Z', [], 'admin'),
-            'name DESC' => $this->translator->trans('Photo title, Z &rarr; A', [], 'admin'),
-            'date_creation DESC' => $this->translator->trans('Date created, new &rarr; old', [], 'admin'),
-            'date_creation ASC' => $this->translator->trans('Date created, old &rarr; new', [], 'admin'),
-            'date_available DESC' => $this->translator->trans('Date posted, new &rarr; old', [], 'admin'),
-            'rating_score DESC' => $this->translator->trans('Rating score, high &rarr; low', [], 'admin'),
-            'date_available ASC' => $this->translator->trans('Date posted, old &rarr; new', [], 'admin'),
-            'rating_score ASC' => $this->translator->trans('Rating score, low &rarr; high', [], 'admin'),
-            'hit DESC' => $this->translator->trans('Visits, high &rarr; low', [], 'admin'),
-            'hit ASC' => $this->translator->trans('Visits, low &rarr; high', [], 'admin'),
-            'id ASC' => $this->translator->trans('Numeric identifier, 1 &rarr; 9', [], 'admin'),
-            'id DESC' => $this->translator->trans('Numeric identifier, 9 &rarr; 1', [], 'admin'),
-            'rank ASC' => $this->translator->trans('Manual sort order', [], 'admin'),
-        ];
-
-        $this->mail_themes = [
-            'clear' => $this->translator->trans('Clear', [], 'admin'),
-            'dark' => $this->translator->trans('Dark', [], 'admin'),
-        ];
     }
 
-    #[Route('/admin/configuration/{section}', name: 'admin_configuration', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark'])]
+    #[Route('/admin/configuration', name: 'admin_configuration_general')]
+    public function generalConfiguration(Request $request, Conf $conf): Response
+    {
+        $form = $this->createForm(GeneralConfigurationType::class, $conf);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            foreach ($form->getData() as $confKey => $confParam) {
+                $conf->addOrUpdateParam($confKey, $confParam['value'], $confParam['type']);
+            }
+
+            $this->addFlash('success', $this->translator->trans('Your configuration settings have been updated', [], 'admin'));
+
+            return $this->redirectToRoute('admin_configuration_general');
+        }
+
+        return $this->render('configuration_general.html.twig', [
+            'ACTIVE_MENU' => $this->generateUrl('admin_configuration_general'),
+            'form' => $form,
+        ]);
+    }
+
+    #[Route('/admin/configuration/{section}', name: 'admin_configuration', requirements: ['section' => 'sizes|watermark'])]
     public function index(
         string $section,
         Conf $conf,
@@ -98,10 +82,6 @@ class AdminConfigurationController extends AbstractController
         $tpl_params['ACTIVE_MENU'] = $tpl_params['U_PAGE'];
 
         switch ($section) {
-            case 'main':
-                $tpl_params = array_merge($tpl_params, $this->mainConfiguration($conf));
-                break;
-
             case 'sizes':
                 $tpl_params = array_merge($tpl_params, $this->sizesConfiguration($conf, $image_std_params));
                 break;
@@ -135,31 +115,6 @@ class AdminConfigurationController extends AbstractController
         unset($conf['disabled_derivatives']);
 
         return $this->redirectToRoute('admin_configuration', ['section' => 'sizes']);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function mainConfiguration(Conf $conf): array
-    {
-        $tpl_params = [];
-
-        $tpl_params['main'] = [
-            'CONF_GALLERY_TITLE' => $conf['gallery_title'],
-            'CONF_PAGE_BANNER' => $conf['page_banner'],
-            'week_starts_on_options' => ['sunday' => $this->translator->trans('sunday', [], 'admin'), 'monday' => $this->translator->trans('monday', [], 'admin')],
-            'week_starts_on_options_selected' => $conf['week_starts_on'],
-            'mail_theme' => $conf['mail_theme'],
-            'mail_theme_options' => $this->mail_themes,
-            'order_by' => $conf['order_by_inside_category'],
-            'order_by_options' => $this->sort_fields,
-        ];
-
-        foreach ($this->main_checkboxes as $name_checkbox) {
-            $tpl_params['main'][$name_checkbox] = $conf[$name_checkbox];
-        }
-
-        return $tpl_params;
     }
 
     #[Route('/admin/configuration/comments', 'admin_configuration_comments')]
@@ -337,7 +292,7 @@ class AdminConfigurationController extends AbstractController
         $tpl_params = [];
         $tpl_params['ACTIVE_MENU'] = $this->generateUrl('admin_configuration_default');
 
-        $form = $this->createForm(UserInfosType::class, $userMapper->getDefaultUser()->getUserInfos());
+        $form = $this->createForm(UserInfosType::class, $userMapper->getDefaultUser()->getUserInfos(), [UserInfosType::WITH_SWITCHES_OPTION => true]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -354,7 +309,7 @@ class AdminConfigurationController extends AbstractController
         return $this->render('configuration_default.html.twig', $tpl_params);
     }
 
-    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', defaults: ['section' => 'main'], requirements: ['section' => 'main|sizes|watermark'])]
+    #[Route('/admin/configuration/{section}/update', 'admin_configuration_update', methods: 'POST', requirements: ['section' => 'sizes|watermark'])]
     public function update(
         Request $request,
         string $section,
@@ -369,74 +324,10 @@ class AdminConfigurationController extends AbstractController
             return $this->redirectToRoute('admin_configuration', ['section' => $section]);
         }
 
-        $conf_updated = false;
         $error = false;
 
         if ($request->isMethod('POST')) {
-            if ($section === 'main') {
-                if ($request->request->get('gallery_title') && $conf['gallery_title'] !== $request->request->get('gallery_title')) {
-                    $conf_updated = true;
-                    $conf->addOrUpdateParam(
-                        'gallery_title',
-                        $conf['allow_html_descriptions'] ? $request->request->get('gallery_title') : strip_tags($request->request->getString('gallery_title')),
-                        ConfEnum::STRING
-                    );
-                }
-
-                if ($request->request->get('page_banner') && $conf['page_banner'] !== $request->request->get('page_banner')) {
-                    $conf_updated = true;
-                    $conf->addOrUpdateParam('page_banner', $request->request->get('page_banner'), ConfEnum::STRING);
-                }
-
-                if ($request->request->get('week_starts_on') && $conf['week_starts_on'] !== $request->request->get('week_starts_on')) {
-                    $conf_updated = true;
-                    $conf->addOrUpdateParam('week_starts_on', $request->request->get('week_starts_on'), ConfEnum::STRING);
-                }
-
-                if ($new_order_by = $request->request->all('order_by')) {
-                    $order_by = [];
-                    foreach ($new_order_by as $order) {
-                        $order_by[] = explode(' ', (string) $order);
-                    }
-
-                    // limit to the number of available parameters
-                    $order_by = array_slice($order_by, 0, (int) ceil(count($this->sort_fields) / 2));
-                    $order_by_inside_category = $order_by;
-
-                    // must define a default order_by if user want to order by rank only
-                    if ($order_by === []) {
-                        $order_by = ['id', 'ASC'];
-                    }
-
-                    // there is no rank outside categories
-                    $order_by = array_filter($order_by, fn ($order): bool => json_encode($order) !== json_encode(['rank', 'ASC']));
-                    if (json_encode($conf['order_by']) !== json_encode($order_by)) {
-                        $conf->addOrUpdateParam('order_by', $order_by, ConfEnum::JSON);
-                        $conf_updated = true;
-                    }
-
-                    if (json_encode($conf['order_by_inside_category']) !== json_encode($order_by_inside_category)) {
-                        $conf->addOrUpdateParam('order_by_inside_category', $order_by_inside_category, ConfEnum::JSON);
-                        $conf_updated = true;
-                    }
-                } else {
-                    $this->addFlash('error', $this->translator->trans('No order field selected', [], 'admin'));
-                }
-
-                foreach ($this->main_checkboxes as $name_checkbox) {
-                    $new_value = $request->request->get($name_checkbox) !== null;
-
-                    if ($conf[$name_checkbox] !== $new_value) {
-                        $conf_updated = true;
-                        $conf->addOrUpdateParam($name_checkbox, $new_value, ConfEnum::BOOLEAN);
-                    }
-                }
-
-                if (($mail_theme = $request->request->getString('mail_theme')) && isset($this->mail_themes[$mail_theme]) && $conf['mail_theme'] !== $mail_theme) {
-                    $conf_updated = true;
-                    $conf->addOrUpdateParam('mail_theme', $mail_theme, ConfEnum::STRING);
-                }
-            } elseif ($section === 'watermark') {
+            if ($section === 'watermark') {
                 $watermark = ['file' => '', 'xpos' => 0, 'ypos' => 0, 'xrepeat' => 0, 'opacity' => 0, 'minh' => 0, 'minw' => 0];
                 if ($request->files->get('watermarkImage')) {
                     $watermarkImage = $request->files->get('watermarkImage');
@@ -749,10 +640,6 @@ class AdminConfigurationController extends AbstractController
                         $derivativeService->clearCache($changed_types, ImageSizeType::getAllTypes());
                     }
                 }
-            }
-
-            if ($conf_updated && !$error) {
-                $this->addFlash('success', $this->translator->trans('Your configuration settings have been saved', [], 'admin'));
             }
         }
 

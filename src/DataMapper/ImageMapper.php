@@ -266,7 +266,7 @@ class ImageMapper
 
             $fs = new Filesystem();
             $ok = true;
-            if (!isset($this->conf['never_delete_originals'])) {
+            if (!$this->conf['never_delete_originals']) {
                 foreach ($files as $path) {
                     try {
                         $fs->remove($path);

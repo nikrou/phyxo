@@ -8,7 +8,7 @@
  * file that was distributed with this source code.
  */
 
-import { find, findAll, isChecked, onClick, setVisible } from './dom'
+import { find, findAll, onClick } from './dom'
 
 function initFontCheckboxes(): void {
   const inputs = findAll<HTMLInputElement>(
@@ -26,44 +26,45 @@ function initFontCheckboxes(): void {
 }
 
 function initPhotosOrderCriteria(): void {
-  const criteria = find('#order_filters')
-  criteria?.addEventListener('click', (event) => {
+  const criteria = find('.order-criteria')
+  const list = criteria && find('ol', criteria)
+  if (criteria === null || list === null) {
+    return
+  }
+
+  let nextIndex = Number(criteria.dataset.nextIndex)
+  const listChanged = () => {
+    const removeButtons = findAll<HTMLButtonElement>(
+      '[data-remove-criterion]',
+      list
+    )
+    removeButtons.forEach((button) => {
+      button.disabled = removeButtons.length === 1
+    })
+  }
+  const notifyForm = () =>
+    list.dispatchEvent(new Event('input', { bubbles: true }))
+
+  listChanged()
+  criteria.addEventListener('click', (event) => {
     const button = (event.target as Element).closest('button')
-    if (button === null) {
+    if (button?.matches('[data-add-criterion]')) {
+      list.insertAdjacentHTML(
+        'beforeend',
+        (criteria.dataset.prototype ?? '').replaceAll(
+          '__name__',
+          String(nextIndex++)
+        )
+      )
+      find('li:last-child select', list)?.focus()
+    } else if (button?.matches('[data-remove-criterion]')) {
+      button.closest('li')?.remove()
+    } else {
       return
     }
-    event.preventDefault()
-
-    if (button.matches('.add-filter')) {
-      const copy = find('.filter', criteria)?.cloneNode(true)
-      if (copy instanceof HTMLElement) {
-        find<HTMLButtonElement>('.remove-filter', copy)!.disabled = false
-        criteria.append(copy)
-      }
-    } else if (button.matches('.remove-filter')) {
-      button.closest('.filter')?.remove()
-    }
+    listChanged()
+    notifyForm()
   })
-}
-
-function initMailTheme(): void {
-  const inputs = findAll<HTMLInputElement>('input[name="mail_theme"]')
-  inputs.forEach((input) =>
-    input.addEventListener('change', () =>
-      inputs.forEach((other) =>
-        other
-          .closest('.themeBox')
-          ?.classList.toggle('themeDefault', other.checked)
-      )
-    )
-  )
-}
-
-function showWhenChecked(checkbox: string, target: string): void {
-  const show = () => setVisible(target, isChecked(checkbox))
-
-  show()
-  find(checkbox)?.addEventListener('change', show)
 }
 
 function initWatermark(): void {
@@ -107,12 +108,6 @@ function initMailNotification(): void {
 export function initConfiguration(): void {
   initFontCheckboxes()
   initPhotosOrderCriteria()
-  initMailTheme()
-  showWhenChecked('input[name="rate"]', '#rate_anonymous')
-  showWhenChecked(
-    'input[name="allow_user_registration"]',
-    '#email_admin_on_new_user'
-  )
   initWatermark()
   initMailNotification()
 }

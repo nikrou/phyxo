@@ -60,7 +60,6 @@ class AdminConfigurationTokenTest extends WebTestCase
      */
     public static function forgedForms(): iterable
     {
-        yield 'main' => ['/admin/configuration', '/admin/configuration/main/update', ['gallery_title' => 'Forged', 'order_by' => ['id ASC']]];
         yield 'sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/update', []];
         yield 'default sizes' => ['/admin/configuration/sizes', '/admin/configuration/sizes/restore', []];
         yield 'watermark' => ['/admin/configuration/watermark', '/admin/configuration/watermark/update', [
@@ -95,6 +94,7 @@ class AdminConfigurationTokenTest extends WebTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
 
+    #[TestWith(['/admin/configuration'])]
     #[TestWith(['/admin/configuration/display'])]
     #[TestWith(['/admin/configuration/comments'])]
     public function testASymfonyFormNeedsAToken(string $page): void
@@ -117,7 +117,7 @@ class AdminConfigurationTokenTest extends WebTestCase
      */
     public static function pages(): iterable
     {
-        yield 'main' => ['/admin/configuration', 'Save Settings', ['gallery_title' => 'My gallery'], 'gallery_title'];
+        yield 'general' => ['/admin/configuration', 'Save Settings', ['general_configuration[gallery][gallery_title]' => 'My gallery'], 'gallery_title'];
         yield 'comments' => ['/admin/configuration/comments', 'Save Settings', ['comments_configuration[display][nb_comment_page]' => '42'], 'nb_comment_page'];
         yield 'sizes' => ['/admin/configuration/sizes', 'Save Settings', ['resize_quality' => '77'], 'derivatives'];
         yield 'menus' => ['/admin/menubar', 'Submit', ['pos_mbMenu' => '9'], 'blk_menubar'];

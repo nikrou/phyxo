@@ -15,11 +15,11 @@ class CommentsConfigurationModel
 {
     public bool $activate_comments;
     public bool $comments_forall;
-    public ?int $nb_comment_page;
-    public ?int $comments_page_nb_comments;
+    public ?int $nb_comment_page = null;
+    public ?int $comments_page_nb_comments = null;
     public string $comments_order;
     public bool $comments_validation;
-    public ?int $anti_flood_time;
+    public ?int $anti_flood_time = null;
     public bool $comments_author_mandatory;
     public bool $comments_email_mandatory;
     public bool $comments_enable_website;

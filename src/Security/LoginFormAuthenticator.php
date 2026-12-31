@@ -12,6 +12,7 @@
 namespace App\Security;
 
 use Override;
+use Phyxo\Conf;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,7 +32,7 @@ class LoginFormAuthenticator extends AbstractLoginFormAuthenticator
 {
     use TargetPathTrait;
 
-    public function __construct(private readonly RouterInterface $router)
+    public function __construct(private readonly RouterInterface $router, private Conf $conf)
     {
     }
 
@@ -66,14 +67,12 @@ class LoginFormAuthenticator extends AbstractLoginFormAuthenticator
         $password = (string) $request->request->get('_password');
         $csrf_token = (string) $request->request->get('_csrf_token');
 
-        return new Passport(
-            new UserBadge($username),
-            new PasswordCredentials($password),
-            [
-                new CsrfTokenBadge('authenticate', $csrf_token),
-                new RememberMeBadge(),
-            ]
-        );
+        $badges = [new CsrfTokenBadge('authenticate', $csrf_token)];
+        if ($this->conf['authorize_remembering']) {
+            $badges[] = new RememberMeBadge();
+        }
+
+        return new Passport(new UserBadge($username), new PasswordCredentials($password), $badges);
     }
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response

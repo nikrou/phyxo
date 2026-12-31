@@ -45,7 +45,6 @@ return array (
   'The passwords do not match' => 'The passwords do not match',
   'mail address must be like xxx@yyy.eee (example : jack@altern.org)' => 'mail address must be like xxx@yyy.eee (example : jack@altern.org)',
   'Just another Phyxo gallery' => 'Just another Phyxo gallery',
-  'Welcome to my photo gallery' => 'Welcome to my photo gallery',
   'Cannot create database configuration file "{filename}"' => 'Cannot create database configuration file "{filename}"',
   'Choose language' => 'Choose language',
   'Verify requirements' => 'Verify requirements',
