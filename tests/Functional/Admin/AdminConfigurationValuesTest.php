@@ -196,12 +196,25 @@ class AdminConfigurationValuesTest extends WebTestCase
         $values = $form->getPhpValues();
         $values['sizes_configuration']['custom_sizes']['deleted_custom_sizes'] = ['e100x100'];
 
-        $this->client->request('POST', $form->getUri(), $values);
+        $mediaCacheDir = static::getContainer()->getParameter('media_cache_dir');
+        $this->assertIsString($mediaCacheDir);
+        $image = $mediaCacheDir . '/custom-' . bin2hex(random_bytes(6));
+        $files = ['deleted' => $image . '-cue100x100.jpg', 'kept' => $image . '-cue200x200.jpg'];
+        $filesystem = new Filesystem();
+        array_walk($files, static fn (string $file) => $filesystem->dumpFile($file, ''));
 
-        $this->assertResponseRedirects('/admin/configuration/sizes');
-        $derivatives = $this->savedValue('derivatives');
-        $this->assertIsArray($derivatives);
-        $this->assertSame(['e200x200'], array_keys($derivatives['c']));
+        try {
+            $this->client->request('POST', $form->getUri(), $values);
+
+            $this->assertResponseRedirects('/admin/configuration/sizes');
+            $derivatives = $this->savedValue('derivatives');
+            $this->assertIsArray($derivatives);
+            $this->assertSame(['e200x200'], array_keys($derivatives['c']));
+            $this->assertFileDoesNotExist($files['deleted']);
+            $this->assertFileExists($files['kept']);
+        } finally {
+            $filesystem->remove($files);
+        }
     }
 
     /**

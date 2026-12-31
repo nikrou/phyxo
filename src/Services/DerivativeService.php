@@ -38,7 +38,7 @@ class DerivativeService
             } elseif ($type instanceof ImageSizeType && in_array($type, $all_types)) {
                 $pattern = DerivativeParams::derivativeToUrl($type->value);
             } else { // assume a custom type
-                $pattern = DerivativeParams::derivativeToUrl(ImageSizeType::CUSTOM->value) . '_' . ($type instanceof ImageSizeType ? $type->value : $type);
+                $pattern = DerivativeParams::derivativeToUrl(ImageSizeType::CUSTOM->value) . ($type instanceof ImageSizeType ? $type->value : $type);
             }
 
             $patterns[] = $pattern;
