@@ -113,6 +113,14 @@ class ImageOptimizerTest extends TestCase
         $this->assertEqualsWithDelta(127, $blue, 3);
     }
 
+    public function testAWatermarkKeepsItsColorsOnABlackAndWhitePhoto(): void
+    {
+        $result = $this->addWatermark([20, 10], new WatermarkParams(), [128, 128, 128]);
+
+        $this->assertSame([255, 0, 0], $this->colorAt($result, [100, 50]));
+        $this->assertSame([128, 128, 128], $this->colorAt($result, [5, 5]));
+    }
+
     public function testAWatermarkLargerThanThePhotoIsReduced(): void
     {
         $result = $this->addWatermark([400, 100], new WatermarkParams());
@@ -124,11 +132,12 @@ class ImageOptimizerTest extends TestCase
     }
 
     /**
-     * @param array{int, int} $watermarkSize
+     * @param array{int, int}      $watermarkSize
+     * @param array{int, int, int} $photoColor
      */
-    private function addWatermark(array $watermarkSize, WatermarkParams $params): ImageOptimizer
+    private function addWatermark(array $watermarkSize, WatermarkParams $params, array $photoColor = [255, 255, 255]): ImageOptimizer
     {
-        $photo = $this->createPng('photo', [200, 100], [255, 255, 255]);
+        $photo = $this->createPng('photo', [200, 100], $photoColor);
         $watermark = $this->createPng('watermark', $watermarkSize, [255, 0, 0]);
         $imageOptimizer = new ImageOptimizer($photo, $this->library);
         $imageOptimizer->addWatermark($watermark, $params);

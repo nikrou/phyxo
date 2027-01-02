@@ -50,7 +50,7 @@ final readonly class CreateApiTokenProcessor implements ProcessorInterface
             throw new AccessDeniedException('API tokens cannot be created with an API token.');
         }
 
-        [$apiToken, $plainToken] = $this->apiTokenManager->create($user, trim($data->name), $data->expiresAt);
+        [$apiToken, $plainToken] = $this->apiTokenManager->create($user, trim($data->name), $data->expiresAt, $data->toScopes());
 
         return ApiToken::fromEntity($apiToken, $plainToken);
     }

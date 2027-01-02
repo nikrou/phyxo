@@ -25,7 +25,8 @@ class ApiBearerRequestMatcher implements RequestMatcherInterface
     #[Override]
     public function matches(Request $request): bool
     {
-        $path = $request->getPathInfo();
+        // the router decodes the path: /%61pi is /api
+        $path = rawurldecode($request->getPathInfo());
         if ($path !== '/api' && !str_starts_with($path, '/api/') && !str_starts_with($path, '/media/') && !str_starts_with($path, '/download/')) {
             return false;
         }

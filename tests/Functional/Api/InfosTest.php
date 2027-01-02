@@ -36,12 +36,12 @@ class InfosTest extends ApiTestCase
         [, $johnToken] = $this->createApiToken($john);
         [, $adminToken] = $this->createApiToken($admin);
 
-        static::createClient()->request('GET', '/api/infos');
+        static::createClient()->request('GET', '/api/admin/infos');
         $this->assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
-        static::createClient()->request('GET', '/api/infos', ['auth_bearer' => $johnToken]);
+        static::createClient()->request('GET', '/api/admin/infos', ['auth_bearer' => $johnToken]);
         $this->assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
 
-        $response = static::createClient()->request('GET', '/api/infos', ['auth_bearer' => $adminToken]);
+        $response = static::createClient()->request('GET', '/api/admin/infos', ['auth_bearer' => $adminToken]);
         $this->assertResponseIsSuccessful();
         $data = $response->toArray();
         $this->assertSame(2, $data['nbImages']);

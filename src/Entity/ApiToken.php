@@ -11,6 +11,7 @@
 
 namespace App\Entity;
 
+use App\Enum\ApiTokenScope;
 use App\Repository\ApiTokenRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
@@ -31,6 +32,12 @@ class ApiToken
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $last_used_at = null;
 
+    #[ORM\Column(type: Types::STRING, length: 50, options: ['default' => 'read'])]
+    private string $scopes;
+
+    /**
+     * @param array<ApiTokenScope> $scopes
+     */
     public function __construct(
         #[ORM\ManyToOne(targetEntity: User::class)]
         #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
@@ -43,7 +50,9 @@ class ApiToken
         private DateTimeImmutable $created_at,
         #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
         private ?DateTimeImmutable $expires_at = null,
+        array $scopes = [ApiTokenScope::READ],
     ) {
+        $this->scopes = implode(',', array_intersect(ApiTokenScope::values(), array_column($scopes, 'value')));
     }
 
     public function getId(): ?int
@@ -74,6 +83,14 @@ class ApiToken
     public function getExpiresAt(): ?DateTimeImmutable
     {
         return $this->expires_at;
+    }
+
+    /**
+     * @return list<ApiTokenScope>
+     */
+    public function getScopes(): array
+    {
+        return array_map(ApiTokenScope::from(...), explode(',', $this->scopes));
     }
 
     public function isExpired(DateTimeImmutable $now): bool

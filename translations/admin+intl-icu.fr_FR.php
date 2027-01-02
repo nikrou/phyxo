@@ -834,7 +834,7 @@ return [
     'REST API' => 'API REST',
     'api_intro' => 'L\'API REST permet à d\'autres applications de lire et de gérer cette galerie : albums, photos, tags, commentaires, utilisateurs et extensions. Elle applique les règles de visibilité et les permissions de l\'utilisateur pour qui elle est appelée.',
     'api_authentication' => 'Une requête est authentifiée par la session du navigateur, ou par un jeton personnel envoyé dans l\'en-tête Authorization :',
-    'api_tokens' => 'Un utilisateur crée ses jetons avec POST /api/me/tokens une fois connecté ; sur le serveur, on peut aussi les créer avec la commande phyxo:api-token:create, les lister avec phyxo:api-token:list et les révoquer avec phyxo:api-token:revoke.',
+    'api_tokens' => 'Un utilisateur crée ses jetons avec POST /api/me/tokens une fois connecté ; sur le serveur, on peut aussi les créer avec la commande phyxo:api-token:create, les lister avec phyxo:api-token:list et les révoquer avec phyxo:api-token:revoke. Les portées d\'un jeton limitent ce qu\'il peut faire : read (lire), write (modifier), et admin pour les opérations sous /api/admin. Par défaut, un jeton ne peut que lire.',
     'api_try' => 'Choisissez une opération dans la liste pour lire ses paramètres et ses réponses, et pour l\'essayer : les requêtes envoyées depuis cette page utilisent votre session, et modifient réellement la galerie.',
     'OpenAPI description' => 'Description OpenAPI',
     'User {username} [{mail_address}] added.' => 'L\'utilisateur {username} [{mail_address}] a été ajouté.',

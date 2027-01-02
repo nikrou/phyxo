@@ -12,6 +12,7 @@
 namespace App\Command;
 
 use App\Entity\User;
+use App\Enum\ApiTokenScope;
 use App\Enum\UserStatusType;
 use App\Repository\UserRepository;
 use App\Security\ApiTokenManager;
@@ -53,10 +54,15 @@ class ApiTokenCreateCommand extends Command
             ->addArgument('username', InputArgument::REQUIRED, 'Owner of the token')
             ->addOption('name', null, InputOption::VALUE_REQUIRED, 'Label to recognize the token', 'cli')
             ->addOption('expires', null, InputOption::VALUE_REQUIRED, 'Expiration, as a date or relative to now (e.g. "+90 days"); never expires when omitted')
+            ->addOption('scope', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'What the token can do: read, write or admin (operations under /api/admin, with read or write); repeat the option for several scopes', [ApiTokenScope::READ->value])
             ->setHelp(<<<'HELP'
 The <info>%command.name%</info> command creates an API token for a user and prints it once:
 
   <info>php %command.full_name% john --name="backup script" --expires="+90 days"</info>
+
+The token can only read, unless other scopes are given:
+
+  <info>php %command.full_name% john --scope=read --scope=write --scope=admin</info>
 
 Send it in the Authorization header of REST API calls:
 
@@ -112,7 +118,25 @@ HELP);
             }
         }
 
-        [$apiToken, $plainToken] = $this->apiTokenManager->create($user, $name, $expiresAt);
+        $scopes = [];
+        foreach ((array) $input->getOption('scope') as $value) {
+            $scope = is_string($value) ? ApiTokenScope::tryFrom($value) : null;
+            if ($scope === null) {
+                $io->error(sprintf('Unknown scope "%s". Available scopes: %s.', is_string($value) ? $value : '', implode(', ', ApiTokenScope::values())));
+
+                return Command::INVALID;
+            }
+
+            $scopes[] = $scope;
+        }
+
+        if (!ApiTokenScope::allowAnyRequest($scopes)) {
+            $io->error('The scope "admin" also needs the scope "read" or "write".');
+
+            return Command::INVALID;
+        }
+
+        [$apiToken, $plainToken] = $this->apiTokenManager->create($user, $name, $expiresAt, $scopes);
 
         $io->success(sprintf(
             'Created token #%d "%s" for user "%s"%s.',

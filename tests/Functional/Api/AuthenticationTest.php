@@ -69,6 +69,29 @@ class AuthenticationTest extends ApiTestCase
         $this->assertResponseStatusCodeSame(Response::HTTP_NO_CONTENT);
     }
 
+    public function testEncodedPathDoesNotAvoidThePhyxoHeader(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+
+        // the API client would decode the path before sending it
+        $browser = $client->getKernelBrowser();
+        $browser->request('POST', '/%61pi/me/tokens', server: ['CONTENT_TYPE' => 'application/json'], content: '{"name": "forged"}');
+
+        $this->assertSame('/%61pi/me/tokens', $browser->getRequest()->getPathInfo());
+        $this->assertSame(Response::HTTP_FORBIDDEN, $browser->getResponse()->getStatusCode());
+    }
+
+    public function testBearerTokenIsReadOnAnEncodedPath(): void
+    {
+        [, $plainToken] = $this->createApiToken($this->createUser('john'));
+
+        $browser = static::createClient()->getKernelBrowser();
+        $browser->request('GET', '/%61pi/me', server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $plainToken]);
+
+        $this->assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode());
+    }
+
     public function testBearerTokenAuthenticationIsStateless(): void
     {
         $user = $this->createUser('john');

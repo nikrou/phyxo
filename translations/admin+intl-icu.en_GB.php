@@ -815,7 +815,7 @@ return [
     'REST API' => 'REST API',
     'api_intro' => 'The REST API lets other applications read and manage this gallery: albums, photos, tags, comments, users and extensions. It follows the visibility rules and permissions of the user it is called as.',
     'api_authentication' => 'A request is authenticated by the session of the browser, or by a personal token sent in the Authorization header:',
-    'api_tokens' => 'A user creates their tokens with POST /api/me/tokens while logged in; on the server, the commands phyxo:api-token:create, phyxo:api-token:list and phyxo:api-token:revoke create, list and revoke them.',
+    'api_tokens' => 'A user creates their tokens with POST /api/me/tokens while logged in; on the server, the commands phyxo:api-token:create, phyxo:api-token:list and phyxo:api-token:revoke create, list and revoke them. The scopes of a token limit what it can do: read, write, and admin for the operations under /api/admin. A token can only read by default.',
     'api_try' => 'Choose an operation in the list to read its parameters and responses and to try it: requests sent from this page use your session, and they really change the gallery.',
     'OpenAPI description' => 'OpenAPI description',
     'User {username} [{mail_address}] added.' => 'User {username} [{mail_address}] added.',

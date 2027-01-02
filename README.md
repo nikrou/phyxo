@@ -93,16 +93,23 @@ A script or another application authenticates with a personal token, sent in the
 curl -H "Authorization: Bearer phyxo_..." https://example.com/api/me
 ```
 
-A token belongs to one user. It is shown only once, when it is created, and it can have an expiration date:
+A token belongs to one user. It is shown only once, when it is created, and it can have an expiration date.
 
-- a logged in user creates their tokens with `POST /api/me/tokens`, lists them with `GET /api/me/tokens` and revokes
-  one with `DELETE /api/me/tokens/{id}`;
-- on the server, `./bin/console phyxo:api-token:create <username>` creates a token, and the commands
-  `phyxo:api-token:list` and `phyxo:api-token:revoke` list and revoke them.
+- Its scopes limit what it can do, within the permissions of its user: `read` for the requests that only read, `write`
+  for the requests that change data, and `admin`, in addition, for the operations under `/api/admin`. A token can only
+  read by default. Its scopes cannot be changed after its creation.
+- A logged in user creates their tokens with `POST /api/me/tokens` (`{"name": "backup", "scopes": ["read", "admin"]}`),
+  lists them with `GET /api/me/tokens` and revokes one with `DELETE /api/me/tokens/{id}`.
+- On the server, `./bin/console phyxo:api-token:create <username> --scope=read --scope=admin` creates a token, and the
+  commands `phyxo:api-token:list` and `phyxo:api-token:revoke` list and revoke them.
 
 The pages of Phyxo call the API with the session cookie of the browser. A request that sends cookies and changes
 data (`POST`, `PUT`, `PATCH`, `DELETE`) must also send the header `X-Requested-With: phyxo`, otherwise the API
 answers 403. This protects the session against cross-site requests. Requests with a token are not concerned.
+
+The operations under `/api` are version 1 of the API. New operations, response fields and optional parameters can be
+added to it: a client must ignore the fields it does not know. A change that breaks the existing clients goes into a
+new version, under `/api/v2`, then `/api/v3`.
 
 The documentation of every operation is in the admin area, at `/admin/api`: it lists the parameters and responses,
 and it can send requests with the session of the administrator. The OpenAPI description is at

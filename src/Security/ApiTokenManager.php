@@ -13,6 +13,7 @@ namespace App\Security;
 
 use App\Entity\ApiToken;
 use App\Entity\User;
+use App\Enum\ApiTokenScope;
 use App\Repository\ApiTokenRepository;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
@@ -36,12 +37,14 @@ class ApiTokenManager
     }
 
     /**
+     * @param array<ApiTokenScope> $scopes
+     *
      * @return array{0: ApiToken, 1: string}
      */
-    public function create(User $user, string $name, ?DateTimeImmutable $expiresAt = null): array
+    public function create(User $user, string $name, ?DateTimeImmutable $expiresAt = null, array $scopes = [ApiTokenScope::READ]): array
     {
         $plainToken = self::TOKEN_PREFIX . bin2hex(random_bytes(32));
-        $apiToken = new ApiToken($user, $name, self::hash($plainToken), $this->clock->now(), $expiresAt);
+        $apiToken = new ApiToken($user, $name, self::hash($plainToken), $this->clock->now(), $expiresAt, $scopes);
         $this->apiTokenRepository->save($apiToken);
 
         return [$apiToken, $plainToken];

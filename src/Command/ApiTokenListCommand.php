@@ -13,6 +13,7 @@ namespace App\Command;
 
 use App\Entity\ApiToken;
 use App\Entity\User;
+use App\Enum\ApiTokenScope;
 use App\Repository\ApiTokenRepository;
 use App\Repository\UserRepository;
 use Override;
@@ -66,11 +67,12 @@ class ApiTokenListCommand extends Command
         }
 
         $io->table(
-            ['Id', 'User', 'Name', 'Created at', 'Expires at', 'Last used at'],
+            ['Id', 'User', 'Name', 'Scopes', 'Created at', 'Expires at', 'Last used at'],
             array_map(static fn (ApiToken $apiToken): array => [
                 $apiToken->getId(),
                 $apiToken->getUser()->getUserIdentifier(),
                 $apiToken->getName(),
+                implode(', ', array_map(static fn (ApiTokenScope $scope): string => $scope->value, $apiToken->getScopes())),
                 $apiToken->getCreatedAt()->format('Y-m-d H:i:s'),
                 $apiToken->getExpiresAt()?->format('Y-m-d H:i:s') ?? 'never',
                 $apiToken->getLastUsedAt()?->format('Y-m-d H:i:s') ?? 'never',

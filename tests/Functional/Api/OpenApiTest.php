@@ -61,8 +61,7 @@ class OpenApiTest extends ApiTestCase
         $adminBadges = [['label' => 'Admin', 'color' => 'red']];
 
         $this->assertSame($adminBadges, $paths['/api/admin/albums']['get']['x-badges'] ?? null);
-        // admin only, outside /api/admin
-        $this->assertSame($adminBadges, $paths['/api/infos']['get']['x-badges'] ?? null);
+        $this->assertSame($adminBadges, $paths['/api/admin/infos']['get']['x-badges'] ?? null);
         $this->assertArrayNotHasKey('x-badges', $paths['/api/albums']['get']);
     }
 

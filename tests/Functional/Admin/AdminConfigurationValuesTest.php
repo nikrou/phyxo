@@ -633,6 +633,8 @@ class AdminConfigurationValuesTest extends WebTestCase
         foreach ($this->getEntityManager()->getRepository(Config::class)->findAll() as $config) {
             $parameters[(string) $config->getParam()] = json_decode((string) $config->getValue(), true) ?? $config->getValue();
         }
+        // PostgreSQL returns the updated rows last
+        ksort($parameters);
 
         return $parameters;
     }

@@ -13,6 +13,7 @@ namespace App\Tests\Functional\Api;
 
 use App\Entity\ApiToken;
 use App\Repository\ApiTokenRepository;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Response;
 
 class ApiTokenTest extends ApiTestCase
@@ -62,6 +63,46 @@ class ApiTokenTest extends ApiTestCase
 
         $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertJsonContains(['violations' => [['propertyPath' => 'name'], ['propertyPath' => 'expiresAt']]]);
+    }
+
+    public function testTokenCanOnlyReadByDefault(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+
+        $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => 'default']]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $this->assertJsonContains(['scopes' => ['read']]);
+    }
+
+    public function testScopesAreChosenAtCreation(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+
+        $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => 'all', 'scopes' => ['admin', 'write', 'read', 'read']]]);
+        $this->assertResponseStatusCodeSame(Response::HTTP_CREATED);
+
+        $response = $client->request('GET', '/api/me/tokens');
+        $this->assertSame(['read', 'write', 'admin'], $response->toArray()['member'][0]['scopes']);
+    }
+
+    /**
+     * @param string[] $scopes
+     */
+    #[TestWith([[]])]
+    #[TestWith([['read', 'delete']])]
+    #[TestWith([['admin']])]
+    public function testScopesAreValidated(array $scopes): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+
+        $client->request('POST', '/api/me/tokens', ['headers' => self::SESSION_WRITE_HEADERS, 'json' => ['name' => 'wrong', 'scopes' => $scopes]]);
+
+        $this->assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertJsonContains(['violations' => [['propertyPath' => 'scopes']]]);
     }
 
     public function testListOnlyShowsOwnTokensWithoutTheirValue(): void

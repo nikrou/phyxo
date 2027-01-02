@@ -23,7 +23,7 @@ use DateTimeInterface;
     description: 'General figures about the gallery, for administrators.',
     operations: [
         new Get(
-            uriTemplate: '/infos',
+            uriTemplate: '/admin/infos',
             openapi: new OpenApiOperation(summary: 'Get figures about the gallery', description: 'Returns general figures about the gallery.'),
             security: "is_granted('ROLE_ADMIN')",
         ),

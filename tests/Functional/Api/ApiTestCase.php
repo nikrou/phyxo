@@ -14,6 +14,7 @@ namespace App\Tests\Functional\Api;
 use ApiPlatform\Test\ApiTestCase as BaseApiTestCase;
 use App\Entity\ApiToken;
 use App\Entity\User;
+use App\Enum\ApiTokenScope;
 use App\Enum\ConfEnum;
 use App\Security\ApiTokenManager;
 use App\Tests\Functional\GalleryFixturesTrait;
@@ -33,14 +34,16 @@ abstract class ApiTestCase extends BaseApiTestCase
     protected static ?bool $alwaysBootKernel = true;
 
     /**
+     * @param array<ApiTokenScope> $scopes
+     *
      * @return array{0: ApiToken, 1: string}
      */
-    protected function createApiToken(User $user, string $name = 'test', ?DateTimeImmutable $expiresAt = null): array
+    protected function createApiToken(User $user, string $name = 'test', ?DateTimeImmutable $expiresAt = null, array $scopes = [ApiTokenScope::READ, ApiTokenScope::WRITE, ApiTokenScope::ADMIN]): array
     {
         /** @var ApiTokenManager $apiTokenManager */
         $apiTokenManager = static::getContainer()->get(ApiTokenManager::class);
 
-        return $apiTokenManager->create($user, $name, $expiresAt);
+        return $apiTokenManager->create($user, $name, $expiresAt, $scopes);
     }
 
     /**

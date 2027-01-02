@@ -20,6 +20,7 @@ use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\ApiResource\Input\CreateApiTokenInput;
 use App\Entity\ApiToken as ApiTokenEntity;
+use App\Enum\ApiTokenScope;
 use App\State\ApiToken\ApiTokenProvider;
 use App\State\ApiToken\CreateApiTokenProcessor;
 use App\State\ApiToken\RevokeApiTokenProcessor;
@@ -27,7 +28,7 @@ use DateTimeImmutable;
 
 #[ApiResource(
     shortName: 'ApiToken',
-    description: 'Personal API tokens of the authenticated user, sent as "Authorization: Bearer <token>".',
+    description: 'Personal API tokens of the authenticated user, sent as "Authorization: Bearer <token>". The scopes of a token limit what it can do: "read" for the requests that only read, "write" for the requests that change data, and "admin", in addition, for the operations under /api/admin.',
     operations: [
         new GetCollection(
             uriTemplate: '/me/tokens',
@@ -41,7 +42,7 @@ use DateTimeImmutable;
         ),
         new Post(
             uriTemplate: '/me/tokens',
-            openapi: new OpenApiOperation(summary: 'Create a token', description: 'Creates an API token. The token value is only returned in this response. Requires a session: an API token cannot create other tokens.'),
+            openapi: new OpenApiOperation(summary: 'Create a token', description: 'Creates an API token. The token value is only returned in this response. Requires a session: an API token cannot create other tokens. Without scopes, the token can only read. The scopes of a token cannot be changed later.'),
             input: CreateApiTokenInput::class,
             processor: CreateApiTokenProcessor::class,
         ),
@@ -57,10 +58,15 @@ use DateTimeImmutable;
 )]
 final class ApiToken
 {
+    /**
+     * @param list<string> $scopes
+     */
     public function __construct(
         #[ApiProperty(identifier: true)]
         public int $id,
         public string $name,
+        #[ApiProperty(schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['read', 'write', 'admin']]])]
+        public array $scopes,
         public DateTimeImmutable $createdAt,
         public ?DateTimeImmutable $expiresAt = null,
         public ?DateTimeImmutable $lastUsedAt = null,
@@ -74,6 +80,7 @@ final class ApiToken
         return new self(
             (int) $apiToken->getId(),
             $apiToken->getName(),
+            array_map(static fn (ApiTokenScope $scope): string => $scope->value, $apiToken->getScopes()),
             $apiToken->getCreatedAt(),
             $apiToken->getExpiresAt(),
             $apiToken->getLastUsedAt(),

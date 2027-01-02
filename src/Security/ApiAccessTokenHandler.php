@@ -20,6 +20,8 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 
 class ApiAccessTokenHandler implements AccessTokenHandlerInterface
 {
+    public const string SCOPES_ATTRIBUTE = 'api_token_scopes';
+
     public function __construct(private readonly ApiTokenManager $apiTokenManager)
     {
     }
@@ -32,6 +34,6 @@ class ApiAccessTokenHandler implements AccessTokenHandlerInterface
             throw new BadCredentialsException('Invalid or expired API token.');
         }
 
-        return new UserBadge($apiToken->getUser()->getUserIdentifier());
+        return new UserBadge($apiToken->getUser()->getUserIdentifier(), attributes: [self::SCOPES_ATTRIBUTE => $apiToken->getScopes()]);
     }
 }

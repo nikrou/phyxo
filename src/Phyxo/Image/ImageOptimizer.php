@@ -11,18 +11,22 @@
 
 namespace Phyxo\Image;
 
+use Imagick;
 use Imagine\Filter\Basic\Autorotate;
 use Imagine\Image\Box;
 use Imagine\Image\ImageInterface;
 use Imagine\Image\ImagineInterface;
 use Imagine\Image\Metadata\ExifMetadataReader;
+use Imagine\Image\Palette\Grayscale;
+use Imagine\Image\Palette\RGB;
 use Imagine\Image\Point;
+use Imagine\Imagick\Image as ImagickImage;
 
 class ImageOptimizer
 {
     private const int MIN_SPACE_BETWEEN_WATERMARKS = 30;
 
-    private readonly ImageInterface $image;
+    private ImageInterface $image;
 
     public function __construct(private readonly string $sourceFilePath, private readonly ImagineInterface $imagine)
     {
@@ -73,6 +77,7 @@ class ImageOptimizer
 
     public function addWatermark(string $watermarkPath, WatermarkParams $params): void
     {
+        $this->convertGrayscaleToRgb();
         $photoSize = $this->image->getSize();
         $watermark = $this->imagine->open($watermarkPath);
         $size = $watermark->getSize();
@@ -91,6 +96,28 @@ class ImageOptimizer
                 $this->image->paste($watermark, new Point($left, $y), $params->getOpacity());
             }
         }
+    }
+
+    /**
+     * Imagick keeps the palette of a black and white photo: a watermark in colours would lose them.
+     */
+    private function convertGrayscaleToRgb(): void
+    {
+        if (!$this->image instanceof ImagickImage || !$this->image->palette() instanceof Grayscale) {
+            return;
+        }
+
+        $imagick = $this->image->getImagick();
+        if ($imagick->getImageProfiles('icc', false) !== []) {
+            $this->image->usePalette(new RGB());
+
+            return;
+        }
+
+        // without a profile, usePalette() supposes one that makes the photo lighter
+        $imagick->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        // the destructor of the replaced image clears its Imagick object
+        $this->image = new ImagickImage(clone $imagick, new RGB(), $this->image->metadata());
     }
 
     public function getRotationCode(): int

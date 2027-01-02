@@ -46,7 +46,8 @@ final readonly class ApiSessionWriteSubscriber implements EventSubscriberInterfa
             return;
         }
 
-        $path = $request->getPathInfo();
+        // the router decodes the path: /%61pi is /api
+        $path = rawurldecode($request->getPathInfo());
         if ($path !== '/api' && !str_starts_with($path, '/api/')) {
             return;
         }
